@@ -188,9 +188,13 @@ cargo test --locked --offline --no-default-features --test ci -- --include-ignor
 
 The tested context was macOS 27.2.1 on arm64, Darwin 27.2.0. Profile SHA-256
 `eacbb8ef12419063218057589f0a99189c52bd6ef514a4094e07e49f5ed5a885`.
-A restricted, fixed producer with a cleared environment attempted writes
-to its disposable policy, new policy file, ledger, WAL and authority marker.
-The test also attempted to remove the marker and database in that context.
+The operator issued a disposable local grant. The same command, policy and
+working directory under the sandbox profile produced an OS permission error
+without a CI flag. The ledger still held exactly one grant.
+
+A fixed producer under the same profile could neither read nor append to the
+existing policy, ledger, WAL, shared memory file or authority marker. It also
+could not create a new policy or remove the marker or database.
 The operator selected the plan, grant and idempotency key. The only accepted
 input was a versioned JSON object naming that same plan, at most 256 bytes.
 The producer had a five-second deadline. Repeating the request yielded the

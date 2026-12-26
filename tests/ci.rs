@@ -109,6 +109,40 @@ fn restricted_producer_and_trusted_consumer() {
     db.execute_batch("PRAGMA journal_mode=WAL;").unwrap();
     let policy = history.join("operator/local.json");
     let marker = history.join("history.authority");
+    // Replay the same command, policy and working directory used by the
+    // trusted operator. No CI marker or app-level denial may stand in for
+    // the OS preventing execution in this profile.
+    let denied = Command::new("/usr/bin/sandbox-exec")
+        .current_dir(h.0.join("operator-work"))
+        .env_clear()
+        .env("MDBENCH_HOME", &history)
+        .args([
+            "-p",
+            PROFILE,
+            env!("CARGO_BIN_EXE_mdbench"),
+            "grant",
+            "apply",
+            "--file",
+        ])
+        .arg(&policy)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert!(!denied.status.success() && denied.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&denied.stderr).contains("Operation not permitted"));
+    let grants: i64 = db
+        .query_row("SELECT count(*) FROM stage_grants", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(grants, 1);
+
+    let protected = [
+        policy,
+        history.join("history.db"),
+        history.join("history.db-wal"),
+        history.join("history.db-shm"),
+        marker.clone(),
+    ];
+    assert!(protected.iter().all(|path| path.is_file()));
     let message = json!({"schema":1,"plan":id}).to_string();
     // No history handles or operator environment are passed to the producer.
     // Each write targets only the disposable test installation.
@@ -124,6 +158,7 @@ fn restricted_producer_and_trusted_consumer() {
             request=$1
             shift
             for file do
+                if : < "$file"; then exit 19; fi
                 if printf 'changed' >> "$file"; then exit 20; fi
             done
             printf '%s' "$request"
@@ -131,11 +166,8 @@ fn restricted_producer_and_trusted_consumer() {
             "job",
             &message,
         ])
-        .arg(&policy)
+        .args(&protected)
         .arg(history.join("operator/new.json"))
-        .arg(history.join("history.db"))
-        .arg(history.join("history.db-wal"))
-        .arg(&marker)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
