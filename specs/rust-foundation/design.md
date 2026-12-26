@@ -4,7 +4,7 @@
 
 ## 1. Start with the decision
 
-**Would I keep this change to my skill?** Run 43 improves the average by 0.4. It also introduces a serious import bug. Select the second row to see which answer changed and why it lost four points.
+**Would I keep this change to my skill?** The average rose by 0.4, yet run 43’s patch accepted conflicting rows that run 41’s patch rejected. Select the second row to inspect the four-point drop. A single historical comparison cannot establish the cause.
 
 ```text
   Ponytail v2                  #43 vs #41
@@ -129,7 +129,7 @@ At 40×16, one possible scrolled view keeps the comparison visible while the sel
 
 ```text
  Ponytail v2               #43 vs #41
- Historical             10/10 trials
+ Historical   1 per test   10/10 trials
 
    01  Export flags         10.0  +2.0
  > 02  Conflicting rows      6.0  -4.0
@@ -200,7 +200,7 @@ Use opaque IDs for activity and SHA-256 for content identity over versioned cano
 
 **Local store proposal.** Use one private SQLite database under the platform’s per-user data directory. Keep bounded artifacts with their metadata in the same transaction for this first release. Private reviewer evidence is never mounted in trial workspaces. Restrict directory and file access to the owner, including temporary and journal files. One writer per process serializes events. Database transactions arbitrate writers across processes. UI and CLI read consistent snapshots, including while a run is active.
 
-A change to immutable content creates a new record. Mutations advance a draft revision, a lease, the current run projection or a lifecycle notice. Commit an event and its projection together. A missed progress event causes a reread. Use schema versions, explicit migrations with backup and integrity checks, and open incompatible data read-only if supported. An undecodable run remains individually unavailable. On a database-wide integrity error stop writes and offer recovery from a known good copy. Keep credentials, unredacted diagnostics and raw private data out of logs and export files.
+A change to immutable content creates a new record. Mutations advance a draft revision, a lease, the current run projection or a lifecycle notice. Commit an event and its projection together. A missed progress event causes a reread. Use schema versions, explicit migrations with backup and integrity checks, and open incompatible data read-only if supported. An undecodable run remains individually unavailable. On a database-wide integrity error stop writes and offer recovery from a known good copy. Keep credentials, unredacted diagnostics and raw private data out of logs and export files. Restored backups open as history only. Invalidate restored execution grants. Before new work, reconcile outstanding requests and spent authorizations against current records or establish an explicitly independent replacement budget with prior uncertainty disclosed. Never redispatch attempts from a restored queue.
 
 ### Shared interfaces
 
@@ -234,6 +234,7 @@ mdbench import ./saved-report.json
 
 - Plan and review operate locally. If generation is needed, preview a separate authoring plan. An approved authoring invocation returns a draft for review. It cannot implicitly approve the resulting evaluation. Require review of the exact validated suite before launch. The UI may combine review and launch in one deliberate action when all grants already cover it.
 - The review document binds the input manifest, selection, condition count, checks, settings, requested capabilities, recipients and budget to the plan ID. An explicit matching approval by the authorized caller records review. A plan ID by itself grants nothing. Grant IDs refer to preauthorized local policy records. Configure or revoke scopes via setup or an explicit local policy operation. Missing grants yield an actionable denial. No implicit trust from imported data.
+- Future answers do not exist at review time. Bind downstream consent to the producing stage, recipient and model, allowed evidence fields, redaction rules and byte limits. Before transmission, build the permitted projection, verify it against the grant and record its digest. Reject undeclared fields. If a required field exceeds that scope, pause for specific renewed consent or retain the answer unscored. The judge never receives the entire workspace by default.
 - For scripts, JSON stdout contains one versioned envelope with status, IDs, data, warnings and structured errors. Diagnostics and progress go to stderr. No terminal initialization or prompts. Exit 0 for a completed operation, 2 for invalid input or missing authority, 3 for partial work, 4 for failed execution and 130 for cancellation. A low score can still exit 0. Showing a saved partial run exits 0 and includes its run status. A CLI failure with no usable stdout still produces a nonzero status.
 
 ## 5. Cases, packs and imports
@@ -256,6 +257,8 @@ mdbench import ./saved-report.json
 
 Use separate read-only adapters for saved [BenchFlow skill evaluations](https://github.com/benchflow-ai/benchflow/blob/main/docs/evaluate/skills.md) and Harbor reports. Select a parser by verified format and version. Require representative permitted fixtures before claiming compatibility. Keep source IDs separate from local IDs. Reject duplicate trial keys or unsupported schemas. Validate offline without following remote references, unpacking code or executing the report. Map native rewards by name, units, direction, denominator and missing-data rules. Preserve filters, totals, exclusions and distinct timeout or verifier errors. Unknown stays unknown.
 
+Reconcile declared and observed membership, trial counts, exclusions, denominators and aggregates using the declared precision and rounding rules. Retain contradictory or irreproducible figures as reported values with an explanation. They cannot drive a delta, certify completion or calibrate a case. A supplied aggregate without supporting records stays inspectable.
+
 List omitted or unsupported fields and the lost operations. A report may be viewable while replay, regrade or comparison is unavailable. Reimporting mdBench JSON preserves allowed metrics and provenance. Markdown is for reading. Never export private controls, restricted assets or secret values. No runnable third-party redistribution or managed external execution in the foundation.
 
 ## 6. Execution, trust and recovery
@@ -266,10 +269,14 @@ List omitted or unsupported fields and the lost operations. A report may be view
 
 The trusted launcher controls the executable, arguments, clean configuration and working directory. Use a fresh invocation with ephemeral sessions and structured progress. Capture the designated final answer separately. Ephemeral sessions alone do not isolate tools, configuration or credentials. No inherited user home, project trust, ambient skills, hooks, MCP configuration or host sockets. No shell interpolation. A model alias with no verifiable revision remains explicitly unresolved for comparisons.
 
-- Provider access belongs to the trusted transport alone. Model-directed processes get no provider credential or unrestricted egress. Require a verified deployment profile that confines tools, restricts provider communication to the approved recipient and enforces cost and resource bounds. If the CLI cannot provide those boundaries, the live profile is unavailable. Do not fall back to running it directly on the host. The offline reference path uses a recorded runner and makes no calls.
+**Instruction sources.** Launch from a clean inert directory. The initial profile provides the public inputs as explicit data and disables automatic project instruction, skill and tool discovery. An approved common instruction is enumerated in both conditions. Record the complete effective instruction manifest including the conditional attachment. A fixture with a discoverable instruction file in the starter must demonstrate that it remains data in both conditions. A runner that cannot enforce or report these controls is incompatible.
+
+- The first profile separates a trusted, tool-disabled provider process from every offline process that handles candidate code. Only the former may authenticate or reach a provider. Its supervisor admits a bounded request to the approved recipient under a lease, limits total requests and usage, rejects redirection and terminates on cancellation. No candidate command or code runs there. Pass only scoped inputs in and final text or a patch out. An adapter unable to disable tools, control egress, expose every billable attempt or enforce a maximum is disabled. A recorded local runner covers offline testing. There is no direct host fallback.
 - Run untrusted code in a fresh nonprivileged environment with a pinned read-only base, disposable writable storage, read-only reviewed inputs, bounded resources and network off. Do not mount the user's repository, credentials or the history store. Only copy out declared regular files after verifying their paths and size. Reject escaping links and out-of-scope patches. The UI never executes an artifact.
 - Verification uses a separate workspace. A trusted verifier supplies one input at a time to isolated candidate code and compares returned data outside that process. Private expected values, later inputs, grading logic and the ability to set the score stay out of reach. A verifier that needs to expose those resources to submissions is incompatible. A model judge receives only the relevant bounded evidence and frozen rubric.
 - Before live admission, check runtime identity, allowed mounts, limits, denied host and network access, credential isolation and cleanup using controlled probes. A missing probe, unsupported limit, failed isolation or unknown billable bound blocks the affected operation. No dependency installation, network enablement or live calls are authorized by this design.
+
+**Initial patch contract.** Accept a bounded UTF-8 unified diff against an allowlist of existing text files in one frozen starter. Reject absolute or ambiguous paths, links, duplicate targets, renames, mode changes, binary changes, overlapping hunks, offsets and context mismatches. Apply once without shell commands or fuzzy matching in a fresh isolated copy. Check the entire resulting file manifest against allowed changes and resource bounds. Retain the starter, patch and result digests with the evidence. A candidate violating the declared deliverable contract fails that check. A missing capture or broken verifier is an infrastructure failure.
 
 ### Scheduling and cost
 
@@ -281,9 +288,10 @@ The trusted launcher controls the executable, arguments, clean configuration and
 ```
 
 - The coordinator owns state transitions. Start every runnable stage for which a provider slot, isolated workspace and per-attempt and aggregate resources are available. Refill after every release. Share provider capacity across all stages using it. Apply separate execution and grading ceilings, provider backoff and fair rotation between cases and conditions. Preserve the planned order of the list and each trial’s resource allowance. Actual occupancy is recorded independently.
-- In one write transaction, validate scope and lifecycle, reserve capacity and cost, create a lease and record an attempt before dispatch. A lease can settle once. Use a unique launch request within the plan to deduplicate submissions. Reject duplicate or stale completion events for scoring. Keep unresolved external costs reserved until reconciled.
+- In one write transaction check eligibility, approval and lifecycle, reserve capacity and budget and create a lease with a durable request ID. Permit at most one active or unresolved attempt per run, case, trial, stage and applicable grading policy. Execution is keyed independently of grading. Concurrent continuations race for that same claim even with different launch IDs. Only the winner may send.
+- Serialize Stop and the final handoff decision through the same coordinator and durable state. Recheck lease, cancellation, grant expiry and quarantine as the reserved attempt commits to sending. A prior stop releases an unsent reservation. A committed handoff counts as potentially delivered, including a crash before acknowledgment. Request cancellation where supported. Reconcile late charges exactly once independently of accepting any result.
 - For each relevant grant and budget, admit only when **confirmed cost + outstanding maximums + unresolved maximums + proposed maximum ≤ approved limit**. Count each charge in one category. Use exact currency units. Bound calls from the selected stages, maximum usage and tariffs, including retries. Unknown rates or ceilings block capped billable work. Record actual use and release unused reservations only when safe.
-- Retry only predeclared transient failures with bounded backoff and a fresh attempt. Never retry for quality. Preserve the first accepted outcome. A judge retry uses the saved answer. A timeout with uncertain external completion cannot be retried until reconciled. Resource exhaustion changes admission, never the rubric or task.
+- Disable untracked adapter retries. Retry only predeclared transient failures with bounded backoff, fresh claims and remaining budget. After any ambiguous delivery, including connection loss, require proven non-delivery or a reconciled final outcome before proceeding. Never retry for quality. Preserve the first accepted outcome. A judge retry uses the saved answer.
 
 ### Error handling
 
@@ -298,11 +306,15 @@ The trusted launcher controls the executable, arguments, clean configuration and
 | Disk full or failed checkpoint | Stop admitting work. Retain the last committed state and identify uncertain external work. Never call an uncommitted answer saved. |
 | Malformed or oversize output | Bound capture before display or storage. Label truncation and redaction. Missing required evidence blocks grading, even if the candidate sounds correct. |
 
-A run is complete when the selected metric’s required outcomes are present. Otherwise terminal runs are partial, failed or cancelled with reasons. Finalized results are immutable. Continuing an interrupted, nonfinal run reuses its remaining slots. Repeating finalized work creates a linked run.
+**No progress.** If no worker can advance and no bounded backoff or live reservation can unblock work, persist the blocked stages, limiting resource or unresolved charge and next safe action. Return partial status (CLI 3) for admitted work with unfinished slots. Do not spin, discard answers or retry automatically. A safe continuation can reauthorize an unchanged stage and claim it once. A material plan change starts a linked run.
+
+A run is complete when the metric’s required outcomes are present. A recoverable interruption or block leaves a nonfinal checkpoint. Closing an unrecoverable or explicitly stopped run finalizes it as partial, failed or cancelled with reasons. Finalized results are immutable. Repeating finalized work creates a linked run.
 
 ## 7. Scoring and fair comparisons
 
 **Grade once per trial and grading revision.** The verifier owns deterministic findings. A fresh judge returns one reasoned rating per applicable criterion with evidence IDs from the same trial. Validate the closed, versioned response and reject unknown, duplicate, missing, unsupported or out-of-range ratings. If a judge conflicts with an authoritative check, the check stands and the conflict is visible. The application alone computes numeric results. Regrading adds a linked grade and never rewrites the old one.
+
+**Regrade identity.** Derive one grading policy ID from the effective checks, verifier, judge model, instructions, sampling settings, schema, evidence selection and scoring rules. Bind each grade to the trial and evidence digest. Repeating a request for the same inputs returns the existing grade, including a low one. Preserve attempts when a rating is invalid. Regrading changed rules creates a linked evaluation under one new policy. Compare only complete, uniformly graded sets under the same policy. Never select a different judge revision per row.
 
 | Initial rubric | Trial score |
 | --- | --- |
@@ -311,13 +323,17 @@ A run is complete when the selected metric’s required outcomes are present. Ot
 
 The reference earns 8. Average valid trials within each case, then average the scored cases equally. Keep exact totals and denominators through comparison, round once for display to one decimal, ties away from zero. Show both test and trial coverage. With zero scored cases show a dash. A run with scores 0 and 8 and one grading error shows 4.0 across 2 of 3. Missing trials block the initial rubric’s comparative change, even when an average is available.
 
-**Comparability decision.** Match frozen suite identity and case digests by ID, effective inputs, runner, resolved model, tools, delivery policy apart from skill presence, environment, limits, repetition and retry policy, verifier, judge, grading revision semantics and metric definition. Exclude timestamps, paths, run IDs and actual worker occupancy. The skill snapshot or its absence is the intended variable. Verify outcome completeness for the selected metric. Do not infer compatibility from display names, identical scores or partial overlap. Show all blocking reasons and underlying results without a delta.
+**Comparability decision.** Derive a canonical comparison record alongside the plan. Match the frozen suite and case digests by ID, common instructions, runner configuration, resolved agent and judge versions, reasoning effort, sampling and seed policies, tool access, environment, effective budgets, limits, concurrency policy, repetition and retry rules, verifier, grading policy and metric definition. Hold delivery mode fixed apart from the intended skill intervention. Exclude storage paths, timestamps, run IDs and actual worker occupancy. Record an explicit inapplicable value for unused components. Unknown or changed material controls block deltas and reuse of calibration. Show the reasons and underlying results. Require the native metric’s coverage and a matching planned population, even if task order differs.
 
 **Interpretation.** For comparable outcomes compute candidate minus baseline for each defined metric and for its native aggregate. A drop from 12% to 9% is −3 percentage points, an improvement only when lower is better. Preserve multidimensional rewards and native missing-data rules. No universal verdict or average across metrics. Report a single trial as an observation. For repeats show within-case range and count separately from the distribution of case means. Avoid claims of statistical significance.
 
 **Planned comparisons.** Freeze one suite. Save a randomized order per case and repetition, alternate the starting condition where possible, dispatch in that order within available capacity and record actual order. Use fresh graders without condition labels, skill paths or prior answers. Disclose unavailable controls and any known disclosure in the answer itself. A historical comparison cannot be promoted to a randomized experiment.
 
-**Calibration.** Require separate authorization, never routine background work. The initial pilot makes five independent repetitions with and five without the skill per case. Ten distinct cases yield 100 trials before retries. Record outcomes, target, uncertainty and selection method. With all ten valid, flag a possible ceiling at four or more unaided outcomes at or above 8. If no outcome reaches 8, flag solvability and grading. Incomplete pilots are inconclusive. Show raw counts and range. Avoid general performance claims. Bind findings to the case, model, environment, skill conditions and versioned policies. Changing any of these leaves the old observation in history and starts unmeasured. Only human-reviewed future revisions can change the work.
+**Calibration.** Require separate authorization. Freeze the policy, metric, target and direction before sampling. Use ≥8/10 for the initial rubric. A binary benchmark may specify success = 1, a latency task may specify a maximum. Without a declared target, calibration is unavailable. Ten distinct cases yield 100 planned trials before retries.
+
+For each case schedule five fresh repetitions per condition. Assign independent sampling seeds where supported, keep the allocation rule fixed and disable answer reuse. Record effective seeds or provider sampling guarantees. Label deterministic repeats and missing independence controls. They can check reproducibility but cannot count as five independent observations. Missing outcomes or unverified independence leave the pilot inconclusive.
+
+For a valid pilot, flag a possible ceiling at four or more unaided target hits. If neither condition hits the target, flag solvability and grading. Show counts per condition and, for independent trials with a common hit probability, a 95% [Wilson interval](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm) for that case’s hit rate. For example, 4/5 is roughly 38%–96%. This interval concerns one condition on one case. It cannot establish the effect of the skill across tasks. Keep prior findings with the original controls, case revision, skill conditions and calibration policy. Only human-reviewed future revisions can change the work.
 
 ## 8. Verification strategy and traceability
 
@@ -341,6 +357,8 @@ These are planned tests for the implementation. They use local fixtures, determi
 | 9.1–9.4 | 2, 3 | Test keyboard, paste, Vim, monochrome, focus, terminal escapes, output isolation and restoration at 80×24, 40×16 and 39×15. |
 
 **Review fixtures.** The walkthrough’s ten candidate scores sum to 84 against 80. Its live list shows only the visible rows of a partial run. A separate scripted run with one 10 and four timeouts retains 1/5 coverage and suppresses the delta. Validate a full read → edit → compare → reopen cycle with one built-in pack and a separate permitted report fixture. Live behavior requires independent environment and provider checks with explicit authorization.
+
+**Failure-focused checks.** Race two continuations with distinct request IDs and assert one paid stage. Stop immediately before and after handoff, reset the transport after acceptance and restore a pre-charge backup. Verify no double settlement or revival of old authority. Block a judge for insufficient remaining budget and resume from the answer. Exercise a changed reasoning effort, equivalent regrade, misleading imported total, binary target and repeated deterministic seed. Use an alternate provider stub that attempts extra requests, a starter with implicit instructions, a disallowed patch and oversized judge evidence. Require explicit proof of boundaries before a real profile becomes selectable.
 
 ## 9. Risks, tradeoffs and review decisions
 
