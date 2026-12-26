@@ -1,0 +1,16 @@
+{
+  "workers": 2,
+  "targets": [
+    "test",
+    "pack",
+    "build"
+  ],
+  "needs": {
+    "pack": [
+      "build"
+    ],
+    "test": [],
+    "build": []
+  },
+  "done": []
+}

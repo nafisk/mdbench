@@ -1,0 +1,354 @@
+{
+  "build-waves": {
+    "simulated": true,
+    "answer": "0ea4be31d8c2e68a851a217dd221e03eaa2044725d71ec4b8412e81af2801e0f",
+    "examples": {
+      "premature": {
+        "waves": [
+          [
+            "build",
+            "test"
+          ],
+          [
+            "pack"
+          ]
+        ],
+        "blocked": []
+      },
+      "one-worker": {
+        "waves": [
+          [
+            "build"
+          ],
+          [
+            "pack"
+          ],
+          [
+            "test"
+          ]
+        ],
+        "blocked": []
+      },
+      "spare-worker": {
+        "waves": [
+          [
+            "build",
+            "test"
+          ],
+          [
+            "pack"
+          ]
+        ],
+        "blocked": []
+      },
+      "reconsider": {
+        "waves": [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "c",
+            "z"
+          ]
+        ],
+        "blocked": []
+      },
+      "one-leaf": {
+        "waves": [
+          [
+            "cli"
+          ]
+        ],
+        "blocked": []
+      },
+      "diamond": {
+        "waves": [],
+        "blocked": [
+          "gate"
+        ]
+      },
+      "cache-cut": {
+        "waves": [
+          [
+            "wrap"
+          ]
+        ],
+        "blocked": []
+      },
+      "external": {
+        "waves": [
+          [
+            "run"
+          ]
+        ],
+        "blocked": []
+      },
+      "empty": {
+        "waves": [],
+        "blocked": []
+      },
+      "stall": {
+        "waves": [
+          [
+            "a"
+          ]
+        ],
+        "blocked": [
+          "self",
+          "z"
+        ]
+      },
+      "hidden-cycle": {
+        "waves": [],
+        "blocked": [
+          "ok",
+          "report"
+        ]
+      },
+      "no-definition": {
+        "missing": [
+          "app"
+        ]
+      },
+      "all-unknown": {
+        "missing": [
+          "z"
+        ]
+      },
+      "deep-missing": {
+        "waves": [],
+        "blocked": [
+          "x"
+        ]
+      }
+    },
+    "structural": {
+      "priority": true,
+      "example": false
+    }
+  },
+  "clock-folds": {
+    "simulated": true,
+    "answer": "b3b2f42ee177672f3b7dd98453309c7ad0e4d684f5f417c950bc388061d747eb",
+    "examples": {
+      "elapsed": [
+        130,
+        150,
+        181
+      ],
+      "late-cutoff": [
+        null,
+        null,
+        null
+      ],
+      "early-choice": [
+        130,
+        150
+      ],
+      "late-choice": [
+        130,
+        150
+      ],
+      "last-overlap": [
+        179
+      ],
+      "past-overlap": [
+        181
+      ],
+      "first-unique": [
+        180
+      ],
+      "spring": [
+        119,
+        null,
+        null,
+        120
+      ],
+      "quarter-hour": [
+        99,
+        null,
+        null,
+        101
+      ],
+      "return-offset": [
+        130,
+        null,
+        190,
+        210,
+        null,
+        190
+      ],
+      "triple": [
+        141,
+        140,
+        141,
+        30
+      ],
+      "empty": [],
+      "endpoints": [
+        50,
+        null,
+        79,
+        null
+      ],
+      "zero-duration": [
+        null,
+        null
+      ],
+      "before-origin": [
+        -2,
+        null,
+        -1
+      ]
+    },
+    "structural": {
+      "sparse": true,
+      "example": false
+    }
+  },
+  "sparse-ranges": {
+    "simulated": true,
+    "answer": "24ba2e6e31e168415a17a60387a4afb4cee528e7900625faddb951aa46b9e386",
+    "examples": {
+      "interior": [
+        [
+          1,
+          3
+        ],
+        [
+          8,
+          11
+        ]
+      ],
+      "nested-cache": [
+        [
+          0,
+          2
+        ],
+        [
+          9,
+          14
+        ]
+      ],
+      "all-hit": [],
+      "joint-cover": [],
+      "short": [
+        [
+          2,
+          7
+        ]
+      ],
+      "exact": [
+        [
+          2,
+          8
+        ]
+      ],
+      "cross": [
+        [
+          2,
+          8
+        ],
+        [
+          8,
+          9
+        ]
+      ],
+      "multiple-blocks": [
+        [
+          1,
+          3
+        ],
+        [
+          5,
+          8
+        ],
+        [
+          8,
+          16
+        ],
+        [
+          16,
+          18
+        ],
+        [
+          19,
+          22
+        ]
+      ],
+      "overlap": [
+        [
+          0,
+          2
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          6,
+          10
+        ]
+      ],
+      "touching": [
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "far-seek": [
+        [
+          999999990,
+          999999996
+        ],
+        [
+          999999996,
+          999999999
+        ]
+      ],
+      "both-ends": [
+        [
+          0,
+          3
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "no-file-bytes": [],
+      "nothing-wanted": [],
+      "unit-blocks": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    "structural": {
+      "origin": true,
+      "example": false
+    }
+  }
+}

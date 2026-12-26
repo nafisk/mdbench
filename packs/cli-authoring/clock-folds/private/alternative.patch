@@ -1,0 +1,26 @@
+--- a/schedule.py
++++ b/schedule.py
+@@ -1,10 +1,15 @@
+ def resolve(job):
+-    out = []
++    from bisect import bisect_right
++    times = [at for at, _ in job["changes"]]
++    offsets = [job["initial"]] + [new for _, new in job["changes"]]
++    shifts = sorted(set(offsets), reverse=job["fold"] == "early")
++    result = []
+     for wall in job["slots"]:
+-        offset = job["initial"]
+-        for at, new in job["changes"]:
+-            if wall >= at + new:
+-                offset = new
+-        utc = wall - offset
+-        out.append(utc if job["start"] <= utc < job["stop"] else None)
+-    return out
++        for shift in shifts:
++            minute = wall - shift
++            if offsets[bisect_right(times, minute)] == shift:
++                result.append(minute if job["start"] <= minute < job["stop"] else None)
++                break
++        else:
++            result.append(None)
++    return result

@@ -135,11 +135,13 @@ impl Store {
                 )?;
             }
         }
-        tx.execute(
-            "INSERT INTO active_packs VALUES(?1,?2)
-             ON CONFLICT(source) DO UPDATE SET revision=excluded.revision",
-            params![m.source, revision],
-        )?;
+        if pack.revision() != crate::author::pool_revision() {
+            tx.execute(
+                "INSERT INTO active_packs VALUES(?1,?2)
+                 ON CONFLICT(source) DO UPDATE SET revision=excluded.revision",
+                params![m.source, revision],
+            )?;
+        }
         store::commit_authority(tx)?;
         Ok(())
     }

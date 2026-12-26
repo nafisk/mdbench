@@ -1,0 +1,39 @@
+--- a/ranges.py
++++ b/ranges.py
+@@ -1,12 +1,27 @@
+ def fetch(job):
++    from collections import defaultdict
++    changes = defaultdict(lambda: [0, 0])
++    for index, spans in enumerate((job["wanted"], job["cached"])):
++        for lo, hi in spans:
++            lo, hi = max(0, lo), min(job["size"], hi)
++            if lo < hi:
++                changes[lo][index] += 1
++                changes[hi][index] -= 1
++    width = job["block"]
++    wanted = cached = 0
++    first = None
+     chunks = []
+-    for left, right in sorted(job["wanted"]):
+-        left = max(0, left)
+-        right = min(job["size"], right)
+-        if any(a <= left and right <= b for a, b in job["cached"]):
+-            continue
+-        while left < right:
+-            end = min(right, left + job["block"])
+-            chunks.append([left, end])
+-            left = end
++    for point in sorted(changes):
++        add, cover = changes[point]
++        wanted += add
++        cached += cover
++        if wanted and not cached:
++            if first is None:
++                first = point
++        elif first is not None:
++            for boundary in range(first - first % width + width, point, width):
++                chunks.append([first, boundary])
++                first = boundary
++            chunks.append([first, point])
++            first = None
+     return chunks

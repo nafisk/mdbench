@@ -15,7 +15,9 @@ impl Store {
             .slots
             .into_iter()
             .filter(|s| {
-                s.validation.is_none() && s.item.as_ref().is_some_and(|i| !i.checks.is_empty())
+                s.proposal.is_none()
+                    && s.validation.is_none()
+                    && s.item.as_ref().is_some_and(|i| !i.checks.is_empty())
             })
             .map(|s| s.task)
             .collect();
@@ -179,5 +181,47 @@ impl Store {
         self.bump_author(id)?;
         store::commit_authority(tx)?;
         Ok(())
+    }
+}
+
+impl Slot {
+    pub fn status(&self) -> &'static str {
+        if self.claim.is_some() {
+            "Pending"
+        } else if self.proposal.is_some() {
+            "Review checks"
+        } else if self.validation.is_some() {
+            "Ready"
+        } else if self.item.is_none() {
+            "Missing"
+        } else if self.item.as_ref().is_some_and(|s| s.checks.is_empty()) {
+            "Needs checks"
+        } else {
+            "Needs validation"
+        }
+    }
+}
+
+impl Store {
+    pub fn validation_issue(&self, id: ActivityId, slot: &Slot) -> Result<Option<&'static str>> {
+        if slot.validation.is_some() || slot.task.content.is_none() || self.schema()? < 23 {
+            return Ok(None);
+        }
+        let task = &slot.task;
+        let subject = validate::subject(task)?;
+        let policy = Preview::recorded(std::slice::from_ref(task), "controls-v1")?.policy;
+        let conflict: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM draft_controls WHERE draft=?1 AND position=?2
+             AND subject=?3 AND policy=?4 AND stage='validation' AND observed!=expected)",
+            params![
+                id.to_string(),
+                task.position,
+                subject.to_string(),
+                policy.to_string()
+            ],
+            |r| r.get(0),
+        )?;
+        Ok(conflict
+            .then_some("No matching recorded evidence. Repair this test or keep it in draft."))
     }
 }

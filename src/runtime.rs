@@ -19,6 +19,10 @@ use std::{collections::BTreeMap, sync::atomic::AtomicBool, time::Instant};
 
 const ANSWERS: &str = include_str!("../tests/fixtures/recorded/answers.json");
 const OBSERVATIONS: &str = include_str!("../tests/fixtures/recorded/observations.json");
+const EXTRA_ANSWERS: &str = include_str!("../tests/fixtures/recorded/authoring-answers.json");
+const EXTRA_OBSERVATIONS: &str =
+    include_str!("../tests/fixtures/recorded/authoring-observations.json");
+
 pub(crate) fn bundled_revision() -> Digest {
     "f5ab9575616fd68b3f5470e02e7be292057da502f97f6c94ee355c989488ec54"
         .parse()
@@ -31,6 +35,9 @@ pub(crate) fn supports(review: &crate::plan::review::Review) -> bool {
     candidate.simulated()
         && candidate.label() != crate::draft::Label::Modified
         && ((candidate.source().revision == bundled_revision() && review.settings.judge.is_none())
+            || (candidate.source().revision == crate::author::pool_revision()
+                && review.settings.judge.is_none()
+                && review.authoring.is_some())
             || (candidate.source().revision == crate::judge::revision()
                 && crate::judge::supported(review)))
         && stage.recipient == "local"
@@ -121,6 +128,20 @@ fn fixture<T: serde::de::DeserializeOwned>(data: &str, case: &str) -> Result<T> 
     let entries: serde_json::Value = serde_json::from_str(data).map_err(|_| Error::Unsupported)?;
     serde_json::from_value(entries.get(case).ok_or(Error::Unsupported)?.clone())
         .map_err(|_| Error::Unsupported)
+}
+
+// Supplemental data is only eligible for this exact, immutable release.
+// A new pack reusing the same case name never inherits these observations.
+fn playback_data<T: serde::de::DeserializeOwned>(
+    revision: Digest,
+    case: &str,
+    base: &str,
+    supplement: &str,
+) -> Result<T> {
+    match fixture(base, case) {
+        Err(_) if revision == crate::author::pool_revision() => fixture(supplement, case),
+        entry => entry,
+    }
 }
 
 fn assess(pack: &Pack, case_id: &str, observations: &Observations) -> Result<Grade> {
@@ -388,7 +409,8 @@ impl Store {
         }
 
         // The sample answer has no access to verification inputs or other trials.
-        let answer = fixture::<String>(play.answers, &context.case).ok();
+        let answer =
+            playback_data::<String>(revision, &context.case, play.answers, EXTRA_ANSWERS).ok();
         let artifact = Artifact::patch(scope, answer.as_deref(), limit);
         drop(context);
         #[cfg(test)]
@@ -495,9 +517,14 @@ impl Store {
             .map_err(|_| Error::Unsupported)?;
         if outcome.capture == State::Complete {
             let saved = self.required(scope, answer_id, Kind::Patch)?;
-            let raw = fixture::<serde_json::Value>(play.observations, &request.case)
-                .map(|v| v.to_string())
-                .unwrap_or_default();
+            let raw = playback_data::<serde_json::Value>(
+                revision,
+                &request.case,
+                play.observations,
+                EXTRA_OBSERVATIONS,
+            )
+            .map(|v| v.to_string())
+            .unwrap_or_default();
             let observation = Artifact::verifier(scope, &raw, limit.saturating_sub(saved.len()));
             let tx = self.immediate()?;
             self.checkpoint(request, scope, play, review, true)?;

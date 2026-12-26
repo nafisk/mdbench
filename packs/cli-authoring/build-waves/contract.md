@@ -1,0 +1,5 @@
+The workers field is an integer from 1 to 32. The needs map gives direct prerequisites for each defined job. Targets and done are lists of names. Names are lowercase ASCII words of 1 to 32 letters, with at most 200 distinct names and 2,000 total entries across lists. Repetitions have no effect.
+
+Follow dependencies from targets only. A done name is already satisfied, even without a definition. Stop traversal there. If any reachable unfinished names have no definition, return only {"missing": names} with all such names sorted and unique, even if a cycle also exists.
+
+Otherwise return {"waves": groups, "blocked": names}. Each group is a list of at most workers jobs. At the start of each wave, sort all remaining jobs whose prerequisites are done. Take the first workers names or all if fewer. Only after the entire wave finishes do its jobs count as done. Reconsider every ready name at the next wave. When no jobs can start, stop and list every unscheduled reachable job in blocked, sorted, including dependents of cycles. Sorting is ascending lexicographic throughout. Both result lists may be empty.

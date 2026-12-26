@@ -1,0 +1,44 @@
+--- a/ranges.py
++++ b/ranges.py
+@@ -1,12 +1,35 @@
+ def fetch(job):
++    def merge(spans):
++        result = []
++        for low, high in sorted(spans):
++            low, high = max(low, 0), min(high, job["size"])
++            if low >= high:
++                continue
++            if result and low <= result[-1][1]:
++                result[-1][1] = max(result[-1][1], high)
++            else:
++                result.append([low, high])
++        return result
++
++    remaining = []
++    cached = merge(job["cached"])
++    for left, right in merge(job["wanted"]):
++        for start, stop in cached:
++            if start >= right:
++                break
++            if start > left:
++                remaining.append((left, start))
++            left = max(left, stop)
++            if left >= right:
++                break
++        if left < right:
++            remaining.append((left, right))
++
++    width = job["block"]
+     chunks = []
+-    for left, right in sorted(job["wanted"]):
+-        left = max(0, left)
+-        right = min(job["size"], right)
+-        if any(a <= left and right <= b for a, b in job["cached"]):
+-            continue
++    for left, right in remaining:
+         while left < right:
+-            end = min(right, left + job["block"])
++            end = min(right, (left // width + 1) * width)
+             chunks.append([left, end])
+             left = end
+     return chunks

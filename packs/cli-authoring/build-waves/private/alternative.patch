@@ -1,0 +1,53 @@
+--- a/planner.py
++++ b/planner.py
+@@ -1,21 +1,34 @@
+ def plan(job):
+-    needs = job["needs"]
++    from heapq import heapify, heappop, heappush
+     done = set(job["done"])
+-    pending = set(job["targets"]) - done
+-    missing = sorted(pending - needs.keys())
++    parents = {}
++    children = {}
++    todo = set(job["targets"]) - done
++    missing = set()
++    while todo:
++        name = todo.pop()
++        if name not in job["needs"]:
++            missing.add(name)
++            continue
++        deps = set(job["needs"][name]) - done
++        parents[name] = deps
++        for dep in deps:
++            children.setdefault(dep, set()).add(name)
++            if dep not in parents and dep not in missing:
++                todo.add(dep)
+     if missing:
+-        return {"missing": missing}
++        return {"missing": sorted(missing)}
++    ready = [n for n in parents if not parents[n]]
++    heapify(ready)
+     waves = []
+-    while pending:
+-        wave = []
+-        for name in sorted(pending):
+-            if set(needs[name]) <= done:
+-                wave.append(name)
+-                done.add(name)
+-                if len(wave) == job["workers"]:
+-                    break
+-        if not wave:
+-            break
+-        pending.difference_update(wave)
++    while ready:
++        count = min(job["workers"], len(ready))
++        wave = [heappop(ready) for _ in range(count)]
+         waves.append(wave)
+-    return {"waves": waves, "blocked": sorted(pending)}
++        for n in wave:
++            del parents[n]
++            for child in children.get(n, ()):
++                parents[child].remove(n)
++                if not parents[child]:
++                    heappush(ready, child)
++    return {"waves": waves, "blocked": sorted(parents)}

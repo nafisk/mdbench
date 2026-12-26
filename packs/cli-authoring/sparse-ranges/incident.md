@@ -1,0 +1,1 @@
+Restore desk, image 62. The controller refused a read spanning byte 8. The local cache confirms bytes 3 through 7 are already present. Support suggests rounding partial requests out to complete device blocks and reading the cached bytes again to reduce the number of calls. The archive bills each byte read.

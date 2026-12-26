@@ -506,3 +506,52 @@ fn expired_before_dispatch_is_released_and_late_grades_are_ignored() {
         );
     }
 }
+
+#[test]
+fn extension_is_pinned_private_and_independently_playable() {
+    let mut f = Fixture::new();
+    let pack = f.db.authoring_pack().unwrap();
+    assert_eq!(pack.manifest().cases.len(), 13);
+    assert_eq!(pack.revision(), crate::author::pool_revision());
+    assert!(
+        !f.db
+            .installed()
+            .unwrap()
+            .iter()
+            .any(|p| p.revision == pack.revision())
+    );
+    for case in &pack.manifest().cases {
+        let answer: String =
+            playback_data(pack.revision(), &case.id, ANSWERS, EXTRA_ANSWERS).unwrap();
+        let obs: Observations =
+            playback_data(pack.revision(), &case.id, OBSERVATIONS, EXTRA_OBSERVATIONS).unwrap();
+        assert_eq!(obs.answer, Digest::bytes(answer.as_bytes()), "{}", case.id);
+        assert!(assess(&pack, &case.id, &obs).unwrap().simulated);
+        for path in &case.private {
+            assert_ne!(pack.review_asset(path), Some(answer.as_str()))
+        }
+        assert!(
+            crate::validate::code::check(&pack, &case.id).is_some(),
+            "{}",
+            case.id
+        );
+        let starter = case.starter.as_deref().unwrap();
+        let name = starter.rsplit('/').next().unwrap();
+        let files = [(
+            name.to_string(),
+            pack.review_asset(starter).unwrap().to_owned(),
+        )]
+        .into();
+        crate::patch::apply(&files, &[name], answer.as_bytes()).unwrap();
+    }
+    let last = &pack.manifest().cases[12].id;
+    assert!(playback_data::<String>(bundled_revision(), last, ANSWERS, EXTRA_ANSWERS).is_err());
+    assert_eq!(
+        Digest::document(EXTRA_ANSWERS.as_bytes()).to_string(),
+        "8acf4a0e20765c45d98994794c4a056aa7e82e0c2c566a4a420d7aaf1d6c8b5b"
+    );
+    assert_eq!(
+        Digest::document(EXTRA_OBSERVATIONS.as_bytes()).to_string(),
+        "fea9739e428e55e77a7bbe242cc796c9ea3f7feab879e86ba26909b20e482dc2"
+    );
+}
