@@ -28,4 +28,5 @@ pub fn parse(args: &[OsString]) -> Result<Command, &'static str> {
 }
 
 pub mod metrics;
+pub mod results;
 pub mod score;
