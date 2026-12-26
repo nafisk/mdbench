@@ -1,9 +1,11 @@
 //! Pilot policy is separate from historical calibration used to select cases.
+mod findings;
 use crate::{
     identity::{ActivityId, Digest},
     metrics::{Direction, Fraction, Policy},
     plan::{Candidate, Condition},
 };
+pub use findings::{Counts, Evidence, Finding, History};
 use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, num::NonZeroUsize};
 

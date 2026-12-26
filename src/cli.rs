@@ -35,6 +35,8 @@ mdbench plan --continue-draft DRAFT | --reconcile-draft DRAFT
 mdbench plan --validate DRAFT | --draft DRAFT [--compare-without-skill]
 mdbench draft accept-checks|decline-checks ID --at-revision N --case INDEX
 mdbench plan --continue RUN | --reconcile RUN
+mdbench plan --from RUN --pilot --target score-8|success-1
+mdbench pilot show RUN
 mdbench plan --from RUN --rerun | --without-skill | --compare-without-skill
 mdbench plan --from RUN --new-version FILE_OR_DIRECTORY [--accept-name-change]
 mdbench plan --from RUN --skill FILE_OR_DIRECTORY [--tests N]
@@ -230,12 +232,18 @@ fn plan(args: &[&str]) -> Result<Report> {
     if let ["--from", name, action, rest @ ..] = args
         && matches!(
             *action,
-            "--rerun" | "--without-skill" | "--new-version" | "--compare-without-skill"
+            "--pilot" | "--rerun" | "--without-skill" | "--new-version" | "--compare-without-skill"
         )
     {
         let mut db = history()?;
         let parent = db.resolve_run(name)?;
         let choice = match (*action, rest) {
+            ("--pilot", ["--target", "score-8"]) => {
+                Replay::Pilot(crate::calibration::Target::ScoreAtLeastEight)
+            }
+            ("--pilot", ["--target", "success-1"]) => {
+                Replay::Pilot(crate::calibration::Target::BinarySuccess)
+            }
             ("--rerun", []) => Replay::Rerun,
             ("--compare-without-skill", []) => Replay::CompareWithoutSkill,
             ("--without-skill", []) => Replay::WithoutSkill,
@@ -518,6 +526,13 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
         estimate.judge_attempts,
         estimate.budget
     );
+    if let Some(pilot) = &review.pilot {
+        let target = match pilot.target {
+            crate::calibration::Target::ScoreAtLeastEight => "≥8/10",
+            crate::calibration::Target::BinarySuccess => "success = 1",
+        };
+        write!(text,"\nCalibration pilot · {target} · fresh grant required\nRecorded samples cannot establish independence.").unwrap();
+    }
     if candidate.conditions().len() > 1 {
         write!(
             text,
@@ -723,6 +738,12 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         }
         ["show", args @ ..] => runs::show(args),
         ["compare", args @ ..] => runs::compare(args),
+        ["pilot", "show", name] => {
+            let db = history()?;
+            let id = db.resolve_run(name)?;
+            let h = db.pilot_history(id)?;
+            Ok(Report::complete(json!({"run":id}), json!(h), h.text()))
+        }
         ["list"] => runs::list(),
         ["request", "stop", key] => runs::stop(key),
         ["request", "show", key] => runs::request(key),

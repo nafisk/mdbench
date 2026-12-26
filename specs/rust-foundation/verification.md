@@ -858,3 +858,16 @@ A pilot binds an explicit target, pairing, sampling and grading policy to its ow
 - `cargo test --locked --offline --no-default-features --lib pilot_grant`
 
 **Limitations** The recorded runner creates a fresh trial and answer binding for every slot but replays deterministic fixture content. It records no effective sampling seed and makes no independence claim. Binary targets were tested on exact binary observations. The installed runner accepts only its ten-point rubric.
+
+## T56
+
+Interpret and retain pilot findings · 2026-12-26 · Criteria 2.4, 8.1, 8.2, 8.3, 8.4
+
+Scripts can preview an explicit pilot target and inspect results from the original pair or its matching skill. Historical findings use the immutable execution grades and a versioned identity over the suite, model, settings, environment, skill, grading and pilot policy. The CLI test changed the skill, verified unmeasured status and reopened the original evidence. Independent fixtures verified 3/5 versus 4/5, the 37.6%–96.4% Wilson interval and zero hits. Missing and dependent outcomes produced no flags or intervals. All 18 focused tests, formatting and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib calibration::`
+- `cargo test --locked --offline --no-default-features --test author_cli --test replay --test registry`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Promotion remains a human decision on a future revision with a fresh baseline. Recorded trials show counts only. Difficulty is calculated from the stored original pilot and cannot be changed by a later grade set.
