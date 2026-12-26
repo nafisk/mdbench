@@ -37,3 +37,15 @@ Preserved measure definitions, exact unreduced values, sample counts and observe
 - `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Native fractions use signed 64-bit numerators and positive unsigned 64-bit denominators. Unsupported external rules remain data only. Import validation and comparison eligibility are separate tasks.
+
+## T04
+
+Calculate the initial score · 2026-12-26 · Criteria 3.7, 6.2, 6.3, 6.4, 6.5
+
+Calculated the initial rubric from four required findings and two improvements. Exhausted all 64 met/unmet combinations, including 8 for the reference and 6 for three requirements even with both improvements. Tested binary and exact decisions separately from points. All nine tests passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Missing or inapplicable required findings leave the trial unscored. Missing evidence on an unlocked improvement also leaves it unscored. A locked improvement requires no further evidence. Judgment validation belongs to T32.
