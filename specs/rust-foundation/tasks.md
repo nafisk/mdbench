@@ -407,7 +407,7 @@ Design §§6, 8–9. No live profile is selectable until its own evidence is com
   - Rehearse the headless acceptance cases with no renderer, OCI engine or third-party fixtures. Exercise alternate test implementations for source, storage, runner and grader. Document simulation boundaries.
   - **Verify** Run the locked headless suite in an empty data directory. Trace each applicable example through saved results, including P1–P3, JSON round-trip, calibration, grant denial and recovery. Compare history after a failed import.
 
-- [ ] **T61 · Verify the complete keyboard journey**
+- [x] **T61 · Verify the complete keyboard journey** · [Verified](verification.md#t61)
   - **Needs** T50, T54, T57, T60 · **Req** 4.1, 5.4, 6.1, 9.1, 9.2, 9.3, 9.4
   - **Files** `tests/journey.rs`, `docs/verification.md`
   - Rehearse the approved keyboard scenarios and compare stored CLI and TUI results for identical scripted inputs. Report missing evidence separately.

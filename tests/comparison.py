@@ -66,6 +66,14 @@ def simulate(master, proc, root, env):
         press(b"\t", b">  Approve and run")
         press(enter, b"Average")
         assert count("requests") == 3
+
+        def view(n):
+            data = subprocess.check_output([binary, "show", str(n), "--json"], env=env)
+            return json.loads(data)["data"]["run"]
+
+        assert view(42)["skill"] is None
+        parent = view(41)["id"]
+        assert view(43)["parent"] == parent
         press(b"c", b"Compare")
         press(down, b">  #42")
         press(enter, b"[C vs #42]")
@@ -75,6 +83,7 @@ def simulate(master, proc, root, env):
         press(esc, b"[C vs #42]")
         press(b"m", b"mdBench")
         press(enter, b"[C vs #41]")
+        assert view(43)["parent"] == parent
         assert count("requests") == count("stage_grants") == 3
     press(b"m", b"mdBench")
 
@@ -86,8 +95,11 @@ def seed(key):
         return json.loads(out)
 
     name = "cli-judged" if judged else "cli-maintenance"
-    plan = cli("plan", "--skill", "-", "--pack", name, "--tests", "1",
-               text="Keep existing flags. " + key)["ids"]["plan"]
+    if workflow == simulate and key == "second":
+        plan = cli("plan", "--from", "41", "--without-skill")["ids"]["plan"]
+    else:
+        plan = cli("plan", "--skill", "-", "--pack", name, "--tests", "1",
+                   text="Keep existing flags. " + key)["ids"]["plan"]
     policy = cli("grant", "template", plan)["data"]["policy"]
     policy["expires"] = int(time.time()) + 3600
     folder = history / "operator"
