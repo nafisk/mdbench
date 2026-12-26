@@ -28,7 +28,8 @@ As an evaluator, I want to use generated work, my own examples and established b
 - **2.2** WHEN I choose a built-in, local, community or external pack, THE SYSTEM SHALL load tasks without generation and preserve upstream IDs and rules. Label the full release, a subset or a modified variant accurately. Edits to upstream tasks or grading rules create a separate variant with a link to its source.
 - **2.3** WHEN I review a suite, THE SYSTEM SHALL show numbered cases, their distinct goals, required inputs and expected deliverables. For generated suites, cover different decisions the skill should improve. Flag cases that merely rename inputs. Never alter an imported benchmark to increase variety.
 - **2.4** WHEN I approve a suite, THE SYSTEM SHALL freeze the source revision, ordered case IDs, assignments, starting files, environment requirements, criteria, checks and scoring rules. Record how the cases were selected, including skill-informed generation or prior calibration. Changing skills leaves the suite and its identity intact.
-- **2.5** WHEN I add, update or remove one pack, THE SYSTEM SHALL preserve other packs and historical results. Resolve files and environment requirements from the selected revision and verify their integrity without a compiled list of fixtures. If a required asset or version is missing, identify it and block only the affected operation. Never silently run a newer revision.
+- **2.5** WHEN I add, update or remove one pack, THE SYSTEM SHALL preserve other packs and historical results. Resolve and verify assets against the selected revision without a compiled list of fixtures. Missing or changed assets block only affected operations. Never silently use a newer revision.
+- **2.6** WHEN a case is retired or quarantined, THE SYSTEM SHALL exclude it from new Auto selections and show the reason and any replacement on affected records. Preserve historical scores. Warn before an explicit rerun of a retired case and block execution of quarantined cases.
 
 ## 3. Generate difficult, fair tests
 
@@ -38,20 +39,21 @@ As an author, I want the test to expose a plausible mistake that a competent mod
 - **3.2** WHEN the initial policy is used, THE SYSTEM SHALL require a realistic starting state, a concrete deliverable, at least three relevant sources and at least three interacting rules. Include a conflict with a discoverable resolution, a boundary and existing behavior that must survive. Reject tasks solvable by repeating the example.
 - **3.3** WHEN drafting code work under this policy, THE SYSTEM SHALL supply a reproducible starter defect, expected behavior and at least nine distinct behavioral examples covering the defect, controls, boundaries, regressions and an unseen variation. Verify that the unchanged starter misses the target.
 - **3.4** WHEN drafting writing work under this policy, THE SYSTEM SHALL supply a reader, channel, conflicting records and a rule for resolving them. Check the deliverable against source facts, quantities, omissions and related decisions. Accept equivalent language.
-- **3.5** WHEN validating a generated test, THE SYSTEM SHALL require a worked reference and a materially different valid answer to satisfy all required checks. Two plausible mistakes must lose credit for different reasons. Reject ambiguous tests and shortcuts that reach the target. Keep unverified cases in draft and explain why.
+- **3.5** WHEN validating a generated test under the initial policy, THE SYSTEM SHALL require the worked reference and a materially different valid solution to satisfy all required checks. For a unique output, accept two valid derivations. Two plausible mistakes must fail for different reasons. Reject ambiguity and shortcuts that reach the target.
 - **3.6** WHEN a draft is ready, THE SYSTEM SHALL require author review before freezing and allow changes during review. Revalidate affected cases after edits. Generating or inspecting a draft shall never launch an evaluation or calibration pilot.
-- **3.7** WHEN freezing an authored test, THE SYSTEM SHALL record how each example informs a check, how to resolve conflicting evidence and what earns credit. Reject a case when observed scores on validation answers disagree with the expected scores.
+- **3.7** WHEN validating an authored case, THE SYSTEM SHALL apply the selected policy’s versioned checks and expected outcomes. Record how evidence resolves each check and any conflicts. Allow exact or binary outcomes. Keep unverified cases and cases with unexpected validation results in draft and explain why.
 
 ## 4. Use interchangeable tools
 
 As a maintainer, I want to change the benchmark, agent or grading method without rebuilding the rest of the product.
 
 - **4.1** WHEN the terminal UI or headless CLI submits the same inputs and settings, THE SYSTEM SHALL apply the same Rust evaluation rules, permission checks, run format and score calculations. OpenTUI is the intended terminal presentation. Core evaluation must work without a display.
-- **4.2** WHEN configuring a run, THE SYSTEM SHALL allow independent selection of the compatible task source, generation policy, agent and model, skill attachment, execution environment, verifier, judge and aggregation rules. Show the effective choices and reject incompatible combinations before dispatch.
+- **4.2** WHEN configuring authoring, validation or a run, THE SYSTEM SHALL allow independent selection of compatible sources, generation policies, agents, models, skill delivery methods, environments, verifiers, judges and aggregation rules. Show and record the effective choices for each stage.
 - **4.3** WHEN a pack can be graded entirely by deterministic checks, THE SYSTEM SHALL run it without a model judge. Support rubric-based and mixed grading where required. Estimate work from the selected stages, retry policy and trial counts. Enforce user spending limits independently.
-- **4.4** WHEN I import a report, THE SYSTEM SHALL validate it offline without running supplied code or fetching references. Preserve provenance, native metrics and coverage. Identify missing evidence and subsets. Never invent answers or label a sample as a full benchmark. Explain when replay or regrading is unavailable.
+- **4.4** WHEN I import a report, THE SYSTEM SHALL validate it offline without executing code or fetching references. Retain provenance, selection filters, selected and total counts, named metrics and distinct failure reasons when supplied. Mark missing information as unknown. Never present a subset as a full benchmark.
 - **4.5** WHEN a second pack, runner, grader or storage option is introduced, THE SYSTEM SHALL preserve the existing review, history and comparison flow for supported operations. A data-only pack shall require no UI changes or executable extension.
 - **4.6** WHEN running headlessly, THE SYSTEM SHALL never open a UI or prompt. If inputs, review or authorization are missing, stop before the affected action with an actionable nonzero exit. Document exit statuses for complete, partial, cancelled and failed operations. Keep diagnostics out of versioned JSON output.
+- **4.7** WHEN preparing a stage, THE SYSTEM SHALL check that the selected tools can deliver the reviewed skill and files, run the required checks in isolation and produce the evidence the grader needs. Block incompatible work before dispatch and name the missing capability. Never silently drop files, checks or required outputs.
 
 ## 5. Run independent trials safely
 
@@ -77,7 +79,7 @@ As an author, I want to see the answer, the expectation and the evidence behind 
 - **6.3** WHEN the initial mdBench rubric applies, THE SYSTEM SHALL award two points for each of four required checks met. Only after all four are met can two disclosed improvements earn one point each. The reference and calibration target are 8/10. Show the answer, evidence and reasons for every point awarded or withheld.
 - **6.4** WHEN displaying results under the initial mdBench rubric, THE SYSTEM SHALL average valid trials per test and then scored tests equally, with rounding only for display. Show every score, the average and coverage for both tests and trials. Count genuine zeros. Mark missing scores separately and show no average if none were scored. If grading fails, retain a way to read the answer.
 - **6.5** WHEN an external benchmark defines its own metrics, THE SYSTEM SHALL preserve each metric’s units, denominator, aggregation, missing-data rules and whether higher or lower is better. Keep incompatible metrics separate. Never infer a preferred direction, impose a universal pass/fail label or convert native scores to the mdBench scale.
-- **6.6** WHEN a pack supports regrading saved evidence, THE SYSTEM SHALL keep the original grading intact, link the new result to that evidence and record the changed grader or rules. Refuse regrading if required evidence is missing.
+- **6.6** WHEN regrading is supported, THE SYSTEM SHALL link the new grade to the saved evidence, record the changed grader or rules and preserve the original grade. Refuse regrading if required evidence is missing or incompatible and identify the affected artifacts.
 
 ## 7. Repeat and compare fairly
 
@@ -91,13 +93,14 @@ As a returning user, I want to know whether the change I made helped, including 
 - **7.6** WHEN displaying, saving or exporting evidence, THE SYSTEM SHALL redact sensitive values, exclude credentials and mark omissions and truncation. Reject unsafe inputs before retaining a replayable snapshot. Provide versioned JSON results and Markdown reports with provenance and limitations.
 - **7.7** WHEN I plan a comparison, THE SYSTEM SHALL balance or randomize condition order, withhold condition labels from graders and record any unavailable controls. Label comparisons of separately collected results as historical.
 - **7.8** WHEN reporting differences, THE SYSTEM SHALL show distinct case counts separately from valid repetitions. Label single-trial changes as observations. For repeated trials, distinguish variation within a test from differences across tests and explain any uncertainty estimate.
+- **7.9** WHEN importing or exporting results, THE SYSTEM SHALL identify unsupported, restricted or omitted fields and explain which comparisons, reruns or regrades are unavailable. Honor redistribution limits and keep private grading material out of public reports. Reimporting mdBench JSON must preserve disclosed metrics, units, coverage, failure reasons, provenance and limitations.
 
 ## 8. Keep benchmarks useful as models improve
 
 As a benchmark maintainer, I want harder work for newer models and stable comparisons for existing users.
 
-- **8.1** WHEN I select regression, challenge or external work, THE SYSTEM SHALL distinguish frozen regression cases, evolving challenge revisions and upstream releases. Record the exact selection before the first trial. A new revision requires a fresh baseline for comparable results.
-- **8.2** WHEN a case has only passed authoring checks, THE SYSTEM SHALL mark its model difficulty unmeasured. Keep the calibration policy independently versioned. Record results for the specific model, environment, policy and case revision used.
+- **8.1** WHEN I select regression, challenge or external work, THE SYSTEM SHALL distinguish frozen regression cases, evolving challenge revisions and upstream releases. Record the exact selection before the first trial. For new revisions, identify added, changed, replaced and removed cases when a predecessor is available. Require a fresh baseline for comparison.
+- **8.2** WHEN showing difficulty, THE SYSTEM SHALL use only calibration matching the case revision, resolved model, environment, skill snapshot or absence, grading rules and independently versioned calibration policy. Mark other combinations unmeasured. Keep prior results visible under their original conditions.
 - **8.3** WHEN I explicitly authorize the initial calibration pilot, THE SYSTEM SHALL support five independent trials per test without the skill and five with it, randomize their order and conceal the condition from graders. Hold all other material settings constant and show outcomes and uncertainty.
 - **8.4** WHEN all ten pilot trials for a case are valid, THE SYSTEM SHALL flag a possible ceiling if at least four of five unaided trials reach the frozen target. If neither condition ever reaches it, flag solvability and grading for review. Incomplete pilots remain inconclusive. Apply changes only to future revisions.
 
@@ -116,6 +119,7 @@ As a keyboard user, I want the next action to be obvious and the evidence easy t
 | --- | --- |
 | Start at 10, reduce to 8, then request 13 on a capable source | 13 distinct cases. The retained eight keep their content. Two workers still run at most two trials concurrently. |
 | A fixed pack has eight eligible tasks and the request is ten | Explain the limit and offer eight or a different source. No duplicates, silent fallback or spending. |
+| A task requires a repository patch but the runner returns text only | Identify the missing patch before launching the runner. No model calls for this stage. |
 | A headless run lacks approval for a new data recipient | Return an actionable nonzero status without prompting or sending the input. |
 | A result arrives while I am reading the next test’s expected answer | Update the score in the list. Keep the selected test, tab and scroll position. |
 | Four required checks pass without bonuses, then one breaks on a hidden example | The first answer earns 8. The second earns 6 if the other three hold, even if both improvements are present. |
@@ -127,6 +131,8 @@ As a keyboard user, I want the next action to be obvious and the evidence easy t
 | Edit a file after run 41, then select run 41 again | Rerun uses the old bytes. New version uses the reviewed edit. Both point to run 41. |
 | Reorder an imported report or change its verifier | Reordering preserves matches by ID. Changing the verifier prevents a direct score delta. |
 | A benchmark reports error rate falling from 12% to 9% | Show a change of −3 percentage points. Mark it as an improvement if lower is better. |
+| A saved report covers 12 of 86 tasks and lists a timeout and a verifier error | Reopening the exported JSON shows 12 of 86, both failure reasons and any omitted evidence. The report alone cannot supply a missing runnable pack. |
+| A case is quarantined after its reference answer leaks | Auto skips it. The previous score remains readable with a warning. A replacement gets a fresh baseline. |
 
 ## Scope and open questions
 
