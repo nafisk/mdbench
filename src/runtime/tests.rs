@@ -555,3 +555,38 @@ fn extension_is_pinned_private_and_independently_playable() {
         "fea9739e428e55e77a7bbe242cc796c9ea3f7feab879e86ba26909b20e482dc2"
     );
 }
+
+#[test]
+fn alternate_runner_sees_only_public_context_and_must_match_its_evidence() {
+    let mut f = Fixture::new();
+    let scope = f.reserve();
+    let started = Instant::now();
+    let interrupt = AtomicBool::new(false);
+    let run = |_: Digest, context: &Context| {
+        assert_eq!(context.case, "export-flags");
+        let starter = context
+            .inputs
+            .iter()
+            .find(|(file, _)| file.ends_with("export.py"))
+            .unwrap()
+            .1;
+        let first = starter.lines().next().unwrap();
+        Some(format!(
+            "--- a/export.py\n+++ b/export.py\n@@ -1,1 +1,2 @@\n {first}\n+# Different patch\n"
+        ))
+    };
+    let play = Playback {
+        handoff: None,
+        produce: &run,
+        observations: OBSERVATIONS,
+        control: Control {
+            interrupt: &interrupt,
+            started,
+        },
+        started,
+    };
+    let saved = f.db.controlled_play(&f.request, scope, play).unwrap();
+    assert!(saved.grade.is_none());
+    let captured = f.db.required(scope, saved.answer, Kind::Patch).unwrap();
+    assert!(captured.ends_with("+# Different patch\n"));
+}

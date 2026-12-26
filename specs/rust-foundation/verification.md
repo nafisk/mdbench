@@ -924,3 +924,19 @@ Exercised the pinned Harbor v1 job and five trial results, including a two-recor
 - `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
 
 **Limitations** Single-group result directories only, at most 1 MiB combined. These records provide no per-trial retry mapping or comparable control fingerprint. No report code was executed.
+
+## T60
+
+Rehearse the offline product · 2026-12-26 · Criteria 4.1, 4.5, 4.6, 7.5
+
+Ran the two standalone journey tests, then all 213 locked headless tests in a fresh environment without OpenTUI in the dependency tree. Verified P1–P3, separate grants, paired results, idempotent requests, calibration, recovery, unchanged history after a truncated import and byte-identical re-export. An alternate producer could not reuse observations for a different answer. A read-only memory snapshot retained the same pair and comparison after removing its on-disk source. Formatting and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `unset OPENTUI_LIB_DIR; export MDBENCH_HOME="$(mktemp -d)/history"`
+- `cargo test --locked --offline --no-default-features --test journey`
+- `cargo test --locked --offline --no-default-features --quiet`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `cargo tree --locked --offline --no-default-features | awk '/opentui/ {exit 1}'`
+- `rmdir "$(dirname "$MDBENCH_HOME")"`
+
+**Limitations** All execution and provider charges were simulated. Alternate runners and storage are exercised only in tests. The separate attributed report extracts are not needed for the standalone journey.

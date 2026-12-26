@@ -158,7 +158,7 @@ fn assess(pack: &Pack, case_id: &str, observations: &Observations) -> Result<Gra
 
 struct Playback<'a> {
     handoff: Option<std::sync::mpsc::Sender<()>>,
-    answers: &'a str,
+    produce: &'a dyn Fn(Digest, &Context) -> Option<String>,
     observations: &'a str,
     control: Control<'a>,
     started: Instant,
@@ -265,7 +265,9 @@ impl Store {
             scope,
             Playback {
                 handoff: None,
-                answers,
+                produce: &|revision, context| {
+                    playback_data(revision, &context.case, answers, EXTRA_ANSWERS).ok()
+                },
                 observations,
                 started,
                 control: Control {
@@ -289,7 +291,9 @@ impl Store {
             Scope { job, trial },
             Playback {
                 handoff,
-                answers: ANSWERS,
+                produce: &|revision, context| {
+                    playback_data(revision, &context.case, ANSWERS, EXTRA_ANSWERS).ok()
+                },
                 observations: OBSERVATIONS,
                 control,
                 started: Instant::now(),
@@ -410,8 +414,7 @@ impl Store {
         }
 
         // The sample answer has no access to verification inputs or other trials.
-        let answer =
-            playback_data::<String>(revision, &context.case, play.answers, EXTRA_ANSWERS).ok();
+        let answer = (play.produce)(revision, &context);
         let artifact = Artifact::patch(scope, answer.as_deref(), limit);
         drop(context);
         #[cfg(test)]
@@ -453,7 +456,7 @@ impl Store {
     ) -> Result<Outcome> {
         let play = Playback {
             handoff: None,
-            answers: "",
+            produce: &|_, _| None,
             observations: OBSERVATIONS,
             control,
             started: Instant::now(),
