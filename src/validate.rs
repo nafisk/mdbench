@@ -62,9 +62,7 @@ pub(crate) fn controls(pack: &Pack, task: &Task, matches_recording: bool) -> Res
     if pack.case_revision(&task.case) != Some(task.origin) {
         return Err(missing());
     }
-    let subject = Digest::document(
-        store::encode(&(task.origin, task.content.ok_or_else(missing)?))?.as_bytes(),
-    );
+    let subject = subject(task)?;
     let records = pack.recording(&task.case).map_err(|_| missing())?;
     records
         .controls
@@ -95,3 +93,9 @@ pub(crate) mod code;
 
 pub mod custom;
 pub mod writing;
+
+pub(crate) fn subject(task: &Task) -> Result<Digest> {
+    Ok(Digest::document(
+        store::encode(&(task.origin, task.content.ok_or(store::Error::Missing)?))?.as_bytes(),
+    ))
+}

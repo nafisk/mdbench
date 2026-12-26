@@ -1,0 +1,1 @@
+Release runner log, build 417. Two workers started build and pack together while test waited. The pack worker saw yesterday's binary. The on-call note suggests keeping the order because assigning a worker should make its output available immediately. The runner actually publishes outputs together when the wave finishes.

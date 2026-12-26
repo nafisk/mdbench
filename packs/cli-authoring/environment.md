@@ -1,0 +1,1 @@
+Python 3.11, standard library only. Each invocation receives one decoded JSON value in a fresh process and returns a JSON-compatible value. Preserve the named entry point. No external files, time, network or process state. These are recorded simulations. No image or execution permission is provided.

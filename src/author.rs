@@ -7,6 +7,7 @@ use unicode_normalization::UnicodeNormalization;
 mod jobs;
 mod recorded;
 pub use jobs::{AuthorDraft, AuthorPlan, Slot, Task};
+pub(crate) use recorded::{SOURCE, revision as pool_revision};
 
 pub const INSTRUCTIONS: &str = include_str!("../policies/authoring.md");
 

@@ -1,4 +1,5 @@
 //! Headless operations keep terminal initialization and execution out of local review.
+mod authoring;
 mod manage;
 mod runs;
 use crate::{
@@ -27,6 +28,12 @@ mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --skill FILE [--also-skill FILE]... [--compare-without-skill]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
 mdbench plan --regrade RUN --settings FILE [--reverify]
+mdbench plan --skill FILE --generate [--tests N]
+mdbench plan --extend DRAFT --tests TOTAL
+mdbench plan --repair DRAFT --case N | --propose-checks DRAFT --case N
+mdbench plan --continue-draft DRAFT | --reconcile-draft DRAFT
+mdbench plan --validate DRAFT | --draft DRAFT [--compare-without-skill]
+mdbench draft accept-checks|decline-checks ID --at-revision N --case INDEX
 mdbench plan --continue RUN | --reconcile RUN
 mdbench plan --from RUN --rerun | --without-skill | --compare-without-skill
 mdbench plan --from RUN --new-version FILE_OR_DIRECTORY [--accept-name-change]
@@ -44,7 +51,7 @@ mdbench pack retire|quarantine --file NOTICE_JSON
 mdbench grant template PLAN_ID --json
 mdbench grant apply --file POLICY_JSON
 mdbench grant revoke GRANT_ID
-mdbench draft show ID
+mdbench draft list | show ID
 mdbench draft edit ID --at-revision N --case INDEX --file EDIT_JSON
 
 Use --skill - for piped text, --compare-without-skill for a baseline,
@@ -176,7 +183,7 @@ fn capture(path: &str) -> Result<Skill> {
     Ok(Skill::Reviewed(snapshot))
 }
 
-fn builtin() -> Result<Pack> {
+pub(crate) fn builtin() -> Result<Pack> {
     let root = Root::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("packs/cli-maintenance"))?;
     let pack = Pack::load(&root, Some(crate::runtime::bundled_revision()))
         .map_err(|_| Problem::failed("Restore the bundled CLI maintenance pack."))?;
@@ -202,6 +209,22 @@ fn select_error(err: draft::Error) -> Problem {
 
 fn plan(args: &[&str]) -> Result<Report> {
     use crate::run::Replay;
+    if args.contains(&"--generate")
+        || matches!(
+            args.first().copied(),
+            Some(
+                "--extend"
+                    | "--repair"
+                    | "--propose-checks"
+                    | "--continue-draft"
+                    | "--reconcile-draft"
+                    | "--validate"
+                    | "--draft"
+            )
+        )
+    {
+        return authoring::plan(args);
+    }
     if let ["--from", name, action, rest @ ..] = args
         && matches!(
             *action,
@@ -448,7 +471,26 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
     if Digest::document(store::encode(&draft)?.as_bytes()) != review.draft_digest {
         return Err(store::Error::Corrupt.into());
     }
-    let changed = db.draft(review.draft, None)?.revision() != draft.revision();
+    let generated = review.candidate.source().revision == crate::author::pool_revision();
+    let mut ids = json!({"plan":id,"draft":review.draft,"suite":candidate.suite()});
+    let (draft_name, draft_revision) = if generated {
+        let pin = review.authoring.ok_or(store::Error::Corrupt)?;
+        let (author_id, rev): (String, i64) = db.db.query_row(
+            "SELECT draft,revision FROM authored_selections WHERE id=?1",
+            [pin.to_string()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        ids["draft"] = json!(author_id);
+        ids["review_snapshot"] = json!(review.draft);
+        (author_id, rev.to_string())
+    } else {
+        (
+            review.draft.to_string(),
+            candidate.draft_revision().to_string(),
+        )
+    };
+    let changed = db.draft(review.draft, None)?.revision() != draft.revision()
+        || (generated && db.check_authored(&review, &draft).is_err());
     let notices = manage::lifecycle(db, &draft)?;
     let quarantined = notices.iter().any(|n| n["action"] == "quarantined");
     let stale = changed || quarantined;
@@ -467,8 +509,8 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
         candidate.conditions().len(),
         candidate.repetitions(),
         candidate.slots(),
-        review.draft,
-        candidate.draft_revision(),
+        draft_name,
+        draft_revision,
         inert(&candidate.source().name),
         estimate.execution_attempts,
         estimate.judge_attempts,
@@ -590,7 +632,6 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
     if !notices.is_empty() {
         write!(text, "\nNotices {}", json!(notices)).unwrap();
     }
-    let ids = json!({"plan":id,"draft":review.draft,"suite":candidate.suite()});
     let data = json!({"review":review,"cases":cases,"inputs":inputs,
         "stale":stale,"workers":draft.setup().workers,"notices":notices,"masked":["skill_contents","private_assets"],"dispatched":false});
     let mut report = Report::complete(ids, data, text);

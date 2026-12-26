@@ -378,3 +378,29 @@ fn proposals_need_explicit_review_then_separate_validation() {
     }
     assert!(db.history().unwrap().is_empty());
 }
+
+#[test]
+fn recovery_preview_never_stops_a_live_owner_and_fresh_key_replays_once() {
+    let (_home, mut db, _, plan) = fixture(2);
+    let job = grant(&mut db, &plan, "lost");
+    let batch = db.reserve_draft(&job).unwrap().unwrap();
+    db.handoff_draft(&batch).unwrap();
+    let token = db.plan_author_recovery(plan.draft).unwrap();
+    assert_eq!(db.recovery_target(token).unwrap(), Some(batch.request));
+    assert!(db.run_author_recovery(token, "resolve").is_err());
+    assert_eq!(db.lookup(job.key).unwrap().status, "active");
+    drop(batch);
+    for _ in 0..2 {
+        let completed = db.run_author_recovery(token, "resolve").unwrap();
+        assert!(completed.runs.is_empty());
+        assert_eq!(completed.status, "complete");
+    }
+    assert_eq!(db.lookup(job.key).unwrap().status, "partial");
+    assert!(db.pending_author_request(plan.draft).unwrap().is_none());
+    assert!(db.run_author_recovery(token, "different").is_err());
+    assert!(db.history().unwrap().is_empty());
+    let next = db
+        .plan_author_change(plan.draft, Operation::Create, 0)
+        .unwrap();
+    assert_eq!(db.author_plan(next).unwrap().unwrap().tasks.len(), 2);
+}

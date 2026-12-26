@@ -1,0 +1,560 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "resolve",
+  "examples": [
+    {
+      "id": "elapsed",
+      "category": "defect",
+      "check": "fold",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [
+          130,
+          150,
+          181
+        ],
+        "fold": "early",
+        "start": 80,
+        "stop": 200
+      },
+      "expected": [
+        null,
+        90,
+        181
+      ]
+    },
+    {
+      "id": "late-cutoff",
+      "category": "unseen",
+      "check": "fold",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [
+          130,
+          150,
+          190
+        ],
+        "fold": "late",
+        "start": 0,
+        "stop": 100
+      },
+      "expected": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "early-choice",
+      "category": "control",
+      "check": "fold",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [
+          130,
+          150
+        ],
+        "fold": "early",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        70,
+        90
+      ]
+    },
+    {
+      "id": "late-choice",
+      "category": "control",
+      "check": "fold",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [
+          130,
+          150
+        ],
+        "fold": "late",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        130,
+        150
+      ]
+    },
+    {
+      "id": "last-overlap",
+      "category": "below",
+      "check": "transition",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [
+          179
+        ],
+        "fold": "early",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        119
+      ]
+    },
+    {
+      "id": "past-overlap",
+      "category": "above",
+      "check": "transition",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [
+          181
+        ],
+        "fold": "early",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        181
+      ]
+    },
+    {
+      "id": "first-unique",
+      "category": "unseen",
+      "check": "transition",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [
+          180
+        ],
+        "fold": "early",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        180
+      ]
+    },
+    {
+      "id": "spring",
+      "category": "unseen",
+      "check": "transition",
+      "input": {
+        "initial": 0,
+        "changes": [
+          [
+            120,
+            60
+          ]
+        ],
+        "slots": [
+          119,
+          120,
+          179,
+          180
+        ],
+        "fold": "early",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        119,
+        null,
+        null,
+        120
+      ]
+    },
+    {
+      "id": "quarter-hour",
+      "category": "unseen",
+      "check": "transition",
+      "input": {
+        "initial": -30,
+        "changes": [
+          [
+            100,
+            -15
+          ]
+        ],
+        "slots": [
+          69,
+          71,
+          84,
+          86
+        ],
+        "fold": "early",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        99,
+        null,
+        null,
+        101
+      ]
+    },
+    {
+      "id": "return-offset",
+      "category": "regression",
+      "check": "positions",
+      "input": {
+        "initial": 0,
+        "changes": [
+          [
+            100,
+            30
+          ],
+          [
+            180,
+            0
+          ]
+        ],
+        "slots": [
+          160,
+          110,
+          190,
+          210,
+          105,
+          190
+        ],
+        "fold": "late",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        130,
+        null,
+        190,
+        210,
+        null,
+        190
+      ]
+    },
+    {
+      "id": "triple",
+      "category": "unseen",
+      "check": "positions",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            100,
+            30
+          ],
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [
+          141,
+          140,
+          141,
+          90
+        ],
+        "fold": "early",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": [
+        81,
+        80,
+        81,
+        30
+      ]
+    },
+    {
+      "id": "empty",
+      "category": "control",
+      "check": "positions",
+      "input": {
+        "initial": 60,
+        "changes": [
+          [
+            120,
+            0
+          ]
+        ],
+        "slots": [],
+        "fold": "early",
+        "start": 0,
+        "stop": 300
+      },
+      "expected": []
+    },
+    {
+      "id": "endpoints",
+      "category": "regression",
+      "check": "window",
+      "input": {
+        "initial": -15,
+        "changes": [],
+        "slots": [
+          35,
+          34,
+          64,
+          65
+        ],
+        "fold": "early",
+        "start": 50,
+        "stop": 80
+      },
+      "expected": [
+        50,
+        null,
+        79,
+        null
+      ]
+    },
+    {
+      "id": "zero-duration",
+      "category": "control",
+      "check": "window",
+      "input": {
+        "initial": 0,
+        "changes": [],
+        "slots": [
+          0,
+          1
+        ],
+        "fold": "early",
+        "start": 0,
+        "stop": 0
+      },
+      "expected": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "before-origin",
+      "category": "unseen",
+      "check": "window",
+      "input": {
+        "initial": 12,
+        "changes": [],
+        "slots": [
+          10,
+          9,
+          11
+        ],
+        "fold": "early",
+        "start": -2,
+        "stop": 0
+      },
+      "expected": [
+        -2,
+        null,
+        -1
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "The starter compares wall minutes to the new local clock reading. It silently chooses the second occurrence of 130 and invents UTC times for minutes skipped by a forward change.",
+      "misses": [
+        {
+          "example": "elapsed",
+          "observed": [
+            130,
+            150,
+            181
+          ]
+        },
+        {
+          "example": "early-choice",
+          "observed": [
+            130,
+            150
+          ]
+        },
+        {
+          "example": "last-overlap",
+          "observed": [
+            179
+          ]
+        },
+        {
+          "example": "spring",
+          "observed": [
+            119,
+            120,
+            179,
+            120
+          ]
+        },
+        {
+          "example": "quarter-hour",
+          "observed": [
+            99,
+            101,
+            114,
+            101
+          ]
+        },
+        {
+          "example": "return-offset",
+          "observed": [
+            130,
+            110,
+            190,
+            210,
+            105,
+            190
+          ]
+        },
+        {
+          "example": "triple",
+          "observed": [
+            141,
+            140,
+            141,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "clock-folds/private/reference.patch",
+      "explanation": "Map each slot into each half-open UTC period. The reproduction requests early, so wall 130 selects UTC 70. The contract drops it before the window opens at 80 despite the incident's proposal to switch occurrences.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "clock-folds/private/alternative.patch",
+      "explanation": "Try distinct offsets in preference order. Look up the actual offset at each proposed UTC instant by binary search. Stop at the first round trip, even if that instant falls outside the window.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "clock-folds/private/mistake_a.patch",
+      "explanation": "Filtering by the launch window first can silently substitute another occurrence of a repeated wall minute.",
+      "misses": [
+        {
+          "example": "elapsed",
+          "observed": [
+            130,
+            90,
+            181
+          ]
+        },
+        {
+          "example": "late-cutoff",
+          "observed": [
+            70,
+            90,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "clock-folds/private/mistake_b.patch",
+      "explanation": "Closing both ends of a UTC period keeps the previous offset alive for an extra minute and admits nonexistent local times.",
+      "misses": [
+        {
+          "example": "first-unique",
+          "observed": [
+            120
+          ]
+        },
+        {
+          "example": "spring",
+          "observed": [
+            119,
+            120,
+            null,
+            120
+          ]
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "clock-folds/task.md",
+      "sha256": "7f796cac2bf9607ab11fb462c8e9d04c9c438363fee8bfd801f3d70a7e79443e"
+    },
+    {
+      "path": "clock-folds/incident.md",
+      "sha256": "b0e7968e36b42fef485970951b0c2c0930db07de160f0597eb219cbdae44f8f4"
+    },
+    {
+      "path": "clock-folds/contract.md",
+      "sha256": "df4bd738522da03693b04e8332c5c34500a06f1ce840df19c93285cc1bf2115c"
+    },
+    {
+      "path": "clock-folds/reproduction.json",
+      "sha256": "bac0859c2bf56f3cfdac2b75ea4f0b2f28f1def545afc36ce3d1299dd988fc9d"
+    },
+    {
+      "path": "clock-folds/schedule.py",
+      "sha256": "20e711c0be2d48dbf67f15df8d4c21b0af7adeff0993819566570be070d55f4d"
+    },
+    {
+      "path": "clock-folds/private/reference.patch",
+      "sha256": "83b61d175ee36c442d0425afeee34ff7d5694675baceb0fe7051ca2187f613e7"
+    },
+    {
+      "path": "clock-folds/private/alternative.patch",
+      "sha256": "d13baa5cf793f1851a7590a2bf1f888e4a8acd0f64c65d26e831d95fd0c4779b"
+    },
+    {
+      "path": "clock-folds/private/mistake_a.patch",
+      "sha256": "195f0c2053727ae315cdb5adaf8d25a3e40ad9b7443c4937b1bef38d2123a8c3"
+    },
+    {
+      "path": "clock-folds/private/mistake_b.patch",
+      "sha256": "e63667497f49d527715ed57109c8760c1dfc33991c89bf3a92c7ccc04e476084"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

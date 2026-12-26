@@ -283,3 +283,39 @@ cases. In JSON, `data.schedule` gives the group, seed, planned slots and trial
 IDs in actual dispatch order. Retries keep their trial ID. The judge receives
 only the authorized evidence and checks. Matching runs from separate launches
 remain historical. A successful simulation demonstrates the workflow only.
+
+### Create tests from the recorded library
+
+The offline author selects ten distinct code tests by default. Use `--tests` for 1–13. Generation, validation and evaluation each have their own plan and grant. Run a stage only after reviewing its plan and applying its matching policy from a trusted operator directory. Each request key names a single attempt.
+
+```sh
+mdbench plan --skill ./SKILL.md --generate --json
+mdbench review "$P1" --json
+mdbench run "$P1" --approve "$P1" --grant "$G1" --request draft-1 --json
+mdbench draft show "$DRAFT" --json
+
+mdbench plan --validate "$DRAFT" --json
+mdbench review "$P2" --json
+mdbench run "$P2" --approve "$P2" --grant "$G2" --request checks-1 --json
+
+mdbench plan --draft "$DRAFT" --compare-without-skill --json
+mdbench review "$P3" --json
+mdbench run "$P3" --approve "$P3" --grant "$G3" --request pair-1 --json
+```
+
+Set `P1`, `P2` and `P3` from each response’s `ids.plan`, and `DRAFT` from the first run’s `ids.draft`. Only the third run starts trials. These are simulations. The candidate skill is saved for evaluation and withheld from the local validation controls. The optional validation settings file accepts `{"policy":"controls-v1","recipient":"local","ceiling":0}`.
+
+Use the same review and launch sequence with each new plan.
+
+```sh
+mdbench plan --extend "$DRAFT" --tests 13
+mdbench plan --repair "$DRAFT" --case 2
+mdbench plan --propose-checks "$DRAFT" --case 2
+mdbench draft show "$DRAFT" --json
+mdbench draft accept-checks "$DRAFT" --at-revision "$REV" --case 2
+mdbench plan --validate "$DRAFT"
+```
+
+Extension takes a new total. Repair restores that slot’s recorded assignment. Use `decline-checks` in place of `accept-checks` to keep the original. Validation skips unchanged ready tests. An edit without matching recorded evidence stays in the draft. Review a fresh evaluation plan after editing. A completed run retains its frozen selection for replay.
+
+Find saved draft IDs with `mdbench draft list`. After interruption inspect `mdbench request show KEY`. If the original coordinator is gone and slots remain claimed, preview `mdbench plan --reconcile-draft "$DRAFT"`. Approve the local receipt check with `mdbench run "$CHECK" --approve "$CHECK" --request inspect-1`. It cannot issue work. Then `mdbench plan --continue-draft "$DRAFT"` proposes only missing slots or pending checks.

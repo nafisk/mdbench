@@ -292,7 +292,16 @@ fn member(
         case: item.id.clone(),
         subject: revision,
     };
-    let validation = if item.custom.is_none()
+    let validation = if pack.revision() == crate::author::pool_revision() {
+        if options.authoring.is_none() || item.custom.is_some() {
+            return Err(missing());
+        }
+        *options
+            .validations
+            .get(&revision)
+            .or_else(|| item.origin.and_then(|pin| options.validations.get(&pin)))
+            .ok_or_else(missing)?
+    } else if item.custom.is_none()
         && caps.verifier == Verifier::RecordedV1
         && case.is_some_and(|c| c.validation == Validation::ControlsV1)
     {

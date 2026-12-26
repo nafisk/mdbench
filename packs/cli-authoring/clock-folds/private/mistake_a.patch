@@ -1,0 +1,30 @@
+--- a/schedule.py
++++ b/schedule.py
+@@ -1,10 +1,21 @@
+ def resolve(job):
++    periods = []
++    start, offset = None, job["initial"]
++    for stop, new in job["changes"]:
++        periods.append((start, stop, offset))
++        start, offset = stop, new
++    periods.append((start, None, offset))
+     out = []
+     for wall in job["slots"]:
+-        offset = job["initial"]
+-        for at, new in job["changes"]:
+-            if wall >= at + new:
+-                offset = new
+-        utc = wall - offset
+-        out.append(utc if job["start"] <= utc < job["stop"] else None)
++        matches = []
++        for left, right, offset in periods:
++            utc = wall - offset
++            if (left is None or left <= utc) and (right is None or utc < right):
++                if job["start"] <= utc < job["stop"]:
++                    matches.append(utc)
++        if not matches:
++            out.append(None)
++            continue
++        utc = matches[0] if job["fold"] == "early" else matches[-1]
++        out.append(utc)
+     return out

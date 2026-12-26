@@ -31,6 +31,16 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
             "Approve the exact reviewed plan ID.",
         ));
     }
+    if db.recovery_target(id)?.is_some() {
+        if options.contains_key("--grant") {
+            return Err(usage());
+        }
+        let receipt = db.run_author_recovery(id, key)?;
+        let mut report = receipt_report(&db, receipt, true)?;
+        report.ids["plan"] = json!(id);
+        report.data["operation"] = json!("reconcile_draft");
+        return Ok(report);
+    }
     let operation = db.recovery_plan(id)?;
     if matches!(operation, Some((true, _))) {
         if options.contains_key("--grant") {
@@ -48,6 +58,7 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
         Interrupts::listen().map_err(|_| Problem::failed("Cannot register interrupt handler."))?;
     let receipt = match operation {
         Some((false, view)) => db.continue_run(view.run, &launch, &signals.flag),
+        _ if db.author_plan(id)?.is_some() => db.run_author(&launch, &signals.flag),
         _ => db.launch_until(&launch, &signals.flag),
     }?;
     drop(signals);
@@ -68,6 +79,9 @@ pub(super) fn request(key: &str) -> Result<Report> {
 fn receipt_report(db: &Store, receipt: Receipt, replay_status: bool) -> Result<Report> {
     let _snapshot = db.db.unchecked_transaction()?;
     let receipt = db.receipt(receipt.request)?;
+    if let Some(plan) = db.author_plan(receipt.plan)? {
+        return Ok(authoring::receipt(plan, receipt, replay_status));
+    }
     if let Some(view) = db.delivery_report(receipt.request)? {
         let mut report = recovery_report(None, true, &view)?;
         report.ids["request"] = json!(receipt.request);
@@ -362,6 +376,9 @@ pub(super) fn plan_recovery(name: &str, check: bool) -> Result<Report> {
 pub(super) fn review(id: &str) -> Result<Report> {
     let db = history()?;
     let id = id.parse().map_err(|_| usage())?;
+    if db.author_plan(id)?.is_some() || db.recovery_target(id)?.is_some() {
+        return authoring::review(&db, id, true);
+    }
     if let Some((check, view)) = db.recovery_plan(id)? {
         let mut report = recovery_report(Some(id), check, &view)?;
         report.data["review"] = json!(db.review(view.plan)?);

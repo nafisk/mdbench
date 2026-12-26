@@ -14,7 +14,7 @@ fn missing() -> Problem {
 }
 
 pub(super) fn supported(pin: Digest) -> bool {
-    pin == crate::runtime::bundled_revision()
+    pin == crate::runtime::bundled_revision() || pin == revision()
 }
 
 pub(super) fn case(pack: &Pack, id: &str, seen: &mut BTreeSet<Digest>) -> Result<Custom> {
@@ -114,4 +114,52 @@ pub(super) fn case(pack: &Pack, id: &str, seen: &mut BTreeSet<Digest>) -> Result
             .map(|c| c.description.clone())
             .collect(),
     })
+}
+
+pub(crate) const SOURCE: &str = "mdbench/cli-authoring";
+pub(crate) fn revision() -> Digest {
+    "6da0b6176d84643df3446f583ab5bb736eaf5490e8cff1e2af63e26062f00d5b"
+        .parse()
+        .expect("authoring release")
+}
+impl store::Store {
+    pub fn authoring_pack(&mut self) -> Result<Pack> {
+        let base = crate::cli::builtin()?;
+        let root = input::Root::open(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packs/cli-authoring"),
+        )?;
+        let extra = Pack::load(&root, None).map_err(|_| missing())?;
+        let pack = base.with_extension(extra).map_err(|_| missing())?;
+        if pack.revision() != revision() {
+            return Err(missing());
+        }
+        self.install_pack(&pack)?;
+        Ok(pack)
+    }
+}
+
+#[test]
+fn composed_release_preserves_case_identity_and_inherits_notices() {
+    let base = crate::cli::builtin().unwrap();
+    let ids = base
+        .manifest()
+        .cases
+        .iter()
+        .map(|c| (&c.id, base.case_revision(&c.id).unwrap()))
+        .collect::<Vec<_>>();
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packs/cli-authoring");
+    let extra = Pack::load(&input::Root::open(&path).unwrap(), None).unwrap();
+    let pack = crate::cli::builtin()
+        .unwrap()
+        .with_extension(extra)
+        .unwrap();
+    for (id, digest) in ids {
+        assert_eq!(pack.case_revision(id), Some(digest))
+    }
+    assert_eq!(pack.revision().to_string(), revision().to_string());
+    let mut seen = BTreeSet::new();
+    for c in &pack.manifest().cases {
+        case(&pack, &c.id, &mut seen).unwrap();
+    }
+    assert_eq!(seen.len(), 13);
 }

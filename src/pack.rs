@@ -362,3 +362,34 @@ impl Pack {
         })
     }
 }
+
+// Compose the authoring catalog without changing the original release or
+// allowing the extension to shadow any of its data.
+impl Pack {
+    pub(crate) fn with_extension(mut self, mut extra: Self) -> Result<Self> {
+        if self.revision() != crate::runtime::bundled_revision()
+            || extra.manifest.source != crate::author::SOURCE
+            || extra.manifest.cases.len() != 3
+            || self.assets.get("environment.md") != extra.assets.get("environment.md")
+        {
+            return Err(Error::WrongRevision);
+        }
+        // Preserve the source namespace so inherited cases keep their
+        // exact digests and cannot escape quarantine under a different ID.
+        self.manifest.release = format!("{}+authored", extra.manifest.release);
+        self.manifest.cases.extend(extra.manifest.cases);
+        extra.assets.remove("environment.md");
+        self.manifest.assets.extend(
+            extra
+                .manifest
+                .assets
+                .into_iter()
+                .filter(|a| a.path != "environment.md"),
+        );
+        self.assets.extend(extra.assets);
+        let text = serde_json::to_string(&self.manifest).map_err(|_| Error::Schema)?;
+        Self::read(&text, None, |name, _| {
+            self.assets.remove(name).ok_or(Error::Dependency)
+        })
+    }
+}

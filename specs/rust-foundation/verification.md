@@ -755,3 +755,15 @@ Added separate policies for writing controls and reviewed custom decisions. Writ
 - `cargo test --locked --offline --no-default-features --test judging --test plan`
 
 **Limitations** Writing validation checks a trusted offline playback adapter. It does not call a live judge or grant a custom case a recorded execution. The initial generated playback collection remains code only.
+
+## T49
+
+Connect draft authoring to scripts · 2026-12-26 · Criteria 1.6, 3.1, 3.6, 3.8, 4.2, 4.6, 4.8, 5.4
+
+Wired script generation, review, validation, extension, repair, proposals, recovery and evaluation through separate approvals. Added three original recorded cases for dependency scheduling, clock changes and sparse restores. The composed release retains all ten previous case identities. The ordinary picker never activates this pool. Fresh admission rechecks the draft revision, ordered contents and exact validation evidence. A replay checks its frozen parent. The headless commands completed creation, 50 controls, a paired run, ten-to-thirteen extension and single-slot repair. Concurrency tests covered an edit racing admission, stale launches and receipt reuse. Formatting, all 190 headless tests and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Offline authoring selects among thirteen pinned recordings. An unsupported edit stays unverified until matching controls are available or the original case is restored. Scripts never start a pilot automatically.

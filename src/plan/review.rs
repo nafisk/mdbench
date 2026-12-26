@@ -407,6 +407,10 @@ impl Store {
         }
         let draft: Draft = store::decode(&body)?;
         let source = review.candidate.source().revision;
+        if source == crate::author::pool_revision() && !frozen {
+            self.check_authored(&review, &draft)
+                .map_err(|_| Error::Stale)?;
+        }
         if draft.source().revision != source
             || draft.rows().len() != review.candidate.members().len()
         {

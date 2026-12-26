@@ -44,14 +44,22 @@ impl Store {
         let draft = plan.draft.to_string();
         let now = ledger::now()?;
         if plan.revision == 0 {
-            if plan.provenance.operation != Operation::Create {
+            if plan.provenance.operation != Operation::Create
+                || tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM author_drafts WHERE id=?1)",
+                    [&draft],
+                    |r| r.get::<_, bool>(0),
+                )?
+            {
                 return Err(denied());
             }
             tx.execute(
                 "INSERT INTO author_drafts VALUES(?1,?2,1,?3)",
                 params![draft, launch.plan.to_string(), now],
             )?;
-        } else if self.author_draft(plan.draft)?.revision != plan.revision {
+        } else if self.author_draft(plan.draft)?.revision != plan.revision
+            || self.pending_author_request(plan.draft)?.is_some()
+        {
             return Err(denied());
         }
         let owner = ActivityId::new().map_err(|_| store::Error::Io)?;
@@ -206,6 +214,12 @@ impl Store {
     /// adapter is eligible for this proof of finality.
     pub fn reconcile_author(&self, request: Digest) -> Result<Receipt> {
         let tx = self.immediate()?;
+        self.settle_draft(&tx, request)?;
+        store::commit_authority(tx)?;
+        self.receipt(request)
+    }
+
+    fn settle_draft(&self, tx: &rusqlite::Transaction<'_>, request: Digest) -> Result<()> {
         let prior = self.receipt(request)?;
         let plan = self.author_plan(prior.plan)?.ok_or_else(denied)?;
         let _lock = self.abandoned_lock(request, prior.plan, true)?;
@@ -219,8 +233,90 @@ impl Store {
             tx.execute("UPDATE draft_attempts SET state=CASE WHEN state='reserved' THEN 'released' ELSE 'completed' END,charged=0 WHERE request_id=?1",[&key])?;
             tx.execute("UPDATE author_slots SET claim=NULL WHERE claim=?1", [&key])?;
             tx.execute("UPDATE requests SET status='partial',reason='Recovered local draft.' WHERE id=?1 AND status='active'",[&key])?;
-            store::commit_authority(tx)?;
+        } else {
+            return Err(denied());
         }
-        self.receipt(request)
+        Ok(())
+    }
+
+    pub fn pending_author_request(&self, id: ActivityId) -> Result<Option<Digest>> {
+        let q = self
+            .db
+            .query_row(
+                "SELECT request_id FROM draft_attempts WHERE draft=?1
+            AND state IN ('reserved','sent','unresolved')",
+                [id.to_string()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        q.map(parse).transpose()
+    }
+
+    pub fn plan_author_recovery(&self, id: ActivityId) -> Result<Digest> {
+        let tx = self.immediate()?;
+        let q = self.pending_author_request(id)?.ok_or_else(denied)?;
+        let token = Digest::list(&[Digest::text("draft-recovery/v1"), q]);
+        self.receipt(q)?;
+        tx.execute(
+            "INSERT INTO draft_recoveries VALUES(?1,?2) ON CONFLICT DO NOTHING",
+            params![token.to_string(), q.to_string()],
+        )?;
+        tx.commit()?;
+        Ok(token)
+    }
+
+    pub fn recovery_target(&self, token: Digest) -> Result<Option<Digest>> {
+        if self.schema()? < 25 {
+            return Ok(None);
+        }
+        let target = self
+            .db
+            .query_row(
+                "SELECT request_id FROM draft_recoveries WHERE id=?1",
+                [token.to_string()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let q = target.map(parse).transpose()?;
+        if q.is_some_and(|request| {
+            Digest::list(&[Digest::text("draft-recovery/v1"), request]) != token
+        }) {
+            return Err(denied());
+        }
+        Ok(q)
+    }
+
+    pub fn run_author_recovery(&self, approved: Digest, key: &str) -> Result<Receipt> {
+        let tx = self.immediate()?;
+        let target = self.recovery_target(approved)?.ok_or_else(denied)?;
+        let id = run::request_id(key)?;
+        let prior: Option<String> = tx
+            .query_row(
+                "SELECT payload FROM requests WHERE id=?1",
+                [id.to_string()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(prior) = prior {
+            if prior != approved.to_string() {
+                return Err(denied());
+            }
+            return self.receipt(id);
+        }
+        self.settle_draft(&tx, target)?;
+        let owner = ActivityId::new().map_err(|_| store::Error::Io)?;
+        tx.execute(
+            "INSERT INTO requests SELECT ?1,principal,?2,plan,grant_id,?3,?4,'complete',NULL
+            FROM requests WHERE id=?5",
+            params![
+                id.to_string(),
+                approved.to_string(),
+                owner.to_string(),
+                ledger::now()?,
+                target.to_string()
+            ],
+        )?;
+        store::commit_authority(tx)?;
+        self.receipt(id)
     }
 }

@@ -1,0 +1,325 @@
+{
+  "schema": 1,
+  "source": "mdbench/cli-authoring",
+  "release": "1.0.0-offline",
+  "track": "regression",
+  "terms": {
+    "license": "Original mdBench training fixtures for local use",
+    "cache": true,
+    "redistribute": false
+  },
+  "assets": [
+    {
+      "path": "environment.md",
+      "private": false
+    },
+    {
+      "path": "build-waves/task.md",
+      "private": false
+    },
+    {
+      "path": "build-waves/incident.md",
+      "private": false
+    },
+    {
+      "path": "build-waves/contract.md",
+      "private": false
+    },
+    {
+      "path": "build-waves/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "build-waves/planner.py",
+      "private": false
+    },
+    {
+      "path": "build-waves/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "build-waves/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "build-waves/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "build-waves/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "build-waves/private/records.json",
+      "private": true
+    },
+    {
+      "path": "clock-folds/task.md",
+      "private": false
+    },
+    {
+      "path": "clock-folds/incident.md",
+      "private": false
+    },
+    {
+      "path": "clock-folds/contract.md",
+      "private": false
+    },
+    {
+      "path": "clock-folds/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "clock-folds/schedule.py",
+      "private": false
+    },
+    {
+      "path": "clock-folds/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "clock-folds/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "clock-folds/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "clock-folds/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "clock-folds/private/records.json",
+      "private": true
+    },
+    {
+      "path": "sparse-ranges/task.md",
+      "private": false
+    },
+    {
+      "path": "sparse-ranges/incident.md",
+      "private": false
+    },
+    {
+      "path": "sparse-ranges/contract.md",
+      "private": false
+    },
+    {
+      "path": "sparse-ranges/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "sparse-ranges/ranges.py",
+      "private": false
+    },
+    {
+      "path": "sparse-ranges/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "sparse-ranges/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "sparse-ranges/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "sparse-ranges/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "sparse-ranges/private/records.json",
+      "private": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "build-waves",
+      "title": "Build waves",
+      "behavior": "Schedule the reachable build graph in bounded waves with a fresh priority choice at each barrier",
+      "assignment": "build-waves/task.md",
+      "sources": [
+        "build-waves/incident.md",
+        "build-waves/contract.md",
+        "build-waves/reproduction.json"
+      ],
+      "starter": "build-waves/planner.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "waves",
+          "description": "Choose ready jobs in name order up to capacity and release their dependents only between waves.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "closure",
+          "description": "Schedule each reachable job at most once and stop at completed names, even without definitions.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "blocked",
+          "description": "Keep completed waves and report all stalled jobs, including downstream dependents.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "missing",
+          "description": "Report all reachable missing definitions in sorted order and withhold the entire schedule.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "priority",
+          "description": "Explain in the code why waiting jobs must compete again at each wave.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Include a doctest where a newly ready name outranks a waiting job.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "build-waves/private/reference.patch",
+        "build-waves/private/alternative.patch",
+        "build-waves/private/mistake_a.patch",
+        "build-waves/private/mistake_b.patch",
+        "build-waves/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "clock-folds",
+      "title": "Clock changes",
+      "behavior": "Resolve ambiguous and skipped wall minutes from an offset table before filtering the requested UTC window",
+      "assignment": "clock-folds/task.md",
+      "sources": [
+        "clock-folds/incident.md",
+        "clock-folds/contract.md",
+        "clock-folds/reproduction.json"
+      ],
+      "starter": "clock-folds/schedule.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "fold",
+          "description": "Choose the requested occurrence globally before testing the launch window.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "transition",
+          "description": "Apply the new offset at the precise UTC transition and reject nonexistent wall minutes.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "positions",
+          "description": "Preserve request order, duplicates and null positions across multiple offset changes.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "window",
+          "description": "Include the UTC start and exclude the stop, even for negative minutes or an empty window.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "sparse",
+          "description": "Search offsets or periods without enumerating the minutes between changes.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Include a doctest where the preferred occurrence lies outside the window.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "clock-folds/private/reference.patch",
+        "clock-folds/private/alternative.patch",
+        "clock-folds/private/mistake_a.patch",
+        "clock-folds/private/mistake_b.patch",
+        "clock-folds/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "sparse-ranges",
+      "title": "Sparse restore ranges",
+      "behavior": "Subtract cached byte coverage from the union of requested spans and partition the remainder on the device grid",
+      "assignment": "sparse-ranges/task.md",
+      "sources": [
+        "sparse-ranges/incident.md",
+        "sparse-ranges/contract.md",
+        "sparse-ranges/reproduction.json"
+      ],
+      "starter": "sparse-ranges/ranges.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "cache",
+          "description": "Remove all cached coverage, including partial hits and spans covered jointly by several records.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "alignment",
+          "description": "Split reads at absolute device block boundaries even when the requested offset is unaligned.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "union",
+          "description": "Combine adjacent and overlapping requests within each block and preserve gaps in sorted order.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "bounds",
+          "description": "Clip to the file extent and discard empty or wholly out-of-bounds reads.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "origin",
+          "description": "Document in the code why the block grid still starts at zero after a cache hit.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Add a doctest where two cache records jointly cover a request.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "sparse-ranges/private/reference.patch",
+        "sparse-ranges/private/alternative.patch",
+        "sparse-ranges/private/mistake_a.patch",
+        "sparse-ranges/private/mistake_b.patch",
+        "sparse-ranges/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    }
+  ]
+}

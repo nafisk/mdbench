@@ -391,6 +391,7 @@ impl Store {
 }
 
 mod dispatch;
+mod selection;
 #[cfg(test)]
 mod tests;
 mod validation;

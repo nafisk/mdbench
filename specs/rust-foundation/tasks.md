@@ -327,7 +327,7 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
   - Require a fresh non-author judge for semantic controls. Check reader, channel, authority, quantities and omissions. Accept reviewed custom checks or proposals only with an accepted example and counterexample per required decision. For generated writing, require two valid answers or derivations and two plausible mistakes with distinct causes. Keep the custom validation policy separate.
   - **Verify** Accept equivalent derivations. Reject ambiguous controls, an author judging its example, missing controls or a script. Keep checkless cases editable. A two-check case needs a compatible suite. Never invent four requirements and two bonuses. Reject a failed second derivation and two mistakes failing for the same reason.
 
-- [ ] **T49 · Connect draft authoring to scripts**
+- [x] **T49 · Connect draft authoring to scripts** · [Verified](verification.md#t49)
   - **Needs** T29, T36, T47, T48 · **Req** 1.6, 3.1, 3.6, 3.8, 4.2, 4.6, 4.8, 5.4
   - **Files** `src/cli.rs`, `tests/author_cli.rs`
   - Expose generation, suggested checks, validation, draft continuation and reconciliation in scripts. `plan --draft` only previews. Freeze at approved launch in the existing admission transaction.

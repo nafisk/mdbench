@@ -1,0 +1,638 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "plan",
+  "examples": [
+    {
+      "id": "premature",
+      "category": "defect",
+      "check": "waves",
+      "input": {
+        "workers": 2,
+        "targets": [
+          "test",
+          "pack",
+          "build"
+        ],
+        "needs": {
+          "pack": [
+            "build"
+          ],
+          "test": [],
+          "build": []
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [
+          [
+            "build",
+            "test"
+          ],
+          [
+            "pack"
+          ]
+        ],
+        "blocked": []
+      }
+    },
+    {
+      "id": "one-worker",
+      "category": "below",
+      "check": "waves",
+      "input": {
+        "workers": 1,
+        "targets": [
+          "test",
+          "pack",
+          "build"
+        ],
+        "needs": {
+          "pack": [
+            "build"
+          ],
+          "test": [],
+          "build": []
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [
+          [
+            "build"
+          ],
+          [
+            "pack"
+          ],
+          [
+            "test"
+          ]
+        ],
+        "blocked": []
+      }
+    },
+    {
+      "id": "spare-worker",
+      "category": "above",
+      "check": "waves",
+      "input": {
+        "workers": 3,
+        "targets": [
+          "test",
+          "pack",
+          "build"
+        ],
+        "needs": {
+          "pack": [
+            "build"
+          ],
+          "test": [],
+          "build": []
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [
+          [
+            "build",
+            "test"
+          ],
+          [
+            "pack"
+          ]
+        ],
+        "blocked": []
+      }
+    },
+    {
+      "id": "reconsider",
+      "category": "unseen",
+      "check": "waves",
+      "input": {
+        "workers": 2,
+        "targets": [
+          "z",
+          "c",
+          "b",
+          "a"
+        ],
+        "needs": {
+          "z": [],
+          "c": [
+            "a"
+          ],
+          "b": [],
+          "a": []
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "c",
+            "z"
+          ]
+        ],
+        "blocked": []
+      }
+    },
+    {
+      "id": "one-leaf",
+      "category": "control",
+      "check": "closure",
+      "input": {
+        "workers": 3,
+        "targets": [
+          "cli"
+        ],
+        "needs": {
+          "cli": [],
+          "old": [
+            "gone"
+          ]
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [
+          [
+            "cli"
+          ]
+        ],
+        "blocked": []
+      }
+    },
+    {
+      "id": "diamond",
+      "category": "unseen",
+      "check": "closure",
+      "input": {
+        "workers": 2,
+        "targets": [
+          "gate",
+          "gate"
+        ],
+        "needs": {
+          "gate": [
+            "b",
+            "a",
+            "b"
+          ],
+          "b": [
+            "src"
+          ],
+          "a": [
+            "src"
+          ],
+          "src": []
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [
+          [
+            "src"
+          ],
+          [
+            "a",
+            "b"
+          ],
+          [
+            "gate"
+          ]
+        ],
+        "blocked": []
+      }
+    },
+    {
+      "id": "cache-cut",
+      "category": "regression",
+      "check": "closure",
+      "input": {
+        "workers": 1,
+        "targets": [
+          "wrap",
+          "link"
+        ],
+        "needs": {
+          "wrap": [
+            "link"
+          ],
+          "link": [
+            "gone"
+          ]
+        },
+        "done": [
+          "link"
+        ]
+      },
+      "expected": {
+        "waves": [
+          [
+            "wrap"
+          ]
+        ],
+        "blocked": []
+      }
+    },
+    {
+      "id": "external",
+      "category": "control",
+      "check": "closure",
+      "input": {
+        "workers": 1,
+        "targets": [
+          "run"
+        ],
+        "needs": {
+          "run": [
+            "kit"
+          ]
+        },
+        "done": [
+          "kit"
+        ]
+      },
+      "expected": {
+        "waves": [
+          [
+            "run"
+          ]
+        ],
+        "blocked": []
+      }
+    },
+    {
+      "id": "empty",
+      "category": "regression",
+      "check": "closure",
+      "input": {
+        "workers": 2,
+        "targets": [],
+        "needs": {
+          "stray": [
+            "gone"
+          ]
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [],
+        "blocked": []
+      }
+    },
+    {
+      "id": "stall",
+      "category": "regression",
+      "check": "blocked",
+      "input": {
+        "workers": 3,
+        "targets": [
+          "z",
+          "self",
+          "a"
+        ],
+        "needs": {
+          "z": [
+            "self"
+          ],
+          "self": [
+            "self"
+          ],
+          "a": []
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [
+          [
+            "a"
+          ]
+        ],
+        "blocked": [
+          "self",
+          "z"
+        ]
+      }
+    },
+    {
+      "id": "hidden-cycle",
+      "category": "unseen",
+      "check": "blocked",
+      "input": {
+        "workers": 2,
+        "targets": [
+          "report",
+          "ok"
+        ],
+        "needs": {
+          "report": [
+            "x"
+          ],
+          "x": [
+            "y"
+          ],
+          "y": [
+            "x"
+          ],
+          "ok": [
+            "base"
+          ],
+          "base": []
+        },
+        "done": []
+      },
+      "expected": {
+        "waves": [
+          [
+            "base"
+          ],
+          [
+            "ok"
+          ]
+        ],
+        "blocked": [
+          "report",
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "id": "no-definition",
+      "category": "control",
+      "check": "missing",
+      "input": {
+        "workers": 2,
+        "targets": [
+          "app"
+        ],
+        "needs": {},
+        "done": []
+      },
+      "expected": {
+        "missing": [
+          "app"
+        ]
+      }
+    },
+    {
+      "id": "all-unknown",
+      "category": "unseen",
+      "check": "missing",
+      "input": {
+        "workers": 3,
+        "targets": [
+          "loop",
+          "z",
+          "app",
+          "ok"
+        ],
+        "needs": {
+          "loop": [
+            "loop"
+          ],
+          "ok": [],
+          "app": [
+            "z",
+            "lib",
+            "lib"
+          ],
+          "lib": [
+            "api"
+          ]
+        },
+        "done": []
+      },
+      "expected": {
+        "missing": [
+          "api",
+          "z"
+        ]
+      }
+    },
+    {
+      "id": "deep-missing",
+      "category": "unseen",
+      "check": "missing",
+      "input": {
+        "workers": 1,
+        "targets": [
+          "x"
+        ],
+        "needs": {
+          "x": [
+            "y"
+          ],
+          "y": [
+            "p",
+            "q"
+          ]
+        },
+        "done": []
+      },
+      "expected": {
+        "missing": [
+          "p",
+          "q"
+        ]
+      }
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "The starter walks explicit targets only and marks each pick done immediately. With two workers in the reproduction, pack sees an unfinished build as available and displaces test.",
+      "misses": [
+        {
+          "example": "premature",
+          "observed": {
+            "waves": [
+              [
+                "build",
+                "pack"
+              ],
+              [
+                "test"
+              ]
+            ],
+            "blocked": []
+          }
+        },
+        {
+          "example": "spare-worker",
+          "observed": {
+            "waves": [
+              [
+                "build",
+                "pack",
+                "test"
+              ]
+            ],
+            "blocked": []
+          }
+        },
+        {
+          "example": "diamond",
+          "observed": {
+            "waves": [],
+            "blocked": [
+              "gate"
+            ]
+          }
+        },
+        {
+          "example": "hidden-cycle",
+          "observed": {
+            "waves": [],
+            "blocked": [
+              "ok",
+              "report"
+            ]
+          }
+        },
+        {
+          "example": "all-unknown",
+          "observed": {
+            "missing": [
+              "z"
+            ]
+          }
+        },
+        {
+          "example": "deep-missing",
+          "observed": {
+            "waves": [],
+            "blocked": [
+              "x"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "build-waves/private/reference.patch",
+      "explanation": "The incident puts pack and build together. The contract requires a completed prerequisite, so both available workers take build and test. Walk only uncached dependencies, check for undefined names, then recompute readiness at each barrier.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "build-waves/private/alternative.patch",
+      "explanation": "Index reverse edges for the reachable graph. Pop an entire wave from a priority queue before releasing any children. Every node left at the stall is blocked.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "build-waves/private/mistake_a.patch",
+      "explanation": "Dividing each dependency level into fixed chunks prevents newly released tasks from competing for the very next wave.",
+      "misses": [
+        {
+          "example": "one-worker",
+          "observed": {
+            "waves": [
+              [
+                "build"
+              ],
+              [
+                "test"
+              ],
+              [
+                "pack"
+              ]
+            ],
+            "blocked": []
+          }
+        },
+        {
+          "example": "reconsider",
+          "observed": {
+            "waves": [
+              [
+                "a",
+                "b"
+              ],
+              [
+                "z"
+              ],
+              [
+                "c"
+              ]
+            ],
+            "blocked": []
+          }
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "build-waves/private/mistake_b.patch",
+      "explanation": "Reporting only the first missing name forces repeated preflight attempts when separate branches have undefined prerequisites.",
+      "misses": [
+        {
+          "example": "all-unknown",
+          "observed": {
+            "missing": [
+              "api"
+            ]
+          }
+        },
+        {
+          "example": "deep-missing",
+          "observed": {
+            "missing": [
+              "p"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "build-waves/task.md",
+      "sha256": "5149c7a0a38fd4e2b90f4c50f0d7b6403dedcba6859f865a30ee09efd457a515"
+    },
+    {
+      "path": "build-waves/incident.md",
+      "sha256": "57082127a2f3b110602b39e009b7fb84c8d5365c75c257b9fe5f4aec1c8bb0f0"
+    },
+    {
+      "path": "build-waves/contract.md",
+      "sha256": "142b28bdb726a0b39d85eaee92dd40fcc54aa6a07e43d9f67d93e642897d42f9"
+    },
+    {
+      "path": "build-waves/reproduction.json",
+      "sha256": "94d7590d7b3f1e89841c27d96a4571d35bcdcbe1eed342ec4dbd313bbc2765bf"
+    },
+    {
+      "path": "build-waves/planner.py",
+      "sha256": "1665b3f1ae579645924862177e9100a2c42fb51f39694b0c50ba6a0d77f86014"
+    },
+    {
+      "path": "build-waves/private/reference.patch",
+      "sha256": "c3d5a213e9e413da7fc1abfed460a810b1ded6b695358ae6a31c5027b011c268"
+    },
+    {
+      "path": "build-waves/private/alternative.patch",
+      "sha256": "5a6b53a24c09e643178d109c2f30e52894104eef032b246257b73be8f8dbce50"
+    },
+    {
+      "path": "build-waves/private/mistake_a.patch",
+      "sha256": "04db482779e07966b933967d4284b88b94f9f75f13dece76520c83a231ff53f5"
+    },
+    {
+      "path": "build-waves/private/mistake_b.patch",
+      "sha256": "e739f12b1a2e13cdb1fa3f42ac11199c6a0ff7b12ea0c0e2f4a40edca3b1ac3a"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

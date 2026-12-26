@@ -79,7 +79,12 @@ pub(super) fn registry(args: &[&str]) -> Result<Report> {
             let m = pack.manifest();
             if matches!(
                 m.source.as_str(),
-                BUILTIN | "cli-maintenance" | crate::judge::SOURCE | "cli-judged"
+                BUILTIN
+                    | "cli-maintenance"
+                    | crate::judge::SOURCE
+                    | "cli-judged"
+                    | crate::author::SOURCE
+                    | "cli-authoring"
             ) {
                 return Err(Problem::invalid(
                     "reserved",
@@ -176,10 +181,25 @@ fn change(args: &[&str]) -> Result<Edit> {
 
 pub(super) fn drafts(args: &[&str]) -> Result<Report> {
     let mut db = history()?;
+    if args == ["list"] {
+        let rows = db.author_drafts()?;
+        let text = if rows.is_empty() {
+            "No saved generated drafts.".into()
+        } else {
+            rows.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        return Ok(Report::complete(json!({}), json!({"drafts":rows}), text));
+    }
     let [op, id, rest @ ..] = args else {
         return Err(usage());
     };
     let id = id.parse().map_err(|_| usage())?;
+    if db.author_drafts()?.contains(&id) {
+        return authoring::draft(&db, id, op, rest);
+    }
     let draft = match (*op, rest) {
         ("show", []) => db.draft(id, None)?,
         ("show", ["--at-revision", rev]) => {
@@ -258,11 +278,15 @@ pub(super) fn grants(args: &[&str]) -> Result<Report> {
     match args {
         ["template", plan] => {
             let plan = plan.parse().map_err(|_| usage())?;
-            let review = db.review(plan)?;
-            if !crate::runtime::supports(&review) || review.settings.budget != 0 {
-                return Err(denied());
-            }
-            let policy = db.grant_policy(plan, &review)?;
+            let policy = if let Some(author) = db.author_plan(plan)? {
+                db.author_policy(&author)?
+            } else {
+                let review = db.review(plan)?;
+                if !crate::runtime::supports(&review) || review.settings.budget != 0 {
+                    return Err(denied());
+                }
+                db.grant_policy(plan, &review)?
+            };
             Ok(Report::complete(
                 json!({"plan":plan}),
                 json!({"policy":policy}),

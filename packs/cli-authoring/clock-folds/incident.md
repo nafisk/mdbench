@@ -1,0 +1,1 @@
+Overnight rotation, job 28. The offset dropped from 60 minutes to zero at UTC minute 120. The operator selected the first occurrence. A dispatcher suggests choosing whichever occurrence still fits in the launch window so the backup will run. The earlier copy may already have been archived.
