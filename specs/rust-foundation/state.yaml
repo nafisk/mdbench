@@ -163,4 +163,9 @@ history:
     date: 2026-12-26
     status: verified
     evidence: "verification.md#t17"
+  - phase: implementation_review
+    task: T16
+    date: 2026-12-26
+    status: verified
+    evidence: "verification.md#t16-follow-up"
 updated: 2026-12-26

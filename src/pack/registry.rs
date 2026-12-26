@@ -6,7 +6,7 @@ use crate::{
     store::{self, Error, Result, Store},
 };
 use rusqlite::{Connection, OptionalExtension, params};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Installed {
@@ -82,6 +82,8 @@ impl Store {
                     ],
                 )?;
             }
+            // All links, including those to later members, must resolve before commit.
+            tx.execute_batch("PRAGMA defer_foreign_keys=ON")?;
             for (upstream, digest) in &pack.cases {
                 let link = m.lineage.iter().find(|l| &l.case == upstream);
                 let parent = link.map(|l| l.parent.to_string());
@@ -96,12 +98,26 @@ impl Store {
                     params![id, m.source, upstream, parent, replaces, change],
                     |r| r.get(0),
                 )?;
-                if !consistent {
+                if !consistent && link.is_some() {
                     return Err(Error::UnsafeData);
                 }
                 tx.execute(
                     "INSERT INTO pack_members VALUES(?1,?2,?3)",
                     params![revision, upstream, id],
+                )?;
+            }
+        }
+        for link in &m.lineage {
+            // Reject both a missing external ancestor and an intra-release cycle.
+            notices(&tx, pack.cases[&link.case])?;
+        }
+        // Reinstall also backfills older pins without changing their ancestry.
+        for case in &m.cases {
+            let files = pack.files_for_case(&case.id, true).ok_or(Error::Missing)?;
+            for path in files.keys() {
+                tx.execute(
+                    "INSERT INTO case_assets VALUES(?1,?2,?3) ON CONFLICT DO NOTHING",
+                    params![revision, case.id, path],
                 )?;
             }
         }
@@ -147,18 +163,37 @@ impl Store {
         Ok(out)
     }
 
-    /// Resolve just this file. No path or release fallback is permitted.
+    /// Public lookup cannot expose a private reference, even by exact path.
     pub fn pinned_file(
         &self,
         revision: Digest,
         path: &str,
         local: Option<&Root>,
     ) -> Result<String> {
-        let (digest, size, body): (String, i64, Option<String>) = self.db.query_row(
-            "SELECT digest,size,body FROM pack_files WHERE revision=?1 AND path=?2",
-            params![revision.to_string(), path],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )?;
+        self.resolve_file(revision, path, local, false)
+    }
+
+    fn resolve_file(
+        &self,
+        revision: Digest,
+        path: &str,
+        local: Option<&Root>,
+        review: bool,
+    ) -> Result<String> {
+        let (digest, size, body, private, cached): (String, i64, Option<String>, bool, bool) =
+            self.db.query_row(
+                "SELECT f.digest,f.size,f.body,f.private,p.cacheable
+             FROM pack_files f JOIN pack_revisions p USING(revision)
+             WHERE f.revision=?1 AND f.path=?2",
+                params![revision.to_string(), path],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )?;
+        if private && !review {
+            return Err(Error::UnsafeData);
+        }
+        if cached != body.is_some() {
+            return Err(Error::Corrupt);
+        }
         let size = usize::try_from(size).map_err(|_| Error::Corrupt)?;
         if size > input::FILE_LIMIT {
             return Err(Error::TooLarge);
@@ -167,14 +202,52 @@ impl Store {
             Some(text) => text,
             None => local
                 .ok_or(Error::Missing)?
-                .read(path, size)
-                .map_err(|_| Error::Missing)?,
+                .read(path, input::FILE_LIMIT)
+                .map_err(|e| match e {
+                    input::Error::Unreadable => Error::Missing,
+                    input::Error::TooLarge | input::Error::Changed => Error::Corrupt,
+                    _ => Error::UnsafeData,
+                })?,
         };
         if text.len() != size || Digest::bytes(text.as_bytes()).to_string() != digest {
             return Err(Error::Corrupt);
         }
         input::check_text(&text).map_err(|_| Error::UnsafeData)?;
         Ok(text)
+    }
+
+    /// Resolve just one pinned case, including its transitive inputs. Full review also
+    /// checks private assets but returns only the public projection for the candidate.
+    pub fn pinned_case(
+        &self,
+        revision: Digest,
+        id: &str,
+        local: Option<&Root>,
+    ) -> Result<BTreeMap<String, String>> {
+        let mut stmt = self.db.prepare(
+            "SELECT a.path,f.private FROM case_assets a JOIN pack_files f USING(revision,path)
+             WHERE a.revision=?1 AND a.upstream=?2 ORDER BY a.path",
+        )?;
+        let mut rows = stmt.query(params![revision.to_string(), id])?;
+        let mut files = BTreeMap::new();
+        while let Some(row) = rows.next()? {
+            let path: String = row.get(0)?;
+            let body = self.resolve_file(revision, &path, local, true)?;
+            if !row.get::<_, bool>(1)? {
+                files.insert(path, body);
+            }
+        }
+        if files.is_empty() {
+            // Revisions installed before the case index can still be resolved in full.
+            let pack = self.pinned_pack(revision, local)?;
+            return Ok(pack
+                .public_files(id)
+                .ok_or(Error::Missing)?
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect());
+        }
+        Ok(files)
     }
 
     pub fn pinned_pack(&self, revision: Digest, local: Option<&Root>) -> Result<Pack> {
@@ -191,7 +264,7 @@ impl Store {
                 .map_err(|_| Error::Missing)?,
         };
         Pack::read(&text, Some(revision), |path, _| {
-            self.pinned_file(revision, path, local)
+            self.resolve_file(revision, path, local, true)
                 .map_err(|_| super::Error::Dependency)
         })
         .map_err(|_| Error::Corrupt)

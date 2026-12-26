@@ -144,14 +144,13 @@ fn notices_follow_forks_even_when_a_parent_is_uninstalled() {
             .contains("restore")
     );
     let erased = f.pack("c", true, None);
-    assert_eq!(db.install_pack(&erased), Err(Error::UnsafeData));
+    db.install_pack(&erased).unwrap();
     assert!(
-        !db.installed()
+        !db.auto_eligible(erased.revision())
             .unwrap()
-            .iter()
-            .any(|p| p.revision == erased.revision())
+            .contains("restore")
     );
-    assert!(db.pinned_pack(erased.revision(), None).is_err());
+    assert_eq!(db.case_notices(id(&erased)).unwrap()[0].number, first);
     db.notify_case(id(&unrelated), Action::Retire, "superseded")
         .unwrap();
     assert!(
@@ -210,6 +209,108 @@ fn clearance_is_specific_to_a_declared_successor_and_one_notice() {
         .unwrap();
     assert!(
         db.review_fix(id(&successor), direct, "cannot self-clear")
+            .is_err()
+    );
+}
+
+#[test]
+fn a_changed_uncached_file_blocks_only_dependent_cases() {
+    let f = Fixture::new();
+    let mut db = f.store();
+    let pack = f.pack("external", false, None);
+    db.install_pack(&pack).unwrap();
+    let root = f.root();
+    let pin = pack.revision();
+    assert_eq!(
+        db.pinned_file(pin, "reference.txt", Some(&root)),
+        Err(Error::UnsafeData)
+    );
+    let files = db.pinned_case(pin, "restore", Some(&root)).unwrap();
+    assert!(files.contains_key("terms.md") && !files.contains_key("reference.txt"));
+    let unaffected = db.pinned_case(pin, "control", Some(&root)).unwrap();
+    f.write("pack.json", "different release on disk");
+    f.write(
+        "terms.md",
+        "longer replacement text that is incompatible with the selected version",
+    );
+    assert_eq!(
+        db.pinned_case(pin, "restore", Some(&root)),
+        Err(Error::Corrupt)
+    );
+    assert_eq!(
+        db.pinned_case(pin, "control", Some(&root)).unwrap(),
+        unaffected
+    );
+    f.write("terms.md", "API_KEY=synthetic-test-only");
+    assert_eq!(
+        db.pinned_case(pin, "restore", Some(&root)),
+        Err(Error::UnsafeData)
+    );
+    f.assert_absent("synthetic-test-only");
+    f.assert_absent("Choose the largest revision");
+}
+
+#[test]
+fn admission_checks_only_the_files_of_the_selected_case() {
+    use mdbench::{
+        draft::{Conditions, Draft, Setup},
+        input::Skill,
+        metrics::Policy,
+        plan::{Block, Preview, prepare},
+        policy::{Scope, Settings},
+    };
+    let f = Fixture::new();
+    let mut db = f.store();
+    let pack = f.pack("external", false, None);
+    db.install_pack(&pack).unwrap();
+    let draft = Draft::select(
+        &[&pack],
+        Setup {
+            count: 1,
+            conditions: Conditions::WithoutSkill,
+            ..Setup::default()
+        },
+        |_, case| case.id == "control",
+    )
+    .unwrap();
+    let mut options = Preview {
+        policy: Policy::Binary,
+        ..Preview::default()
+    };
+    let Err(Block::MissingValidation { subject, .. }) =
+        prepare(&draft, &pack, &Skill::NoSkill, &options)
+    else {
+        panic!("expected a local validation record")
+    };
+    options
+        .validations
+        .insert(subject, Digest::text("reviewed control"));
+    let id = db
+        .save_plan(
+            ActivityId::new().unwrap(),
+            &draft,
+            &pack,
+            &Skill::NoSkill,
+            &options,
+            Settings::default(),
+        )
+        .unwrap();
+    let scope = Scope {
+        plan: id,
+        ceiling: 0,
+        expires_at: 50,
+        revoked: false,
+    };
+    assert!(db.check_review(id, id, &scope, 10).is_err());
+    f.write("terms.md", "replaced");
+    f.write("pack.json", "new");
+    assert!(
+        db.check_review_at(id, id, &scope, 10, Some(&f.root()))
+            .is_ok()
+    );
+    f.write("control.md", "replaced");
+    assert!(
+        db.check_review_at(id, id, &scope, 10, Some(&f.root()))
             .is_err()
     );
 }

@@ -57,6 +57,10 @@ impl Pack {
 
     /// Only reachable public files in the selected case, including shared dependencies.
     pub fn public_files(&self, id: &str) -> Option<BTreeMap<&str, &str>> {
+        self.files_for_case(id, false)
+    }
+
+    fn files_for_case(&self, id: &str, review: bool) -> Option<BTreeMap<&str, &str>> {
         let case = self.manifest.cases.iter().find(|c| c.id == id)?;
         let defs: BTreeMap<_, _> = self
             .manifest
@@ -66,12 +70,12 @@ impl Pack {
             .collect();
         let mut paths: Vec<_> = case
             .references()
-            .filter_map(|(path, private)| (!private).then_some(path))
+            .filter_map(|(path, private)| (review || !private).then_some(path))
             .collect();
         let mut files = BTreeMap::new();
         while let Some(path) = paths.pop() {
             let asset = defs.get(path)?;
-            if asset.private {
+            if asset.private && !review {
                 return None;
             }
             if files.insert(path, self.review_asset(path)?).is_none() {
