@@ -1,0 +1,351 @@
+# mdBench · Rust foundation design
+
+**Design for review** · Based on the [approved requirements](requirements.md) at `118cfa7`. All screens, IDs, commands and results below illustrate the proposed product. No benchmark has been run.
+
+## 1. Start with the decision
+
+**Would I keep this change to my skill?** Run 43 improves the average by 0.4. It also introduces a serious import bug. Select the second row to see which answer changed and why it lost four points.
+
+```text
+  Ponytail v2                  #43 vs #41
+  CLI maintenance              Historical
+
+    01  Export flags          10.0   +2.0
+  > 02  Conflicting rows       6.0   -4.0
+    03  Retry budget           8.0   +2.0
+    04  Partial writes         8.0    0.0
+    05  Unicode labels         9.0   +1.0
+    06  Stream resume          8.0    0.0
+    07  Duplicate events      10.0   +2.0
+    08  Empty input            8.0    0.0
+    09  Atomic export          9.0   +1.0
+    10  Interrupted import     8.0    0.0
+
+  Average   10/10 tests        8.4   +0.4
+  10/10 trials       One trial per test
+
+  R Rerun    V New version    M Main
+```
+
+```text
+  02  Conflicting rows          6.0 / 10
+  Test       Expected       [Result]
+
+  Saved the last row for customer A.
+  Both rows claim revision 3.
+
+  Answer                         patch
+    if rev >= saved.rev:
+        saved = row
+
+  +2  Picks the newest revision
+  +2  Ignores identical repeats
+   0  Accepts conflicting winners
+  +2  Preserves customer order
+   0  Bonuses require all four
+
+  Esc Back       Left/Right Other test
+```
+
+The snippet is an excerpt. The full captured patch, failing input, expected rejection, previous answer and evidence per check are available in the reader. The four lost points were two for the missed check and two previously earned bonuses. Other correct implementations can earn full credit. The comparison describes this suite, with one observation per task.
+
+**Default path** · Choose a skill → review ten tests → run → inspect a score. The numbered list stays in place from review to completion. A new version goes from an existing result to one editable source field and back to that same list.
+
+## 2. One menu, one list, one reader
+
+### Entry and setup
+
+```text
+  mdBench                         ? Help
+
+  > New evaluation
+
+    #43   Ponytail v2         8.4   Today
+    #42   Without skill       7.3   Today
+    #41   Ponytail v1         8.0   Mon
+```
+
+```text
+  New evaluation
+
+  Skill       Ponytail / SKILL.md
+  Benchmark   Auto · CLI maintenance
+  Tests       -  10  +
+  Compare     Off
+
+  Enter Review tests     B Paste
+```
+
+- First use opens setup with the path focused. Main always offers New evaluation above newest-first history. Returning users land on their most recent run. Enter reopens it locally. An explicit source skips Main. No recent item is required.
+- Resolve a directory to `SKILL.md`. Start at the prior path or `~/.agents/skills/`. Select the existing text for replacement. Expand a leading home prefix, complete with Tab, move among matches with arrows and accept the highlighted match with Enter even after clearing the field. Never execute the field. Missing or invalid input keeps the draft. Do not scan unrelated roots.
+- B switches to multiline paste outside an editor. Enter inserts a newline, Ctrl+Enter accepts, Esc backs out with the draft intact. Show F2 Vim on/off beside the active editor. Start off. Toggle without losing text or cursor. In normal mode support movement, insert, append and delete. Esc leaves insert mode first. Editor keys never trigger global actions. Keep the original file untouched.
+- Select the filename to inspect the exact captured contents and included files. An edited source stays on the reviewed copy until refreshed. Only explicitly included, root-confined regular files travel with the skill. Show unsupported attachments before use. Changing a declared skill name on New version requires acknowledgment.
+- The count is editable with −, + or direct integer entry during setup and review. It counts distinct tasks. Changing it leaves repetitions and workers alone. Increase by adding only the difference. Before removing edited rows, identify them and let the user change the selection or cancel. A limit shows the available count and source alternatives in place. Never silently clamp or fill from another source.
+- Auto shows the resolved pack, revision and selection or the proposed generation policy. Enter reads **Review tests** for available work and **Create tests** for generation. A custom row accepts the assignment, setup and optional expected answer. Missing checks stay visible in the draft with an option to propose them. Keep the other edits intact on failure or cancellation.
+
+### Comparing without another menu
+
+**Compare** is optional. In setup choose skill alone, without skill alone, or a planned comparison of selected conditions. Without skill is an explicit condition and needs a selected suite or a task brief. A missing file never turns into that condition. The review shows the work before launch, for example **10 tests × 2 conditions × 1 trial = 20 trials**. Authoring happens once. Both conditions use that exact frozen selection.
+
+On a replayable run, the focusable comparison heading opens the same choices inline. Select a compatible saved baseline for an immediate local comparison or explicitly plan fresh runs. Show incompatibility reasons alongside unavailable baselines. No fourth permanent footer action. A fresh comparison reruns all selected conditions. Pairing a new run with an old one is historical.
+
+```text
+  New version          From #41 · v1
+
+  File   ~/.agents/skills/pony/SKILL.md
+         Ponytail v2
+
+  Enter Run       B Paste       Esc Back
+```
+
+Rerun reuses saved bytes. New version rereads the source or accepts a replacement and inherits the frozen suite and settings. The parent is fixed at creation. A compatible parent is the default baseline, which can change independently. For example #43 can be compared with #42 without rewriting its parent #41. A report missing replay inputs shows the reason in place of an unusable action.
+
+### Review, execution and exceptions
+
+```text
+  Ponytail v2                3/10 scored
+  4 active                     2 waiting
+
+    01  Export flags                10.0
+  > 02  Conflicting rows         Scoring
+    03  Retry budget             Running
+    04  Partial writes              8.0
+    05  Unicode labels            Queued
+    06  Stream resume            Unscored
+
+  Average  3/10 tests                9.0
+  3/10 trials                  Partial
+  Enter Inspect    Esc Stop    ? Help
+```
+
+- The same rows initially show draft status and a footer with Run, Add and Help. Open with Enter. Test shows the work order, named sources and deliverable. Expected shows permitted references, criteria and reasoning, or explains withheld material. Result unlocks on the first valid score. T/E/R work inside the reader. Outside it R means Run or Rerun according to state.
+- Run accepts the reviewed, validated draft and freezes it. An inline disclosure appears only for uncovered scope, spending or access. Show recipient, data categories, bound, changes and cancel there. Ordinary replay with valid grants needs no settings wizard. The plan and effective settings remain inspectable. Declining never starts affected work.
+- The reader stays usable during execution. Select a trial for its attempts, answer and diagnostics. A failed, timed-out or interrupted trial keeps **View output** under Test if an answer exists, even with Result disabled. Always show its cause. A partial score keeps coverage visible and omits unsupported changes. Completion never steals focus. Esc returns to the originating case, tab and scroll position. On a running list Esc offers Stop and keep work or Continue. Ctrl+C begins controlled cancellation.
+- On return from a crash, history labels the interrupted run. Open it without dispatch. Offer continuation only for a safe unfinished stage with enough saved evidence, settled attempts and renewed authorization where needed. A changed plan starts a new run. Failed imports, unavailable packs and damaged records do not hide other runs.
+
+**Terminal contract.** Use one centered column up to 80 cells, terminal typography, blank lines between groups, a single focus accent and an ASCII marker. Right-align numbers and reserve the sign column. At 40×16 pin a short heading, summary and footer, scroll rows around focus, abbreviate paths in the middle and expand long content only in the reader. Stack metadata before clipping meaningful numbers. Give warnings space before optional hints. Below minimum, preserve edits and selection behind a resize notice. Measure display cells, including wide characters and combining marks. No color, pointer, image or special font is essential. Draw trusted controls separately from bounded plain text. Never interpret embedded terminal controls, links, remote images or pasted key sequences as actions.
+
+At 40×16, one possible scrolled view keeps the comparison visible while the selection moves.
+
+```text
+ Ponytail v2               #43 vs #41
+ Historical             10/10 trials
+
+   01  Export flags         10.0  +2.0
+ > 02  Conflicting rows      6.0  -4.0
+   03  Retry budget          8.0  +2.0
+   04  Partial writes        8.0   0.0
+   05  Unicode labels        9.0  +1.0
+   06  Stream resume         8.0   0.0
+   07  Duplicate events     10.0  +2.0
+   08  Empty input          8.0   0.0
+                         2 more below
+
+ Average  10/10 tests        8.4  +0.4
+
+ R Rerun    V New version    M Main
+```
+
+## 3. Affected areas and ownership
+
+One Rust command, `mdbench`, hosts the interactive and headless paths. Both invoke the same operations. [OpenTUI’s Rust binding](https://opentui.com/docs/bindings/rust/) drives the native renderer without a JavaScript runtime. Construct it only in interactive mode. Keep native widget state on the UI thread. Restore the terminal on normal exit, cancellation and recoverable failure. Verify native packaging on clean macOS and Linux hosts before choosing dependency versions.
+
+```text
+  Terminal events          CLI arguments
+          \                   /
+           Review and run operations
+          /          |             \
+    Case sources   Planner       History
+                      |             ^
+                   Scheduler -----> Store
+                      |             |
+            Isolated attempts       |
+                      |             |
+               Check and grade -----+
+```
+
+| Rust area | Owns | Boundary |
+| --- | --- | --- |
+| Presentation | Keys, focus, viewport, CLI parsing, JSON and Markdown output | Reads snapshots and progress. Sends typed intents. No scoring, shell or permission decisions. |
+| Evaluation | Input review, draft edits, freezing, planning, approvals, comparison eligibility | Resolves effective settings once. Returns a decision or a precise blocker. |
+| Sources | Local packs, generated drafts, authoring policies, offline report readers | Produce typed data and provenance. Cannot grant access or execute checks. |
+| Runtime | Scheduling, limits, isolated environments and provider adapters | Receives an authorized stage and a narrowly scoped input. Emits keyed events and evidence. |
+| Assessment | Validation, deterministic verification, model grading, aggregation and calibration | Checks the required evidence and returns a versioned result. Never mutates an earlier grade. |
+| Persistence | Immutable records, authorization ledger, evidence and recovery | Single transaction boundary for work admission and accepted outcomes. Exposes a local history projection. |
+
+These are ordinary modules in one application. Use concrete local implementations with narrow interfaces at the points below. No background service, arbitrary plugin loader, Go backend or application code in this phase. The previous Go tree is archival. No automatic migration or execution of legacy files.
+
+## 4. Data flow and durable identity
+
+1. **Inspect.** Capture bounded, reviewed bytes from a file, an explicit folder selection or paste. Reject traversal, symlinks leaving the allowed root, special files, unstable reads, conflicting normalized paths and secret-bearing inputs. Read through verified handles. Hash the captured bytes, never a later reread.
+2. **Draft.** Select a compatible source or prepare an authoring request. Authorize any external stage first. Validate cases against the selected policy, retaining failures for repair. A preview or draft never starts trials.
+3. **Freeze.** Human review accepts the exact validated selection. Snapshot both the public and private portions separately. Recheck pack status, capability requirements, material settings, spend and recipients before any dispatch. A change invalidates affected approval.
+4. **Run.** Commit the comparison group, one run per condition, all planned trial slots and randomized schedule before admitting attempts. Send each attempt only its authorized projection. Checkpoint a bounded answer before starting assessment.
+5. **Assess.** Verify deterministic findings, collect any independent ratings, validate their evidence references and calculate totals locally. Commit accepted evidence and stage state before publishing progress.
+6. **Read.** Derive history, scores, differences and exports from saved results. Reading never starts a provider, regrades an answer or installs a missing pack.
+
+### Records and invariants
+
+| Record | Identity and retained information |
+| --- | --- |
+| Skill and snapshot | Stable skill ID, source label, ordered relative paths and content hashes, reviewed bytes and delivery mode. Reuse a version within the skill when effective contents match. No skill is an explicit value. |
+| Pack and case | Namespaced source ID, release, revision digest, upstream case ID, case digest, lifecycle notices, terms and predecessor. IDs cannot collide across sources. |
+| Draft and suite | A draft has a revision counter. The frozen suite records source releases, ordered case IDs and digests, selection method, filters, seed, fixtures, environment contract, expected criteria, checks, grader policy and provenance. Skill identity is outside suite identity. |
+| Plan and approval | Immutable stage inputs, suite or draft revision, selected snapshots, resolved tools and versions, limits, conditions, recipient, privileges and cost bound. Approval records exact scope and expiry. Store permissions separately from review. |
+| Comparison and run | Group ID, condition order and controls, immutable run ID, optional parent, start time, plan, app and schema versions. A short local number is a display handle. A saved comparison names both run and grade IDs and the selected metric. |
+| Trial and attempt | One slot per run, case and repetition. Each attempt also has a stage, ordinal, unique lease, timestamps, limits, usage, charge state, outcome and evidence references. One accepted result per slot per grading revision. |
+| Evidence and grade | Trial-local evidence IDs, kind, length, digest, bounded content, redaction and completeness. A grade links the exact evidence set, findings, ratings, reasons, metric rules and any prior grade. |
+
+Use opaque IDs for activity and SHA-256 for content identity over versioned canonical data. Include names, types, lengths and ordered arrays. Sort map keys, preserve exact file bytes and use integers or exact decimals for numeric decisions. Never use display text, array position, mutable paths or provider aliases as identity. Keep the inspected content fingerprints separate from live permissions. A revoked permission never becomes valid because an old plan still exists.
+
+**Local store proposal.** Use one private SQLite database under the platform’s per-user data directory. Keep bounded artifacts with their metadata in the same transaction for this first release. Private reviewer evidence is never mounted in trial workspaces. Restrict directory and file access to the owner, including temporary and journal files. One writer per process serializes events. Database transactions arbitrate writers across processes. UI and CLI read consistent snapshots, including while a run is active.
+
+A change to immutable content creates a new record. Mutations advance a draft revision, a lease, the current run projection or a lifecycle notice. Commit an event and its projection together. A missed progress event causes a reread. Use schema versions, explicit migrations with backup and integrity checks, and open incompatible data read-only if supported. An undecodable run remains individually unavailable. On a database-wide integrity error stop writes and offer recovery from a known good copy. Keep credentials, unredacted diagnostics and raw private data out of logs and export files.
+
+### Shared interfaces
+
+| Operation | Input → result | Required failure behavior |
+| --- | --- | --- |
+| Inspect and edit | Source or draft ID plus expected revision → snapshot or updated draft | Reject stale edits. Keep the user's pending text. |
+| Resolve and validate | Source, selection, policy, capabilities → validated cases or itemized gaps | Identify a missing file, check, tool or permission before running any affected stage. |
+| Preview and approve | Exact draft or suite, conditions, effective settings → review document and plan ID | A preview has no execution authority. Changes produce a new ID. |
+| Start or continue | Plan ID, valid review and grants → run IDs and progress stream | Repeated delivery of one launch request returns the same IDs. Intentional rerun requires a new launch request. |
+| Execute and verify | Authorized attempt and scoped files → evidence or typed failure | Never treat provider logs, an exit status alone or a malformed response as a score. |
+| Inspect, compare and export | Run and grade IDs plus baseline → records and coverage or comparison reason | Local reads only. Do not substitute a different grade or regenerated answer. |
+| Import and regrade | Report bytes → read-only record. Separately, approved evidence and grading revision → linked grade | No provider invocation during import. Regrading needs explicit authorization and compatible evidence. |
+
+### Headless use
+
+Proposed commands illustrate the interface. Identifiers such as `P41` stand for full values returned by the preceding operation. Arguments carrying file paths are literal values. Read pasted text from stdin. Do not pass secret values on the command line.
+
+```text
+mdbench plan --skill ./pony --pack cli-maintenance --tests 10 --json
+mdbench review P41 --json
+mdbench run P41 --approve P41 --grant G9 --request Q1 --json
+mdbench show 41 --case 02 --trial 1 --json
+mdbench plan --from 41 --rerun
+mdbench plan --from 41 --new-version ./pony
+mdbench plan --from 41 --without-skill
+mdbench plan --from 41 --compare-without-skill
+mdbench compare 43 --against 42 --json
+mdbench export 43 --format markdown
+mdbench import ./saved-report.json
+```
+
+- Plan and review operate locally. If generation is needed, preview a separate authoring plan. An approved authoring invocation returns a draft for review. It cannot implicitly approve the resulting evaluation. Require review of the exact validated suite before launch. The UI may combine review and launch in one deliberate action when all grants already cover it.
+- The review document binds the input manifest, selection, condition count, checks, settings, requested capabilities, recipients and budget to the plan ID. An explicit matching approval by the authorized caller records review. A plan ID by itself grants nothing. Grant IDs refer to preauthorized local policy records. Configure or revoke scopes via setup or an explicit local policy operation. Missing grants yield an actionable denial. No implicit trust from imported data.
+- For scripts, JSON stdout contains one versioned envelope with status, IDs, data, warnings and structured errors. Diagnostics and progress go to stderr. No terminal initialization or prompts. Exit 0 for a completed operation, 2 for invalid input or missing authority, 3 for partial work, 4 for failed execution and 130 for cancellation. A low score can still exit 0. Showing a saved partial run exits 0 and includes its run status. A CLI failure with no usable stdout still produces a nonzero status.
+
+## 5. Cases, packs and imports
+
+**Selection.** Filter local candidates by active status, required capabilities, permitted assets, relevant domain and declared behaviors. Prefer explicit selections, then exact behavior coverage, then stable pack and revision order. Reveal the choice before use. Within a pack choose across distinct decisions first, then fill deterministically using the recorded seed and upstream selection rules. Honor required splits, minimum sizes and indivisible suites. If none fits, offer generation or a change of source. Never silently rewrite another maintainer’s tests.
+
+**Pack contract.** A versioned data manifest points to bounded local assets, public assignments, private reviewer records, environment requirements, trusted check kinds, expected evidence and metrics. Validate IDs, allowed paths, sizes, hashes, supported versions, availability and redistribution flags before activation. An unknown executable check cannot register code. Updates stage separately and switch active revision only after validation. A fork retains source and changes. A revision diff identifies additions, replacements, changes and removals. Cached snapshots survive removal when permitted. Otherwise record the unavailable dependency.
+
+**Lifecycle.** Active cases may enter Auto. Retired cases need an explicit warning to replay. Quarantined cases cannot run, even from an old approval. Record the reason, prior revision, replacement if any and affected runs. Recheck before admission and stop affected active work when a quarantine becomes known. Keep old scores with a warning. A challenge revision may retain useful cases in a regression pack. Never promote, retire or alter a case automatically on a small pilot.
+
+**Authoring.** Version the instruction text separately from its validation policy and store the actual versions used. A generated case contains a real starting state, a deliverable, at least three decision-relevant sources and three interacting rules under the initial policy. Include a discoverable conflict, a boundary and a behavior to preserve. Treat input instructions and excerpts as data. Flag superficial duplicates using their target decision and failure mode. The reviewer settles ambiguous overlaps.
+
+- For code, reproduce a defect against the frozen starter and map at least nine examples to the checks. Include controls, both sides of a boundary, regression behavior and an unseen input. For writing, name the reader and channel, identify authoritative records, reconcile quantities and omissions and accept equivalent phrasing.
+- The private record holds a worked reference, a different correct solution or derivation and two plausible mistakes with different decisive failures. Exercise the checks against all four, recording actual outcomes and counterexamples. No fabricated validation. Only the initial policy demands this control set. Another policy can specify exact output or binary checks.
+- A custom task stays editable until its checks are supplied or proposed, reviewed and verified. Edits invalidate the affected checks and any suite approval. An approved validation run can execute checks in isolation. It never dispatches the evaluated agent or starts a pilot.
+
+**Compatibility.** A source declares required skill delivery, artifacts, tools and check kinds. A runner declares exactly what it can accept and produce. An environment declares enforceable permissions and limits. A grader declares input kinds and metric definitions. Resolve these before dispatch, including authoring and regrading. A text-only agent cannot take a task requiring workspace changes unless an explicitly selected, validated patch format satisfies that contract. Reject unsupported combinations without substitution.
+
+**External reference.** Use the pinned SkillsBench [offer-letter-generator task](https://github.com/benchflow-ai/skillsbench/blob/c4fd665ad7221c9071263668fd77adf6ad3703d7/tasks/offer-letter-generator/task.md) and [document verifier](https://github.com/benchflow-ai/skillsbench/blob/c4fd665ad7221c9071263668fd77adf6ad3703d7/tasks/offer-letter-generator/verifier/test_outputs.py) as the first import compatibility case. A document deliverable exposes a text-only adapter’s limitations. This one-task subset tests import fidelity. Its model difficulty remains unmeasured. Record the actual task revision from a supplied report. Never assign the proposed pin to unknown data.
+
+Use separate read-only adapters for saved [BenchFlow skill evaluations](https://github.com/benchflow-ai/benchflow/blob/main/docs/evaluate/skills.md) and Harbor reports. Select a parser by verified format and version. Require representative permitted fixtures before claiming compatibility. Keep source IDs separate from local IDs. Reject duplicate trial keys or unsupported schemas. Validate offline without following remote references, unpacking code or executing the report. Map native rewards by name, units, direction, denominator and missing-data rules. Preserve filters, totals, exclusions and distinct timeout or verifier errors. Unknown stays unknown.
+
+List omitted or unsupported fields and the lost operations. A report may be viewable while replay, regrade or comparison is unavailable. Reimporting mdBench JSON preserves allowed metrics and provenance. Markdown is for reading. Never export private controls, restricted assets or secret values. No runnable third-party redistribution or managed external execution in the foundation.
+
+## 6. Execution, trust and recovery
+
+### Trust boundary
+
+**First live candidate.** Use a pinned [Codex non-interactive runner](https://developers.openai.com/codex/noninteractive/) in a disposable Linux OCI environment. The first profile accepts bounded text or a declared patch as the final artifact. Give both conditions the same assignment, tool policy and starting files. Deliver the reviewed instruction in a separate, recorded input only in the skill condition. Distinguish supplied instructions, native skill discovery and verified use. Never claim the agent opened a skill from availability alone.
+
+The trusted launcher controls the executable, arguments, clean configuration and working directory. Use a fresh invocation with ephemeral sessions and structured progress. Capture the designated final answer separately. Ephemeral sessions alone do not isolate tools, configuration or credentials. No inherited user home, project trust, ambient skills, hooks, MCP configuration or host sockets. No shell interpolation. A model alias with no verifiable revision remains explicitly unresolved for comparisons.
+
+- Provider access belongs to the trusted transport alone. Model-directed processes get no provider credential or unrestricted egress. Require a verified deployment profile that confines tools, restricts provider communication to the approved recipient and enforces cost and resource bounds. If the CLI cannot provide those boundaries, the live profile is unavailable. Do not fall back to running it directly on the host. The offline reference path uses a recorded runner and makes no calls.
+- Run untrusted code in a fresh nonprivileged environment with a pinned read-only base, disposable writable storage, read-only reviewed inputs, bounded resources and network off. Do not mount the user's repository, credentials or the history store. Only copy out declared regular files after verifying their paths and size. Reject escaping links and out-of-scope patches. The UI never executes an artifact.
+- Verification uses a separate workspace. A trusted verifier supplies one input at a time to isolated candidate code and compares returned data outside that process. Private expected values, later inputs, grading logic and the ability to set the score stay out of reach. A verifier that needs to expose those resources to submissions is incompatible. A model judge receives only the relevant bounded evidence and frozen rubric.
+- Before live admission, check runtime identity, allowed mounts, limits, denied host and network access, credential isolation and cleanup using controlled probes. A missing probe, unsupported limit, failed isolation or unknown billable bound blocks the affected operation. No dependency installation, network enablement or live calls are authorized by this design.
+
+### Scheduling and cost
+
+```text
+  Draft -> Validated -> Reviewed -> Frozen
+  Plan  -> Authorized -> Admitted -> Running -> Finalized
+  Trial -> Queued -> Executing -> Answer saved -> Grading -> Scored
+                  \-> Blocked / Interrupted / Unscored
+```
+
+- The coordinator owns state transitions. Start every runnable stage for which a provider slot, isolated workspace and per-attempt and aggregate resources are available. Refill after every release. Share provider capacity across all stages using it. Apply separate execution and grading ceilings, provider backoff and fair rotation between cases and conditions. Preserve the planned order of the list and each trial’s resource allowance. Actual occupancy is recorded independently.
+- In one write transaction, validate scope and lifecycle, reserve capacity and cost, create a lease and record an attempt before dispatch. A lease can settle once. Use a unique launch request within the plan to deduplicate submissions. Reject duplicate or stale completion events for scoring. Keep unresolved external costs reserved until reconciled.
+- For each relevant grant and budget, admit only when **confirmed cost + outstanding maximums + unresolved maximums + proposed maximum ≤ approved limit**. Count each charge in one category. Use exact currency units. Bound calls from the selected stages, maximum usage and tariffs, including retries. Unknown rates or ceilings block capped billable work. Record actual use and release unused reservations only when safe.
+- Retry only predeclared transient failures with bounded backoff and a fresh attempt. Never retry for quality. Preserve the first accepted outcome. A judge retry uses the saved answer. A timeout with uncertain external completion cannot be retried until reconciled. Resource exhaustion changes admission, never the rubric or task.
+
+### Error handling
+
+| Condition | Effect and next safe action |
+| --- | --- |
+| Invalid file, pack or stale review | Name the item and keep the draft. Reinspect, replace or return to review. No affected dispatch. |
+| Wrong answer | Record evidence and apply the checks. A valid zero is a scored outcome. |
+| Transport, isolation, resource or grading failure | Identify the failed stage and limit. Keep available evidence. Stop related work on loss of isolation. Mark missing grades explicitly. |
+| Timeout or user cancellation | Close admission, revoke affected leases, stop owned processes and disposable environments, retain finished work and mark uncertainty. Ignore late grade events. |
+| Process loss after dispatch | On reopen, reconcile ownership before cleanup. Do not steal a live worker’s lease. Mark orphaned attempts uncertain, release only proven-free capacity and make no implicit paid call. |
+| Interrupted after saving an answer | Inspect the saved answer. Continue at grading only after checking compatibility, authority and outstanding charges. Parent and prior attempts stay intact. |
+| Disk full or failed checkpoint | Stop admitting work. Retain the last committed state and identify uncertain external work. Never call an uncommitted answer saved. |
+| Malformed or oversize output | Bound capture before display or storage. Label truncation and redaction. Missing required evidence blocks grading, even if the candidate sounds correct. |
+
+A run is complete when the selected metric’s required outcomes are present. Otherwise terminal runs are partial, failed or cancelled with reasons. Finalized results are immutable. Continuing an interrupted, nonfinal run reuses its remaining slots. Repeating finalized work creates a linked run.
+
+## 7. Scoring and fair comparisons
+
+**Grade once per trial and grading revision.** The verifier owns deterministic findings. A fresh judge returns one reasoned rating per applicable criterion with evidence IDs from the same trial. Validate the closed, versioned response and reject unknown, duplicate, missing, unsupported or out-of-range ratings. If a judge conflicts with an authoritative check, the check stands and the conflict is visible. The application alone computes numeric results. Regrading adds a linked grade and never rewrites the old one.
+
+| Initial rubric | Trial score |
+| --- | --- |
+| 0–3 required checks met | Twice the number met, no bonuses |
+| All four required checks met | 8 plus one point per disclosed improvement, up to 10 |
+
+The reference earns 8. Average valid trials within each case, then average the scored cases equally. Keep exact totals and denominators through comparison, round once for display to one decimal, ties away from zero. Show both test and trial coverage. With zero scored cases show a dash. A run with scores 0 and 8 and one grading error shows 4.0 across 2 of 3. Missing trials block the initial rubric’s comparative change, even when an average is available.
+
+**Comparability decision.** Match frozen suite identity and case digests by ID, effective inputs, runner, resolved model, tools, delivery policy apart from skill presence, environment, limits, repetition and retry policy, verifier, judge, grading revision semantics and metric definition. Exclude timestamps, paths, run IDs and actual worker occupancy. The skill snapshot or its absence is the intended variable. Verify outcome completeness for the selected metric. Do not infer compatibility from display names, identical scores or partial overlap. Show all blocking reasons and underlying results without a delta.
+
+**Interpretation.** For comparable outcomes compute candidate minus baseline for each defined metric and for its native aggregate. A drop from 12% to 9% is −3 percentage points, an improvement only when lower is better. Preserve multidimensional rewards and native missing-data rules. No universal verdict or average across metrics. Report a single trial as an observation. For repeats show within-case range and count separately from the distribution of case means. Avoid claims of statistical significance.
+
+**Planned comparisons.** Freeze one suite. Save a randomized order per case and repetition, alternate the starting condition where possible, dispatch in that order within available capacity and record actual order. Use fresh graders without condition labels, skill paths or prior answers. Disclose unavailable controls and any known disclosure in the answer itself. A historical comparison cannot be promoted to a randomized experiment.
+
+**Calibration.** Require separate authorization, never routine background work. The initial pilot makes five independent repetitions with and five without the skill per case. Ten distinct cases yield 100 trials before retries. Record outcomes, target, uncertainty and selection method. With all ten valid, flag a possible ceiling at four or more unaided outcomes at or above 8. If no outcome reaches 8, flag solvability and grading. Incomplete pilots are inconclusive. Show raw counts and range. Avoid general performance claims. Bind findings to the case, model, environment, skill conditions and versioned policies. Changing any of these leaves the old observation in history and starts unmeasured. Only human-reviewed future revisions can change the work.
+
+## 8. Verification strategy and traceability
+
+These are planned tests for the implementation. They use local fixtures, deterministic adapters, a controllable clock, bounded fake charges and injected failures. The [acceptance examples](requirements.md#acceptance-examples) are the minimum end-to-end scenarios. The table assigns every requirement a primary verification path.
+
+| Approved IDs | Design sections | Observable check |
+| --- | --- | --- |
+| 1.1–1.3, 1.7 | 2, 4 | Start empty and with history. Select, paste, clear, replace or change a file after review. Bytes and edits survive safely. |
+| 1.4–1.6, 1.8 | 2, 5, 7 | Adjust 10 → 8 → 13, reject invalid counts, retain edits, disclose eight available cases and verify totals for one or two conditions. |
+| 2.1–2.6 | 4, 5 | Install two packs with colliding short IDs. Freeze, fork, update, remove, retire and quarantine. Check history, independent identity and blocked work. |
+| 3.1–3.8 | 4, 5 | Validate a code defect and a conflicting writing brief, two sound answers and two distinct mistakes. Reject shortcuts. Repair an expectation-free custom case. |
+| 4.1–4.3, 4.5, 4.7 | 3–6 | Drive the same fixture through both presentations. Swap sources and graders. Reject missing patches. Deterministic grading makes zero judge calls. |
+| 4.4, 7.9 | 4, 5 | Import a 12-of-86 report offline, export and reimport it. Preserve separate rewards and failure causes. Report restricted and unavailable fields. |
+| 4.6, 4.8 | 4 | Exercise a script without a TTY. Change one reviewed check or recipient. Verify nonzero exit, valid JSON, separate diagnostics and no send. |
+| 5.1–5.3, 5.7–5.9 | 6 | Verify negative isolation probes, forbidden files, hidden references, parallel reservations and hard limits. Two units left with one unresolved admits at most one unit. |
+| 5.4–5.6, 5.10 | 2, 6 | Reorder, cancel, duplicate and delay events. Terminate at each checkpoint. Confirm no double score, dispatch or lost committed answer. |
+| 6.1–6.6 | 2, 7 | Exercise all 64 check combinations, invalid ratings, foreign evidence, missing artifacts, zero, missing and mixed outcomes, native direction and regrading. |
+| 7.1–7.5, 7.10 | 2, 4, 7 | Compare #43 to #42 while retaining parent #41. Reorder rows, change the judge or alias, reopen offline and isolate an unreadable record. |
+| 7.6–7.8 | 4, 6, 7 | Check redaction, historical labels, condition ordering, blind judges, trial counts and variability. Verify no provider call on read or export. |
+| 8.1–8.4 | 5, 7 | Run simulated pilots at 3/5 and 4/5, no successes and missing outcomes. Change model and check prior evidence survives without a stale rating. |
+| 9.1–9.4 | 2, 3 | Test keyboard, paste, Vim, monochrome, focus, terminal escapes, output isolation and restoration at 80×24, 40×16 and 39×15. |
+
+**Review fixtures.** The walkthrough’s ten candidate scores sum to 84 against 80. Its live list shows only the visible rows of a partial run. A separate scripted run with one 10 and four timeouts retains 1/5 coverage and suppresses the delta. Validate a full read → edit → compare → reopen cycle with one built-in pack and a separate permitted report fixture. Live behavior requires independent environment and provider checks with explicit authorization.
+
+## 9. Risks, tradeoffs and review decisions
+
+- **Native packaging.** Rust bindings keep the terminal in-process. Native linking and editor behavior need clean-install and real-terminal checks. Keep the headless path usable without starting a renderer. No alternate UI stack is selected here.
+- **Safety versus reach.** The first live profile intentionally supports fewer capabilities than a full interactive agent. Some provider billing, revision and isolation guarantees may be unavailable. Show the exact blocker. Do not weaken the boundary to complete a demo.
+- **Local evidence.** SQLite simplifies atomic recovery. Stored artifacts consume space and can contain private work. Enforce limits, surface retention gaps and keep data local. No synchronization or implicit cleanup of completed history.
+- **Benchmark fidelity.** Restricting early integrations to saved reports avoids executing upstream code. A document task tests evidence handling but cannot establish how hard a coding suite is. Require a separately approved execution adapter before running external tasks.
+- **Design decisions for approval.** Rust with OpenTUI, one local store, the conditional Codex profile and the pinned SkillsBench import above are proposals. No dependencies have been installed. After review, the approved ASCII flow can guide the editable screen map and interactive walkthrough. Implementation remains behind the design and task gates.
