@@ -152,7 +152,7 @@ impl Store {
     fn freeze(&self, launch: &Launch<'_>, key: Digest) -> Result<Option<(File, Vec<Work>)>> {
         let payload = Digest::document(store::encode(&("run/v1", launch))?.as_bytes()).to_string();
         let key = key.to_string();
-        let tx = self.immediate()?;
+        let tx = self.admission()?;
         let existing: Option<String> = tx
             .query_row(
                 "SELECT payload FROM requests WHERE id=?1 AND principal=?2",

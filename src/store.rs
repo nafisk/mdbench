@@ -35,6 +35,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/015_authority.sql"),
     include_str!("../migrations/016_projections.sql"),
     include_str!("../migrations/017_findings.sql"),
+    include_str!("../migrations/018_publication.sql"),
 ];
 const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;
@@ -179,6 +180,8 @@ impl Store {
             Err(_) => return Err(Error::Io),
         }
         private(dir, true)?;
+        let directory = fs::File::open(dir)?;
+        directory.lock()?;
         check_files(dir)?;
         let path = dir.join("history.db");
         match fs::OpenOptions::new()
@@ -219,15 +222,16 @@ impl Store {
             Err(Error::Corrupt) => return recovery(),
             Err(e) => return Err(e),
         }
-        // Recheck a mismatch under the writer lock. A committing writer may
-        // already have replaced the external marker ahead of its SQL commit.
-        if version >= 15 && !authority::matches(&db).unwrap_or(false) {
+        if version >= 15 {
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            if !authority::matches(&tx).unwrap_or(false) {
-                return recovery();
+            let valid = authority::current(&tx, version);
+            drop(tx);
+            match valid {
+                Ok(true) => {}
+                Ok(false) | Err(Error::Missing | Error::Corrupt) => return recovery(),
+                Err(e) => return Err(e),
             }
-        }
-        if version < 15 && dir.join("history.authority").try_exists()? && versions(&db)?.1 < 15 {
+        } else if dir.join("history.authority").try_exists()? {
             return recovery();
         }
         let failed = dir.join(format!("failed-v{version}-to-v{SCHEMA}"));
@@ -251,7 +255,13 @@ impl Store {
                 return Err(Error::Unsupported);
             }
             let _old_locks = if (13..15).contains(&current) {
-                crate::run::recovery::migration_locks(&tx)?
+                match crate::run::recovery::migration_locks(&tx) {
+                    Ok(locks) => locks,
+                    Err(_) => {
+                        drop(tx);
+                        return recovery();
+                    }
+                }
             } else {
                 Vec::new()
             };
@@ -273,17 +283,13 @@ impl Store {
             }
             tx.pragma_update(None, "user_version", SCHEMA)?;
             integrity(&tx)?;
-            if current < 15 {
-                commit_authority(tx)?;
-            } else {
-                tx.commit()?;
-            }
+            commit_authority(tx)?;
         }
         let mode: String = db.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
         if mode != "wal" {
             return Err(Error::Unsupported);
         }
-        db.execute_batch("PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=256; PRAGMA journal_size_limit=8388608;")?;
+        db.execute_batch("PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=256; PRAGMA journal_size_limit=4194304;")?;
         check_files(dir)?;
         Ok(Self {
             db,
@@ -301,13 +307,20 @@ impl Store {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
-        authority::checkpoint(&self.db)?;
         let tx = rusqlite::Transaction::new_unchecked(&self.db, TransactionBehavior::Immediate)?;
-        if versions(&tx)?.1 >= 15 && !authority::matches(&tx)? {
+        if !authority::current(&tx, versions(&tx)?.1)? {
             return Err(Error::ReadOnly);
         }
         Ok(tx)
     }
+    pub(crate) fn admission(&self) -> Result<rusqlite::Transaction<'_>> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        authority::checkpoint(&self.db)?;
+        self.immediate()
+    }
+
     pub(crate) fn write(&mut self) -> Result<rusqlite::Transaction<'_>> {
         self.immediate()
     }
@@ -448,7 +461,7 @@ fn read_children<T: DeserializeOwned + Serialize>(
 
 impl Store {
     pub fn save(&mut self, record: &Record) -> Result<i64> {
-        let tx = self.write()?;
+        let tx = self.admission()?;
         let number = Self::insert_record(&tx, record)?;
         tx.commit()?;
         Ok(number)

@@ -220,7 +220,7 @@ impl Store {
     }
 
     pub fn reserve(&mut self, request: &Request, local: Option<&Root>) -> Result<Reservation> {
-        let tx = self.immediate()?;
+        let tx = self.admission()?;
         let time = now()?;
         let review = self.authorize_stage(request, local, time)?;
         let settings = &review.settings;

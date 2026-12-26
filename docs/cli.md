@@ -129,8 +129,8 @@ damaged record can be unavailable while neighboring runs remain readable.
 
 The local history uses a separate `history.authority` file to detect old
 database copies. Moving, restoring or changing these files can make history
-read-only. A crash during the two-file commit can have the same effect.
-Keep the files together for investigation. Never copy an authority file to
+read-only. An interrupted commit can recover a staged marker if it matches the
+committed database generation. Keep the files together for investigation. Never copy an authority file to
 try to reactivate a grant. Use a new private history for independent offline
 work. Preserve outstanding requests and reconcile existing costs before
 authorizing any new spending. Upgrading an older history invalidates its
