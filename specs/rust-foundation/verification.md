@@ -49,3 +49,19 @@ Calculated the initial rubric from four required findings and two improvements. 
 - `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Missing or inapplicable required findings leave the trial unscored. Missing evidence on an unlocked improvement also leaves it unscored. A locked improvement requires no further evidence. Judgment validation belongs to T32.
+
+## T05
+
+Read a complete and a partial scorecard · 2026-12-26 · Criteria 6.1, 6.4, 6.5, 7.8, 9.1
+
+Added ordered scorecards with answers, evidence, reasons, within-case ranges and independent case and trial coverage. All 15 Rust tests passed. Fixtures reproduce 84/10 and 80/10, a 4.0 mean for zero and eight plus an error, a dash with no grades, and 10.0 for one valid trial of five. Tested half-away rounding in both directions and exact averaging with a denominator over 128 bits. Native measures retain separate reported values.
+
+Reviewed crates.io checksums, manifests, compiler probe and resolved tree. num-rational 0.4.2 gives exact means without overflow, with num-bigint 0.4.8, num-integer 0.1.47, num-traits 0.2.19 and autocfg 1.5.2. To remove, replace the exact mean and display operations, remove num-rational and regenerate Cargo.lock.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo check --locked --offline`
+- `cargo tree --locked --offline`
+
+**Limitations** These are local scorecard projections over synthetic results. No model or grader ran.

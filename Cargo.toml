@@ -7,3 +7,6 @@ publish = false
 [features]
 default = []
 tui = []
+
+[dependencies]
+num-rational = "=0.4.2"

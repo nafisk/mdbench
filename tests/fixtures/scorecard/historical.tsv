@@ -1,0 +1,11 @@
+Test	#41	#43
+Export flags	8	10
+Conflicting rows	10	6
+Retry budget	6	8
+Partial writes	8	8
+Unicode labels	8	9
+Stream resume	8	8
+Duplicate events	8	10
+Empty input	8	8
+Atomic export	8	9
+Interrupted import	8	8

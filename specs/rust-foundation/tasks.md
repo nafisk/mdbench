@@ -39,7 +39,7 @@ Design §§1–3, 7. Get the result reader right before building execution.
   - Model four required findings and two disclosed improvements. Award two points per met requirement. Unlock extras only at eight. Keep wrong, inapplicable and missing evidence distinct. Apply binary and exact policies separately.
   - **Verify** Exhaust all 64 combinations. Four met earns 8 before extras, three met with both extras earns 6. A missing required finding is unscored.
 
-- [ ] **T05 · Read a complete and a partial scorecard**
+- [x] **T05 · Read a complete and a partial scorecard** · [Verified](verification.md#t05)
   - **Needs** T04 · **Req** 6.1, 6.4, 6.5, 7.8, 9.1
   - **Files** `src/results.rs`, `tests/fixtures/scorecard`
   - Project ordered rows with answers, reasons, evidence, test and trial coverage. Average valid trials per test, then scored tests equally. Round only for display, including negative ties. Apply equal weighting only to the initial rubric. Preserve native measures and their coverage.
