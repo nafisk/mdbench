@@ -11,3 +11,17 @@ Verified the complete keyboard flow in Chrome using local sample data, including
 - `open -a 'Google Chrome' docs/walkthrough.html`
 
 **Limitations** The walkthrough simulates file selection, progress and scores. Automated tests use a controlled clock. Checked map structure and image digests locally. No upload to Excalidraw or live provider calls.
+
+## T02
+
+Start one Rust application · 2026-12-25 · Criteria 4.1, 4.6
+
+Added one dependency-free Rust binary and library. Three headless process tests verified help on closed stdin, invalid argument diagnostics and the renderer remedy for bare, Markdown and directory launches. The reserved feature build passed both applicable tests. Reviewed the lockfile and confirmed only mdbench is present.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --features tui`
+- `target/debug/mdbench --help </dev/null`
+
+**Limitations** The tui feature is reserved. Renderer installation and scripted evaluation commands are separate tasks.

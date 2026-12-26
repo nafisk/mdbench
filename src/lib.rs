@@ -1,0 +1,28 @@
+//! Shared mdBench core. Parsing never opens history or reads the selected file.
+use std::{ffi::OsString, path::Path};
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Command {
+    Help,
+    Interactive(Option<OsString>),
+}
+
+pub fn parse(args: &[OsString]) -> Result<Command, &'static str> {
+    match args {
+        [] => Ok(Command::Interactive(None)),
+        [arg] if arg == "-h" || arg == "--help" || arg == "help" => Ok(Command::Help),
+        [arg] if !arg.is_empty() && !arg.as_encoded_bytes().starts_with(b"-") => {
+            let path = Path::new(arg);
+            if path.components().count() > 1
+                || path
+                    .extension()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("md"))
+                || path.is_dir()
+            {
+                return Ok(Command::Interactive(Some(arg.clone())));
+            }
+            Err("Unknown command. Try mdbench --help.")
+        }
+        _ => Err("Invalid arguments. Try mdbench --help."),
+    }
+}
