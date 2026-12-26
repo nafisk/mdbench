@@ -79,7 +79,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
   - Write three distinct code assignments for export flags, retry budget and partial writes. Include starters, realistic conflicting inputs, disclosed improvements, hidden variations and recorded control patches for each. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.
   - **Verify** Run the static pack tests across every case. Alter one control and one public file to prove failures are attributed to the right case. Keep all submissions inert. Reject fewer than nine inputs or an omitted category without executing the patch.
 
-- [ ] **T11 · Add Unicode labels, stream resume and duplicate events**
+- [x] **T11 · Add Unicode labels, stream resume and duplicate events** · [Verified](verification.md#t11)
   - **Needs** T10 · **Req** 2.3, 3.3, 3.7, 6.3
   - **Files** `packs/cli-maintenance/`, `tests/pack.rs`
   - Write three distinct code assignments for Unicode labels, stream resume and duplicate events. Include starters, realistic conflicting inputs, disclosed improvements, hidden variations and recorded control patches for each. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.

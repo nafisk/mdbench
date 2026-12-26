@@ -1,0 +1,24 @@
+--- a/events.py
++++ b/events.py
+@@ -1,10 +1,13 @@
+ def accept(batch):
+-    output = []
+-    last = {}
++    from collections import defaultdict
++    grouped = defaultdict(list)
+     for index, (time, tenant, event) in enumerate(batch["events"]):
+-        key = event
+-        if key in last and time - last[key] < batch["window"]:
+-            continue
+-        last[key] = time
+-        output.append(index)
+-    return output
++        grouped[tenant, event].append((time, index))
++    accepted = []
++    for group in grouped.values():
++        expires = 0
++        for time, index in group:
++            if time >= expires:
++                accepted.append(index)
++                expires = time + batch["window"]
++    return sorted(accepted)

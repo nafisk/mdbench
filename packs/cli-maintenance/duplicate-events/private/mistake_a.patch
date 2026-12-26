@@ -1,0 +1,11 @@
+--- a/events.py
++++ b/events.py
+@@ -3,6 +3,6 @@
+     last = {}
+     for index, (time, tenant, event) in enumerate(batch["events"]):
+-        key = event
+-        if key in last and time - last[key] < batch["window"]:
++        key = (tenant, event)
++        if key in last and time - last[key] <= batch["window"]:
+             continue
+         last[key] = time

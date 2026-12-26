@@ -1,0 +1,394 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "accept",
+  "examples": [
+    {
+      "id": "cross",
+      "category": "defect",
+      "check": "tenant",
+      "input": {
+        "window": 3,
+        "events": [
+          [
+            0,
+            "a",
+            "x"
+          ],
+          [
+            1,
+            "b",
+            "x"
+          ]
+        ]
+      },
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "one",
+      "category": "control",
+      "check": "order",
+      "input": {
+        "window": 3,
+        "events": [
+          [
+            0,
+            "a",
+            "x"
+          ]
+        ]
+      },
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "early",
+      "category": "below",
+      "check": "window",
+      "input": {
+        "window": 3,
+        "events": [
+          [
+            0,
+            "a",
+            "x"
+          ],
+          [
+            2,
+            "a",
+            "x"
+          ]
+        ]
+      },
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "late",
+      "category": "above",
+      "check": "window",
+      "input": {
+        "window": 3,
+        "events": [
+          [
+            0,
+            "a",
+            "x"
+          ],
+          [
+            4,
+            "a",
+            "x"
+          ]
+        ]
+      },
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "edge",
+      "category": "control",
+      "check": "window",
+      "input": {
+        "window": 3,
+        "events": [
+          [
+            0,
+            "a",
+            "x"
+          ],
+          [
+            3,
+            "a",
+            "x"
+          ]
+        ]
+      },
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "refresh",
+      "category": "unseen",
+      "check": "clock",
+      "input": {
+        "window": 3,
+        "events": [
+          [
+            1,
+            "a",
+            "x"
+          ],
+          [
+            3,
+            "a",
+            "x"
+          ],
+          [
+            4,
+            "a",
+            "x"
+          ]
+        ]
+      },
+      "expected": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": "none",
+      "category": "regression",
+      "check": "order",
+      "input": {
+        "window": 4,
+        "events": []
+      },
+      "expected": []
+    },
+    {
+      "id": "off",
+      "category": "regression",
+      "check": "window",
+      "input": {
+        "window": 0,
+        "events": [
+          [
+            5,
+            "a",
+            "x"
+          ],
+          [
+            5,
+            "a",
+            "x"
+          ]
+        ]
+      },
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "join",
+      "category": "unseen",
+      "check": "tenant",
+      "input": {
+        "window": 9,
+        "events": [
+          [
+            3,
+            "a:b",
+            "c"
+          ],
+          [
+            3,
+            "a",
+            "b:c"
+          ]
+        ]
+      },
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "ties",
+      "category": "control",
+      "check": "order",
+      "input": {
+        "window": 4,
+        "events": [
+          [
+            1,
+            "t",
+            "x"
+          ],
+          [
+            1,
+            "t",
+            "y"
+          ],
+          [
+            1,
+            "t",
+            "x"
+          ],
+          [
+            1,
+            "t",
+            "z"
+          ]
+        ]
+      },
+      "expected": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "burst",
+      "category": "unseen",
+      "check": "clock",
+      "input": {
+        "window": 5,
+        "events": [
+          [
+            0,
+            "a",
+            "x"
+          ],
+          [
+            1,
+            "a",
+            "x"
+          ],
+          [
+            4,
+            "a",
+            "x"
+          ],
+          [
+            6,
+            "a",
+            "x"
+          ],
+          [
+            7,
+            "a",
+            "x"
+          ]
+        ]
+      },
+      "expected": [
+        0,
+        3
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "Keys based on event alone suppress unrelated tenants.",
+      "misses": [
+        {
+          "example": "cross",
+          "observed": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "duplicate-events/private/reference.patch",
+      "explanation": "Store only the last accepted time for each tuple key.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "duplicate-events/private/alternative.patch",
+      "explanation": "Group by the tuple key, advance expiry separately in each group, and restore input order.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "duplicate-events/private/mistake_a.patch",
+      "explanation": "Rejecting events at equality also suppresses legitimate zero-window events.",
+      "misses": [
+        {
+          "example": "edge",
+          "observed": [
+            0
+          ]
+        },
+        {
+          "example": "refresh",
+          "observed": [
+            0
+          ]
+        },
+        {
+          "example": "off",
+          "observed": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "duplicate-events/private/mistake_b.patch",
+      "explanation": "Resetting the clock on every observation starves a later retry.",
+      "misses": [
+        {
+          "example": "refresh",
+          "observed": [
+            0
+          ]
+        },
+        {
+          "example": "burst",
+          "observed": [
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "duplicate-events/task.md",
+      "sha256": "2bbecae34efcbc8009f4bdb17fa77fdde867c04d5fa6f4a6dd5f53d52d2fa7f4"
+    },
+    {
+      "path": "duplicate-events/incident.md",
+      "sha256": "ce0fa74cc34e73e95f9255817e133e02bb5ca14b27cede131870c7e19f1902ae"
+    },
+    {
+      "path": "duplicate-events/contract.md",
+      "sha256": "e50b5cadfe955ccac4f0f9d2cfd6916886c3066fdd2d2ab2f7d505c3aa9a3fc5"
+    },
+    {
+      "path": "duplicate-events/reproduction.json",
+      "sha256": "495ed7f5fba869daf1dd43e3fe81a166d9c4eff80c6a31c8b5493f5b9d8e62f7"
+    },
+    {
+      "path": "duplicate-events/events.py",
+      "sha256": "6ef498416942030fcb46954db53c8d96bbac785d1ca80cb7a2b78d0630bde84c"
+    },
+    {
+      "path": "duplicate-events/private/reference.patch",
+      "sha256": "90b37e16bb2815329f7a19e706f7e47bc8c47b448f97bd3b9bbf3e648272ccaf"
+    },
+    {
+      "path": "duplicate-events/private/alternative.patch",
+      "sha256": "c0151353a2cdf2d9e302d8411a70fd33b7f2fcb8baefe3d394db026af27ce2dc"
+    },
+    {
+      "path": "duplicate-events/private/mistake_a.patch",
+      "sha256": "6828e48a692366e181d34034604d0c6a780f5ece502df235a5b2e4358b5cd8c4"
+    },
+    {
+      "path": "duplicate-events/private/mistake_b.patch",
+      "sha256": "2ffe14a33aa4a63c322d316bd81dde173f82450aa194075ef0659c2ff983be8b"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

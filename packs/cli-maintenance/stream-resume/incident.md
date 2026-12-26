@@ -1,0 +1,1 @@
+During reconnect the highest observed receipt was 13. The dashboard recommended checkpointing it. An audit showed 12 was still pending, and the source will never resend a message behind the checkpoint.

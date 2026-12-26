@@ -1,0 +1,1 @@
+Input contains a nonnegative cursor and events formatted as [positive integer sequence, ack or pending]. An ack is durable and later pending observations cannot undo it. No event confirms any lower sequence implicitly. Ignore numbers already committed. Return an integer, never lower than the cursor. Receipt numbers can be sparse and far larger than the number of events.

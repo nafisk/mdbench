@@ -1,0 +1,10 @@
+--- a/stream.py
++++ b/stream.py
+@@ -1,2 +1,6 @@
+ def resume(batch):
+-    return max([batch["cursor"]] + [n for n, state in batch["events"] if state == "ack"])
++    cursor = batch["cursor"]
++    for seq, state in batch["events"]:
++        if state == "ack" and seq == cursor + 1:
++            cursor += 1
++    return cursor

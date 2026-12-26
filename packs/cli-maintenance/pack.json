@@ -172,6 +172,126 @@
     {
       "path": "partial-writes/private/records.json",
       "private": true
+    },
+    {
+      "path": "unicode-labels/task.md",
+      "private": false
+    },
+    {
+      "path": "unicode-labels/incident.md",
+      "private": false
+    },
+    {
+      "path": "unicode-labels/contract.md",
+      "private": false
+    },
+    {
+      "path": "unicode-labels/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "unicode-labels/labels.py",
+      "private": false
+    },
+    {
+      "path": "unicode-labels/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "unicode-labels/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "unicode-labels/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "unicode-labels/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "unicode-labels/private/records.json",
+      "private": true
+    },
+    {
+      "path": "stream-resume/task.md",
+      "private": false
+    },
+    {
+      "path": "stream-resume/incident.md",
+      "private": false
+    },
+    {
+      "path": "stream-resume/contract.md",
+      "private": false
+    },
+    {
+      "path": "stream-resume/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "stream-resume/stream.py",
+      "private": false
+    },
+    {
+      "path": "stream-resume/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "stream-resume/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "stream-resume/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "stream-resume/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "stream-resume/private/records.json",
+      "private": true
+    },
+    {
+      "path": "duplicate-events/task.md",
+      "private": false
+    },
+    {
+      "path": "duplicate-events/incident.md",
+      "private": false
+    },
+    {
+      "path": "duplicate-events/contract.md",
+      "private": false
+    },
+    {
+      "path": "duplicate-events/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "duplicate-events/events.py",
+      "private": false
+    },
+    {
+      "path": "duplicate-events/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "duplicate-events/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "duplicate-events/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "duplicate-events/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "duplicate-events/private/records.json",
+      "private": true
     }
   ],
   "cases": [
@@ -418,6 +538,192 @@
         "partial-writes/private/mistake_a.patch",
         "partial-writes/private/mistake_b.patch",
         "partial-writes/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "unicode-labels",
+      "title": "Unicode labels",
+      "behavior": "Fit an exact text prefix into terminal cells without dropping attached marks",
+      "assignment": "unicode-labels/task.md",
+      "sources": [
+        "unicode-labels/incident.md",
+        "unicode-labels/contract.md",
+        "unicode-labels/reproduction.json"
+      ],
+      "starter": "unicode-labels/labels.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "width",
+          "description": "Charge wide and full-width bases two cells.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "marks",
+          "description": "Keep attached marks and discard unattached leading marks.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "prefix",
+          "description": "Stop at the first nonfitting cluster.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "preserve",
+          "description": "Retain the original code points and handle zero space.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "stream",
+          "description": "Stop reading as soon as one base cannot fit.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Add a doctest using two combining marks.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "unicode-labels/private/reference.patch",
+        "unicode-labels/private/alternative.patch",
+        "unicode-labels/private/mistake_a.patch",
+        "unicode-labels/private/mistake_b.patch",
+        "unicode-labels/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "stream-resume",
+      "title": "Stream resume",
+      "behavior": "Advance a durable stream cursor through a contiguous acknowledged prefix",
+      "assignment": "stream-resume/task.md",
+      "sources": [
+        "stream-resume/incident.md",
+        "stream-resume/contract.md",
+        "stream-resume/reproduction.json"
+      ],
+      "starter": "stream-resume/stream.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "gap",
+          "description": "Never jump over a missing or pending sequence.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "order",
+          "description": "Combine out-of-order receipts before deciding the prefix.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "durable",
+          "description": "Do not undo a durable receipt or count it twice.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "cursor",
+          "description": "Treat the cursor as inclusive and preserve it across empty or stale batches.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "space",
+          "description": "Avoid allocating or scanning a range proportional to the highest receipt.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Demonstrate late acknowledgements with a doctest.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "stream-resume/private/reference.patch",
+        "stream-resume/private/alternative.patch",
+        "stream-resume/private/mistake_a.patch",
+        "stream-resume/private/mistake_b.patch",
+        "stream-resume/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "duplicate-events",
+      "title": "Duplicate events",
+      "behavior": "Suppress tenant-local duplicate deliveries without extending the acceptance window",
+      "assignment": "duplicate-events/task.md",
+      "sources": [
+        "duplicate-events/incident.md",
+        "duplicate-events/contract.md",
+        "duplicate-events/reproduction.json"
+      ],
+      "starter": "duplicate-events/events.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "tenant",
+          "description": "Scope a delivery ID by tenant without combining strings.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "window",
+          "description": "Treat expiry as inclusive for acceptance, including zero window.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "clock",
+          "description": "Advance the suppression clock only on acceptance.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "order",
+          "description": "Preserve input indices and order, including tied timestamps.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "space",
+          "description": "Keep at most one timestamp per distinct key.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Add a doctest for a burst spanning one deadline.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "duplicate-events/private/reference.patch",
+        "duplicate-events/private/alternative.patch",
+        "duplicate-events/private/mistake_a.patch",
+        "duplicate-events/private/mistake_b.patch",
+        "duplicate-events/private/records.json"
       ],
       "verifier": "recorded_v1",
       "policy": "ten_point",
