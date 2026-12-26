@@ -20,7 +20,16 @@ impl Screen {
 
     pub fn review_action(&mut self, action: Result<draft::Action>) {
         match action {
-            Ok(draft::Action::Back) => self.review = None,
+            Ok(draft::Action::Back) => {
+                let saved = self.review.take().and_then(|r| r.saved_id());
+                if let Some(id) = saved {
+                    self.defer(move || {
+                        let mut history = History::load();
+                        history.select_draft(id);
+                        Ok(Box::new(move |s| s.history = history))
+                    })
+                }
+            }
             Ok(draft::Action::Launch(work)) => self.launch(work),
             Ok(draft::Action::Stay) => {}
             Err(e) => self.error(e),
@@ -76,6 +85,17 @@ impl Screen {
     }
 
     pub fn ask_stop(&mut self) {
+        if self.active.as_ref().is_some_and(|a| a.author.is_some()) {
+            self.confirm = Some((
+                Choice::Stop,
+                Confirm::new(
+                    "Stop draft work?",
+                    "Keep completed tests and checks. Continue later from Main.".into(),
+                    "Stop and save",
+                ),
+            ));
+            return;
+        }
         self.confirm = Some((
             Choice::Stop,
             Confirm::new(
@@ -88,12 +108,34 @@ impl Screen {
     }
 
     fn completed(&mut self, result: Result<Receipt>) {
-        let resume = self.active.take().and_then(|a| a.resume);
+        let active = self.active.take();
+        let author = active.as_ref().and_then(|a| a.author);
+        let resume = active.and_then(|a| a.resume);
         self.feed = Default::default();
         if let Some(r) = &mut self.reader {
             r.running = false
         }
         self.confirm = None;
+        if let Some(id) = author {
+            self.defer(move || {
+                let history = History::load();
+                let next = cli::history().and_then(|db| draft::Review::authored(&db, id));
+                Ok(Box::new(move |s| {
+                    s.history = history;
+                    s.history.select_draft(id);
+                    s.choosing = false;
+                    if let Ok(next) = next {
+                        s.present_draft(next);
+                    } else if result.is_ok() {
+                        s.error(Problem::failed("Reopen the saved draft from Main."))
+                    }
+                    if let Err(e) = result {
+                        s.error(e)
+                    }
+                }))
+            });
+            return;
+        }
         let shown = self.reader.as_ref().and_then(Reader::selection);
         self.defer(move || {
             let history = History::load();
@@ -119,6 +161,13 @@ impl Screen {
         });
     }
 
+    fn present_draft(&mut self, next: draft::Review) {
+        if let Some(old) = self.review.as_mut() {
+            old.refresh(next)
+        } else {
+            self.review = Some(next)
+        }
+    }
     pub fn poll(&mut self) -> bool {
         if self.job.is_some() {
             return self.drain_job();
@@ -132,10 +181,12 @@ impl Screen {
                 .reader
                 .as_ref()
                 .and_then(Reader::selection)
+                .or_else(|| active.author.map(Selection::Draft))
                 .unwrap_or_else(|| Selection::Launch(active.key.clone()));
             self.feed.request(read);
         }
         match self.feed.poll() {
+            Some(Ok(Update::Draft(next))) => self.present_draft(*next),
             Some(Ok(Update::Open(card))) => self.present(*card),
             Some(Ok(Update::Refresh(view, group))) => {
                 if let Some(r) = &mut self.reader {

@@ -767,3 +767,24 @@ Wired script generation, review, validation, extension, repair, proposals, recov
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Offline authoring selects among thirteen pinned recordings. An unsupported edit stays unverified until matching controls are available or the original case is restored. Scripts never start a pilot automatically.
+
+## T50
+
+Review generated tests in the terminal · 2026-12-26 · Criteria 1.6, 3.6, 3.8, 5.4, 9.1
+
+Added generation to the existing terminal list and progress counts on Main. A background worker saves individual slots. Keyboard focus and test inspection survive refreshes. Separate approval screens cover generation, proposals, validation and evaluation. A real pseudoterminal stopped creation, reopened Main, recovered missing slots, edited row 02, declined and reviewed new checks, then recorded fifty controls and zero trials. The locked headless suite, renderer tests, all five terminal scripts and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+- `python3 -B tests/progress.py`
+- `python3 -B tests/comparison.py`
+- `python3 -B tests/authoring.py`
+
+**Limitations** The terminal uses the pinned local recordings. G creates a saved draft from an unchanged CLI maintenance selection. Generation supports up to thirteen cases. Terminal verification used the existing pinned Apple Silicon renderer.

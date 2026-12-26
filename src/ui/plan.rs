@@ -91,11 +91,62 @@ pub(super) struct Approval {
     pub dialog: Confirm,
     consent: Consent,
     warning: bool,
+    author: Option<ActivityId>,
     plan: Digest,
 }
 
 impl Approval {
     pub fn review(db: &Store, plan: Digest) -> Result<Self> {
+        if let Some(draft) = db.author_plan(plan)? {
+            let consent = db.simulation_consent(plan)?;
+            let n = draft.tasks.len();
+            let (title, action, detail) = if let Some(check) = &draft.validation {
+                (
+                    "Validate tests?",
+                    "Validate",
+                    format!(
+                        "{n} tests · {} recorded controls\nNo execution or judge calls",
+                        check.controls
+                    ),
+                )
+            } else {
+                use mdbench::author::Operation::*;
+                let (title, action) = match draft.provenance.operation {
+                    Create if draft.revision > 0 => ("Continue draft?", "Continue"),
+                    Create => ("Create recorded tests?", "Create tests"),
+                    Extend => ("Add tests?", "Add tests"),
+                    Repair => ("Restore recorded test?", "Restore"),
+                    ProposeChecks => ("Propose checks?", "Propose"),
+                };
+                (
+                    title,
+                    action,
+                    if n == 1 {
+                        format!(
+                            "Test {:02}  {}",
+                            draft.tasks[0].position, draft.tasks[0].case
+                        )
+                    } else {
+                        format!("{n} tests from the local library")
+                    },
+                )
+            };
+            let dialog = Confirm::new(
+                title,
+                format!(
+                    "{detail}\nLocal simulation · $0 · no trials\nSkill withheld from this stage\n\nGrant expires at {}\nPlan  {plan}",
+                    consent.scope().expires
+                ),
+                action,
+            );
+            return Ok(Self {
+                dialog,
+                consent,
+                warning: false,
+                plan,
+                author: Some(draft.draft),
+            });
+        }
         let r = db.review(plan)?;
         let consent=db.simulation_consent(plan).map_err(|_|Problem::invalid("scope",
             "Cannot approve this plan. Check the recorded profile, input roots, private history and operator session."))?;
@@ -108,6 +159,7 @@ impl Approval {
             dialog,
             consent,
             warning: !r.retirements.is_empty(),
+            author: None,
             plan,
         })
     }
@@ -129,6 +181,7 @@ impl Approval {
             grant,
             key,
             resume: None,
+            author: self.author,
         })
     }
 }
@@ -138,6 +191,7 @@ pub(super) struct Approved {
     pub grant: ActivityId,
     pub key: String,
     pub resume: Option<(ActivityId, Digest)>,
+    author: Option<ActivityId>,
 }
 
 impl Approved {
@@ -149,6 +203,9 @@ impl Approved {
             grant: self.grant,
             key: &self.key,
         };
+        if self.author.is_some() {
+            return store.run_author(&launch, stop);
+        }
         if let Some((run, approval)) = self.resume {
             launch.approval = approval;
             store.continue_run(run, &launch, stop)
@@ -162,6 +219,7 @@ impl Approved {
 pub(super) struct Active {
     pub key: String,
     pub resume: Option<ActivityId>,
+    pub author: Option<ActivityId>,
     pub stop: std::sync::Arc<AtomicBool>,
     task: Option<std::thread::JoinHandle<Result<Receipt>>>,
 }
@@ -171,6 +229,7 @@ impl Active {
         let stop = std::sync::Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
         let key = work.key.clone();
+        let author = work.author;
         let resume = work.resume.map(|(run, _)| run);
         let task = std::thread::Builder::new()
             .name("mdbench-launch".into())
@@ -179,6 +238,7 @@ impl Active {
         Ok(Self {
             stop,
             key,
+            author,
             resume,
             task: Some(task),
         })
