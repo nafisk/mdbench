@@ -15,6 +15,10 @@ struct Run {
 }
 impl Run {
     fn new(compare: bool, limit: u64, count: &str) -> Self {
+        Self::with_workers(compare, limit, count, None)
+    }
+
+    fn with_workers(compare: bool, limit: u64, count: &str, workers: Option<&str>) -> Self {
         let home = Home::new();
         let mut settings = Settings::default();
         settings.execution.resources.output_bytes = limit;
@@ -32,6 +36,9 @@ impl Run {
             "--tests",
             count,
         ];
+        if let Some(n) = workers {
+            args.extend(["--workers", n]);
+        }
         if compare {
             args.push("--compare-without-skill");
         }
@@ -281,4 +288,22 @@ fn ten_distinct_results_produce_an_average_and_full_coverage() {
         "Simulated average for ten bundled cases: {} / 10",
         report["average"]
     );
+}
+
+#[test]
+fn worker_ceiling_and_peak_are_separate_from_review_order() {
+    let run = Run::with_workers(false, 1048576, "8", Some("2"));
+    let review = run.home.json(&["review", &run.plan], "", 0);
+    assert_eq!(review["data"]["workers"], 2);
+    let result = run.home.json(&run.args(), "", 0);
+    let receipt = &result["data"]["receipt"];
+    let max = receipt["capacity"].as_u64().unwrap();
+    let peak = receipt["peak"].as_u64().unwrap();
+    assert!(max <= 2 && peak >= 1 && peak <= max);
+    let rows = result["data"]["results"][0]["cases"].as_array().unwrap();
+    assert_eq!(rows.len(), 8);
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(row["id"], review["data"]["cases"][i]["id"]);
+        assert!(row["average"].is_string());
+    }
 }

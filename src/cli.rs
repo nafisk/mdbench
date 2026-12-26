@@ -38,7 +38,7 @@ mdbench draft show ID
 mdbench draft edit ID --at-revision N --case INDEX --file EDIT_JSON
 
 Use --skill - for piped text, --compare-without-skill for a baseline,
---trials N for repetitions, and --settings FILE for stage limits.
+--trials N for repetitions, --workers N for concurrency and --settings FILE for stage limits.
 Planning and review are local. Interactive mode needs the tui feature.";
 
 fn usage() -> Problem {
@@ -213,6 +213,14 @@ fn plan(args: &[&str]) -> Result<Report> {
                 )
             }
             "--tests" => setup.count = draft::count(value()?).map_err(select_error)?,
+            "--workers" => {
+                setup.workers = Some(
+                    draft::count(value()?)
+                        .map_err(select_error)?
+                        .try_into()
+                        .map_err(|_| usage())?,
+                )
+            }
             "--trials" => {
                 setup.trials = draft::count(value()?)
                     .map_err(select_error)?
@@ -437,7 +445,7 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
     }
     let ids = json!({"plan":id,"draft":review.draft,"suite":candidate.suite()});
     let data = json!({"review":review,"cases":cases,"inputs":inputs,
-        "stale":stale,"notices":notices,"masked":["skill_contents","private_assets"],"dispatched":false});
+        "stale":stale,"workers":draft.setup().workers,"notices":notices,"masked":["skill_contents","private_assets"],"dispatched":false});
     Ok(Report::complete(ids, data, text))
 }
 

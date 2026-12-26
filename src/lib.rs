@@ -44,4 +44,5 @@ pub mod report;
 
 pub mod run;
 pub mod runtime;
+pub mod scheduler;
 pub mod verify;

@@ -171,7 +171,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
 
 Design §§4, 6. Make fan-out, cancellation and uncertain charges safe before adding more work.
 
-- [ ] **T25 · Schedule ready work fairly**
+- [x] **T25 · Schedule ready work fairly** · [Verified](verification.md#t25)
   - **Needs** T24 · **Req** 5.3, 5.4, 5.9, 7.3
   - **Files** `src/scheduler.rs`
   - Fill and refill all permitted slots. Separate execution and assessment caps, share provider limits, rotate across cases and conditions and keep row order independent of completion. Enforce resource reservations and backoff.
