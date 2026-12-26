@@ -7,8 +7,8 @@ import pty
 import select
 import signal
 import struct
-import sys
 import subprocess
+import sys
 import tempfile
 import termios
 import time
@@ -38,6 +38,7 @@ def exercise(command, action, marker, history=None):
         os.read(master, 1)
         flags = fcntl.fcntl(slave, fcntl.F_GETFL)
         with tempfile.TemporaryDirectory() as d:
+            d = str(Path(d).resolve())
             env = dict(TERM="xterm-256color", HOME=d, MDBENCH_HOME=history or d + "/history",
                        NO_COLOR="1")
             with subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=env) as proc:
@@ -51,6 +52,17 @@ def exercise(command, action, marker, history=None):
                             (b"t", b"export.py"), (b"1", b"Source"),
                             (b"\x1b", b"Test"), (b"E", b"Expected"),
                             (b"\x1b", b"Average"), (b"\x1b", b"mdBench"),
+                        ]:
+                            os.write(master, key)
+                            receive(master, proc, text)
+                    if action == b"Q":
+                        for key, text in [
+                            (b"i", b"Original sample"), (b"\x1b", b"I Inspect"),
+                            (b"b", b"Toggle Vim"),
+                            (b"\x1b[200~QEscLiteral\x1b[201~", b"QEscLiteral"),
+                            (b"\x1bOQ", b"Normal"), (b"\x1bOQ", b"Off"),
+                            (b"\t", b"\x1b[?2026h"), (b"\r", b"Pasted"),
+                            (b"i", b"QEscLiteral"), (b"\x1b", b"I Inspect"),
                         ]:
                             os.write(master, key)
                             receive(master, proc, text)
@@ -82,12 +94,17 @@ if __name__ == "__main__":
         exercise([sys.argv[1]], b"q", b"mdBench", sys.argv[2])
         sys.exit(0)
     for action in (b"q", b"\x03", signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        exercise([binary], action, b"mdBench")
+        exercise([binary], action, b"New evaluation")
     exercise([binary, "SKILL.md"], b"q", b"New evaluation")
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder, "SKILL.md").resolve()
+        file.write_text("Original sample")
+        exercise([binary, file], b"Q", b"New evaluation")
+        assert file.read_text() == "Original sample"
     output = subprocess.check_output(
         ["cargo", "test", "--locked", "--offline", "--features", "tui", "--bin", "mdbench",
          "--no-run", "--message-format=json"], text=True,
     )
     harness, = [entry["executable"] for entry in map(json.loads, output.splitlines())
                 if entry.get("executable") and entry["profile"]["test"]]
-    exercise([harness, "--ignored", "--exact", "ui::tests::panic_in_terminal", "--nocapture"], b"x", b"mdBench")
+    exercise([harness, "--ignored", "--exact", "ui::tests::panic_in_terminal", "--nocapture"], b"x", b"New evaluation")

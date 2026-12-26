@@ -181,6 +181,42 @@ impl Root {
         Ok(Self(dir))
     }
 
+    /// List only direct Markdown or directory matches under a verified handle.
+    #[cfg(feature = "tui")]
+    pub fn matches(&self, folder: &str, prefix: &str) -> Result<Vec<String>> {
+        let dir = self.directory(folder)?;
+        let mut names = Vec::new();
+        for entry in fs::Dir::read_from(&dir.0)? {
+            let entry = entry?;
+            let Ok(name) = entry.file_name().to_str() else {
+                continue;
+            };
+            if !name.starts_with(prefix)
+                || (name.starts_with('.') && !prefix.starts_with('.'))
+                || check_path(name).is_err()
+            {
+                continue;
+            }
+            let Ok(stat) = fs::statat(&dir.0, name, AtFlags::SYMLINK_NOFOLLOW) else {
+                continue;
+            };
+            match FileType::from_raw_mode(stat.st_mode) {
+                FileType::Directory => names.push(format!("{name}/")),
+                FileType::RegularFile
+                    if stat.st_nlink == 1 && name.to_ascii_lowercase().ends_with(".md") =>
+                {
+                    names.push(name.to_string())
+                }
+                _ => continue,
+            }
+            if names.len() > 1024 {
+                return Err(Error::TooLarge);
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
+
     pub fn read(&self, path: &str, limit: usize) -> Result<String> {
         self.read_checked(path, limit, || {})
     }

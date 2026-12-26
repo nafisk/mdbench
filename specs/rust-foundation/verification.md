@@ -608,3 +608,20 @@ Render the approved reader · 2026-12-26 · Criteria 4.1, 6.1, 6.5, 9.1, 9.2, 9.
 - `python3 tests/terminal.py`
 
 **Limitations** The reader consumes saved snapshots. This stage provides the latest-result entry point. Full history selection, background refresh and imported trial detail are covered by T39, T41 and T54 respectively.
+
+## T39
+
+Choose a skill without launching · 2026-12-26 · Criteria 1.1, 1.2, 1.3, 1.7, 7.2, 7.5, 9.2, 9.3, 9.4
+
+101 focused tests passed with Clippy and eight PTY exercises. First use and supplied paths open setup. Main reads newest-first history with independent unavailable records. Replayed the saved simulation without dispatch. Verified descriptor-based Markdown completion, protected and symlink paths, empty inputs, name-change cancellation and acknowledgment against frozen bytes. Replaced a file after capture and verified the original contents in Inspect. Tested bracketed paste, Vim movement and F2, Tab to Use text, inert controls, resizing, and unchanged originals in the terminal.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib --test cli`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `cargo test --locked --offline --features tui --test replay`
+
+**Limitations** A configured input root takes priority over the home shortcut. Last-file hints remain in memory so older history without a path starts at the skills folder. Selection stops at review. T40 adds list editing and launch.

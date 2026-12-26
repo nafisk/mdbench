@@ -263,7 +263,7 @@ Design §§1–3. Connect the approved screens to the same operations used by sc
   - Render simulation and native scorecards, Test, Expected and Result from read-only snapshots. Support numbered sources, layered Esc, context help and scrollable overlays defaulting to Cancel. Separate trusted controls from inert text.
   - **Verify** Test 80×24, 40×16 and 39×15 in monochrome. Preserve focus across resize. Verify wide and combining characters, terminal escapes, scroll and return from source. Check the simulation label and multiple native metrics without a fabricated /10.
 
-- [ ] **T39 · Choose a skill without launching**
+- [x] **T39 · Choose a skill without launching** · [Verified](verification.md#t39)
   - **Needs** T07, T30, T35, T38 · **Req** 1.1, 1.2, 1.3, 1.7, 7.2, 7.5, 9.2, 9.3, 9.4
   - **Files** `src/ui/setup.rs`, `src/main.rs`, `src/ui/history.rs`
   - Wire bare and path-only startup, first use, newest-first history and isolated damaged records. Share prefilled path completion, inspect and paste with New version. Support Vim movement, editing and safe cancellation.
