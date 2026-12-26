@@ -1,3 +1,0 @@
-module mdbench.fixture/basic-go
-
-go 1.24
