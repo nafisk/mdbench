@@ -315,7 +315,7 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
   - Parse bounded UTF-8 unified diffs against an allowlist of existing text files. Apply exact hunks in memory. Compare manifests. Do not run code or shell commands.
   - **Verify** Test valid and overlapping hunks, escaping links, renamed or duplicate targets, binaries, mode changes, offsets and context mismatches. A bad patch and a broken verifier have distinct outcomes.
 
-- [ ] **T47 · Validate generated code cases**
+- [x] **T47 · Validate generated code cases** · [Verified](verification.md#t47)
   - **Needs** T22, T32, T45, T46 · **Req** 3.3, 3.5, 3.7, 5.7
   - **Files** `src/validate.rs`, `tests/fixtures/code`
   - Require at least nine mapped behavioral examples, unchanged starter failure, controls, regressions, both sides of a boundary and an unseen variation. Validate two sound solutions and two different mistakes using recorded observations in offline tests.

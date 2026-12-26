@@ -315,3 +315,34 @@ fn missing_evidence_stays_in_draft_and_repeated_checks_reuse_the_same_claims() {
     );
     assert!(db.history().unwrap().is_empty());
 }
+
+#[test]
+fn validation_receipt_binds_private_patch_evidence_and_public_case() {
+    let (_home, mut db, _, plan) = fixture(1);
+    let launch = grant(&mut db, &plan, "draft");
+    let stop = AtomicBool::new(false);
+    db.run_author(&launch, &stop).unwrap();
+    let id = db.plan_validation(plan.draft).unwrap();
+    let p = db.author_plan(id).unwrap().unwrap();
+    let launch = grant(&mut db, &p, "check");
+    assert_eq!(db.run_author(&launch, &stop).unwrap().status, "complete");
+    let digest = db.author_draft(p.draft).unwrap().slots[0]
+        .validation
+        .unwrap();
+    let doc: String = db
+        .db
+        .query_row(
+            "SELECT document FROM validation_evidence WHERE digest=?1",
+            [digest.to_string()],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(Digest::document(doc.as_bytes()), digest);
+    assert!(doc.contains(&p.tasks[0].origin.to_string()));
+    assert!(
+        doc.contains("starter")
+            && doc.contains("patch")
+            && doc.contains("result")
+            && !doc.contains("unshared candidate")
+    );
+}

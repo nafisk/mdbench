@@ -730,3 +730,15 @@ Implemented exact, bounded in-memory diff application. The verifier checks both 
 - `cargo test --locked --offline --no-default-features --test patch`
 
 **Limitations** The accepted format is the documented restricted unified diff with plain a/ and b/ headers. No code is executed and the starter remains unchanged.
+
+## T47
+
+Validate generated code cases · 2026-12-26 · Criteria 3.3, 3.5, 3.7, 5.7
+
+Applied each control patch to the unchanged starter and evaluated the recorded typed examples through the same findings logic used by offline assessments. All ten bundled cases have separate resulting manifests and two distinct failure sets. Tests reject a passing starter, missing boundary, duplicate solution, broken alternative, successful shortcut, indistinguishable mistakes and a measured-work verifier. Private receipts now bind all three file digests and the failed checks. Full headless tests, formatting and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** This verifies recorded observations only. Existing validation plans remain readable. Earlier lookup-only approvals need new checks before use.
