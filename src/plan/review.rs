@@ -1,0 +1,241 @@
+//! Plans are immutable local review documents. The approval and grant live separately.
+use super::{Block, Candidate, Capabilities, Condition, Preview, prepare};
+use crate::{
+    draft::Draft,
+    identity::{self, ActivityId, Digest},
+    input::{self, Skill},
+    pack::{CheckKind, Pack},
+    policy::{Denial, Estimate, Scope, Settings},
+    store::{self, Store},
+};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Error {
+    Store(store::Error),
+    Blocked(Block),
+    Denied(Denial),
+    Stale,
+}
+impl From<store::Error> for Error {
+    fn from(e: store::Error) -> Self {
+        Self::Store(e)
+    }
+}
+impl From<rusqlite::Error> for Error {
+    fn from(e: rusqlite::Error) -> Self {
+        Self::Store(e.into())
+    }
+}
+type Result<T> = std::result::Result<T, Error>;
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Review {
+    pub schema: u32,
+    pub draft: ActivityId,
+    pub draft_digest: Digest,
+    pub candidate: Candidate,
+    pub capabilities: Capabilities,
+    pub settings: Settings,
+    pub estimate: Estimate,
+    pub files: BTreeMap<String, Digest>,
+    pub judged: Vec<String>,
+    pub authoring: Option<Digest>,
+    pub calibration: Option<Digest>,
+}
+
+impl Review {
+    pub fn id(&self) -> Result<Digest> {
+        Ok(Digest::document(store::encode(self)?.as_bytes()))
+    }
+}
+
+fn snapshot_files<'a>(candidate: &Candidate, skill: &'a Skill) -> BTreeMap<&'a str, &'a str> {
+    let mut files = BTreeMap::new();
+    if let Skill::Reviewed(snapshot) = skill
+        && candidate
+            .conditions()
+            .iter()
+            .any(|c| matches!(c, Condition::Skill(_)))
+    {
+        files.insert("SKILL.md", snapshot.markdown());
+        files.extend(
+            snapshot
+                .files()
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str())),
+        );
+    }
+    files
+}
+
+impl Store {
+    pub fn save_plan(
+        &mut self,
+        id: ActivityId,
+        draft: &Draft,
+        pack: &Pack,
+        skill: &Skill,
+        options: &Preview,
+        settings: Settings,
+    ) -> Result<Digest> {
+        let candidate = prepare(draft, pack, skill, options).map_err(Error::Blocked)?;
+        let judged: Vec<_> = candidate
+            .members()
+            .iter()
+            .filter(|m| {
+                pack.manifest().cases.iter().any(|c| {
+                    c.id == m.id
+                        && c.checks.iter().any(|check| {
+                            matches!(check.kind, CheckKind::Judged | CheckKind::Combined)
+                        })
+                })
+            })
+            .map(|m| m.id.clone())
+            .collect();
+        let estimate = settings
+            .estimate(&candidate, judged.len())
+            .map_err(Error::Denied)?;
+        let files = snapshot_files(&candidate, skill);
+        let body = store::encode(draft)?;
+        let draft_digest = Digest::document(body.as_bytes());
+        let review = Review {
+            schema: 1,
+            draft: id,
+            draft_digest,
+            candidate,
+            capabilities: options.capabilities.clone(),
+            settings,
+            estimate,
+            judged,
+            authoring: options.authoring,
+            calibration: options.calibration,
+            files: files
+                .iter()
+                .map(|(&name, data)| (name.to_owned(), Digest::bytes(data.as_bytes())))
+                .collect(),
+        };
+        let text = store::encode(&review)?;
+        let plan = Digest::document(text.as_bytes());
+        let key = id.to_string();
+        let revision = i64::try_from(draft.revision()).map_err(|_| Error::Stale)?;
+        let tx = self.write()?;
+        let existing = tx
+            .query_row(
+                "SELECT revision,digest FROM drafts WHERE id=?1 ORDER BY revision DESC LIMIT 1",
+                [&key],
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+            )
+            .optional()?;
+        match existing {
+            None => {
+                tx.execute(
+                    "INSERT INTO drafts VALUES(?1,?2,?3,?4)",
+                    params![key, revision, draft_digest.to_string(), body],
+                )?;
+            }
+            Some((n, digest)) if n == revision && digest == draft_digest.to_string() => {}
+            _ => return Err(Error::Stale),
+        }
+        let inserted = tx.execute(
+            "INSERT INTO review_plans VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO NOTHING",
+            params![plan.to_string(), key, revision, text],
+        )?;
+        if inserted > 0 {
+            for (name, data) in files {
+                tx.execute(
+                    "INSERT INTO reviewed_files VALUES(?1,?2,?3)",
+                    params![plan.to_string(), name, data],
+                )?;
+            }
+        }
+        tx.commit()?;
+        Ok(plan)
+    }
+
+    pub fn review(&self, plan: Digest) -> Result<Review> {
+        let text: String = self.db.query_row(
+            "SELECT document FROM review_plans WHERE id=?1",
+            [plan.to_string()],
+            |r| r.get(0),
+        )?;
+        let review: Review = store::decode(&text)?;
+        if review.schema != 1 || review.id()? != plan {
+            return Err(Error::Stale);
+        }
+        Ok(review)
+    }
+
+    pub fn reviewed_files(&self, plan: Digest) -> Result<BTreeMap<String, String>> {
+        let review = self.review(plan)?;
+        let mut stmt = self
+            .db
+            .prepare("SELECT name,content FROM reviewed_files WHERE plan_id=?1")?;
+        let mut rows = stmt.query([plan.to_string()])?;
+        let mut result = BTreeMap::new();
+        while let Some(row) = rows.next()? {
+            let name: String = row.get(0)?;
+            let content: String = row.get(1)?;
+            input::check_text(&content).map_err(|_| Error::Stale)?;
+            if review.files.get(&name) != Some(&Digest::bytes(content.as_bytes())) {
+                return Err(Error::Stale);
+            }
+            result.insert(name, content);
+        }
+        if result.len() != review.files.len() {
+            return Err(Error::Stale);
+        }
+        for condition in review.candidate.conditions() {
+            if let Condition::Skill(digest) = condition {
+                let mut attachments = review.files.clone();
+                attachments.remove("SKILL.md");
+                let entry = result.get("SKILL.md").ok_or(Error::Stale)?;
+                if identity::skill(entry.as_bytes(), &attachments, "instruction") != *digest {
+                    return Err(Error::Stale);
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    /// Recheck the effective plan, not a mutable path or a grant cached at review time.
+    /// Admission must repeat this inside its write transaction before making a claim.
+    pub fn check_review(
+        &self,
+        requested: Digest,
+        approved: Digest,
+        scope: &Scope,
+        now: i64,
+    ) -> Result<Review> {
+        let review = self.review(requested)?;
+        scope
+            .check(approved, requested, review.settings.budget, now)
+            .map_err(Error::Denied)?;
+        let (revision, body): (i64, String) = self.db.query_row(
+            "SELECT revision,document FROM drafts WHERE id=?1 ORDER BY revision DESC LIMIT 1",
+            [review.draft.to_string()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        if revision as u64 != review.candidate.draft_revision()
+            || Digest::document(body.as_bytes()) != review.draft_digest
+        {
+            return Err(Error::Stale);
+        }
+        self.reviewed_files(requested)?;
+        let pack = self.pinned_pack(review.candidate.source().revision, None)?;
+        for member in review.candidate.members() {
+            if let Some(pin) = pack.case_revision(&member.id)
+                && self
+                    .case_notices(pin)?
+                    .iter()
+                    .any(|n| n.action == crate::pack::registry::Action::Quarantine)
+            {
+                return Err(Error::Stale);
+            }
+        }
+        Ok(review)
+    }
+}

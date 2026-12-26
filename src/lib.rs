@@ -33,6 +33,7 @@ pub mod input;
 pub mod metrics;
 pub mod pack;
 pub mod plan;
+pub mod policy;
 pub mod results;
 pub mod score;
 pub mod store;

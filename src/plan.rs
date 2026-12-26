@@ -8,13 +8,16 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Condition {
     Skill(Digest),
     WithoutSkill,
 }
 
 /// Effective local capabilities supplied by the installed runner and verifier.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct Capabilities {
     pub instructions: bool,
     pub attachments: bool,
@@ -107,14 +110,16 @@ pub enum Block {
     TooManyTrials,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct Member {
     pub id: String,
     pub revision: Digest,
     pub validation: Digest,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct Candidate {
     source: Source,
     label: Label,
@@ -373,3 +378,4 @@ mod tests {
         assert_eq!(caps.supports(case), Ok(()));
     }
 }
+pub mod review;

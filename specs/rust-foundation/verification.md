@@ -233,3 +233,16 @@ Enabled the existing locked rusqlite 0.44.0 backup feature with no new packages.
 - `cargo test --locked --offline --lib store::tests::migrating`
 
 **Limitations** Declared ancestry is checked against locally known revisions. Undeclared derivation of genuinely new material cannot be inferred from a name. Operator access and admission-time rechecks are later tasks.
+
+## T17
+
+Bind human review to a plan · 2026-12-26 · Criteria 4.2, 4.3, 4.8, 5.1, 5.2, 7.6
+
+Persisted versioned review documents, exact reviewed files, capability and policy settings and separate approval scope checks. All 69 tests passed. Ten tests across two conditions with one retry permit 40 execution attempts. Mixed checks add 40 judge attempts without raising the seven-unit cap. Verified the effect of altered checks, recipients, future fields, stage limits and draft revisions. Expired or revoked scope and quarantine block approval. Moving the source preserves the approved bytes. A synthetic credential was rejected without reaching files or diagnostics.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test review`
+
+**Limitations** This is a local preview and scope check. Atomic reservation and operator grant management follow in T20 and T23. No requests were sent.
