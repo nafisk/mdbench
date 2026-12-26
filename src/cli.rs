@@ -21,7 +21,7 @@ use std::{
     sync::{Arc, atomic::AtomicBool},
 };
 
-const BUILTIN: &str = "mdbench/cli-maintenance";
+pub const BUILTIN: &str = "mdbench/cli-maintenance";
 pub const HELP: &str = "mdbench [SKILL.md | DIRECTORY]
 mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --skill FILE [--also-skill FILE]... [--compare-without-skill]
@@ -306,23 +306,16 @@ fn plan(args: &[&str]) -> Result<Report> {
         }
     };
     let settings: Settings = match settings {
-        Some(path) => serde_json::from_str(&read_file(path)?).map_err(|_| {
-            Problem::invalid("settings", "Supply a valid stage settings JSON file.")
-        })?,
+        Some(path) => read_settings(path)?,
         None if setup.source.as_deref() == Some(crate::judge::SOURCE) => crate::judge::defaults(),
         None => Settings::default(),
     };
     store::encode(&settings)?;
     let mut db = history()?;
-    let (packs, eligible) = catalog(&mut db, &setup, local.as_ref())?;
-    let draft = Draft::select(&packs.values().collect::<Vec<_>>(), setup, |p, c| {
-        eligible[&p.revision()].contains(&c.id)
-    })
-    .map_err(select_error)?;
-    let pack = &packs[&draft.source().revision];
+    let (draft, pack) = select_tests(&mut db, setup, local.as_ref())?;
     let id = ActivityId::new().map_err(|_| Problem::failed("Could not allocate a draft ID."))?;
     let preview = Preview {
-        capabilities: capabilities(pack),
+        capabilities: capabilities(&pack),
         parent: parent.map(|run| db.resolve_run(run)).transpose()?,
         ..Preview::default()
     };
@@ -330,14 +323,14 @@ fn plan(args: &[&str]) -> Result<Report> {
     for path in additional {
         skills.push(capture(path)?)
     }
-    let plan = db.save_conditions(id, &draft, pack, &skills, &preview, settings)?;
+    let plan = db.save_conditions(id, &draft, &pack, &skills, &preview, settings)?;
     show_plan(&db, plan, false, local.as_ref())
 }
 
 use std::collections::{BTreeMap, BTreeSet};
 type Catalog = (BTreeMap<Digest, Pack>, BTreeMap<Digest, BTreeSet<String>>);
 
-fn capabilities(pack: &Pack) -> crate::plan::Capabilities {
+pub fn capabilities(pack: &Pack) -> crate::plan::Capabilities {
     let mut caps = crate::plan::Capabilities::recorded();
     if pack.revision() == crate::judge::revision() {
         caps.checks.extend([
@@ -346,6 +339,23 @@ fn capabilities(pack: &Pack) -> crate::plan::Capabilities {
         ]);
     }
     caps
+}
+
+pub fn select_tests(db: &mut Store, setup: Setup, local: Option<&Root>) -> Result<(Draft, Pack)> {
+    let (mut packs, eligible) = catalog(db, &setup, local)?;
+    let draft = Draft::select(&packs.values().collect::<Vec<_>>(), setup, |p, c| {
+        eligible[&p.revision()].contains(&c.id)
+    })
+    .map_err(select_error)?;
+    let pack = packs
+        .remove(&draft.source().revision)
+        .ok_or(store::Error::Missing)?;
+    Ok((draft, pack))
+}
+
+pub fn read_settings(path: &str) -> Result<Settings> {
+    serde_json::from_str(&read_file(path)?)
+        .map_err(|_| Problem::invalid("settings", "Supply a valid stage settings JSON file."))
 }
 
 fn catalog(db: &mut Store, setup: &Setup, local: Option<&Root>) -> Result<Catalog> {

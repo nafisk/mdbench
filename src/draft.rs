@@ -151,6 +151,22 @@ impl Draft {
         self
     }
 
+    pub fn workload(
+        &mut self,
+        conditions: Conditions,
+        trials: NonZeroUsize,
+        workers: Option<NonZeroUsize>,
+    ) {
+        if (self.setup.conditions, self.setup.trials, self.setup.workers)
+            != (conditions, trials, workers)
+        {
+            self.setup.conditions = conditions;
+            self.setup.trials = trials;
+            self.setup.workers = workers;
+            self.commit();
+        }
+    }
+
     pub fn source(&self) -> &Source {
         &self.source
     }

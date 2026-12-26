@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import re
 import select
 import signal
 import struct
@@ -14,6 +15,21 @@ import termios
 import time
 
 
+# OpenTUI writes only changed cells. Retain the rows between synchronized frames
+# so a word whose middle letter did not change is still visible to assertions.
+screens = {}
+
+
+def painted(fd, data):
+    rows = screens[fd]
+    for y, x, content in re.findall(rb"\x1b\[(\d+);(\d+)H((?:\x1b\[[0-9;]*m|[^\x1b])*)", data):
+        row, col = int(y) - 1, int(x) - 1
+        if 0 <= row < len(rows):
+            text = re.sub(rb"\x1b\[[0-9;]*m", b"", content).decode(errors="replace")
+            rows[row][col:col+len(text)] = text
+    return "\n".join("".join(line) for line in rows).encode()
+
+
 def receive(fd, process, until):
     buf = bytearray()
     end = time.monotonic() + 8
@@ -22,14 +38,18 @@ def receive(fd, process, until):
             buf.extend(os.read(fd, 65536))
         elif process.poll() is not None:
             break
-        if until and until in buf and b"\x1b[?2026l" in buf[buf.index(until):]:
-            return buf
+        if until and b"\x1b[?2026l" in buf:
+            complete = buf.rsplit(b"\x1b[?2026l", 1)[0]
+            screen = painted(fd, complete)
+            if until in complete or until in screen:
+                return buf
     assert not until and process.poll() is not None, (until, bytes(buf[-500:]))
     return buf
 
 
-def exercise(command, action, marker, history=None):
+def exercise(command, action, marker, history=None, workflow=None):
     master, slave = pty.openpty()
+    screens[master] = [[" "] * 80 for _ in range(24)]
     try:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
         saved = termios.tcgetattr(slave)
@@ -45,6 +65,8 @@ def exercise(command, action, marker, history=None):
                 try:
                     initial = receive(master, proc, marker)
                     assert b"\x1b[?1049h" in initial and termios.tcgetattr(slave) != saved
+                    if workflow:
+                        workflow(master, proc, Path(d), env)
                     if history:
                         for key, text in [
                             (b"\r", b"Simulation"), (b"\r", b"Result"),
@@ -58,7 +80,7 @@ def exercise(command, action, marker, history=None):
                     if action == b"Q":
                         for key, text in [
                             (b"i", b"Original sample"), (b"\x1b", b"I Inspect"),
-                            (b"b", b"Toggle Vim"),
+                            (b"b", b"Use text"),
                             (b"\x1b[200~QEscLiteral\x1b[201~", b"QEscLiteral"),
                             (b"\x1bOQ", b"Normal"), (b"\x1bOQ", b"Off"),
                             (b"\t", b"\x1b[?2026h"), (b"\r", b"Pasted"),
@@ -83,6 +105,7 @@ def exercise(command, action, marker, history=None):
                     if proc.poll() is None:
                         proc.kill()
     finally:
+        del screens[master]
         os.close(slave)
         os.close(master)
     print("Terminal restored after", action)

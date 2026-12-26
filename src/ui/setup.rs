@@ -4,8 +4,11 @@ use super::{
     paths::Paths,
 };
 use mdbench::{
+    cli,
+    draft::{self, Conditions},
     identity::ActivityId,
     input::{self, Snapshot},
+    judge,
     run::declared_name,
 };
 use opentui::input::KeyCode;
@@ -18,6 +21,10 @@ enum Focus {
     Use,
     Vim,
     Review,
+    Count,
+    Source,
+    Mode,
+    Number,
 }
 
 pub(super) struct Parent {
@@ -29,6 +36,9 @@ pub(super) struct Parent {
 
 pub(super) struct Setup {
     pub parent: Option<Parent>,
+    pub config: draft::Setup,
+    number: Editor,
+    pub requested: bool,
     pub snapshot: Option<Snapshot>,
     pub path: Editor,
     pub selected_path: Option<String>,
@@ -67,6 +77,9 @@ impl Setup {
             index: 0,
             error: None,
             dialog: None,
+            config: draft::Setup::default(),
+            number: Editor::default(),
+            requested: false,
             pending: None,
         };
         if supplied {
@@ -78,11 +91,14 @@ impl Setup {
     pub fn navigation(&self) -> bool {
         self.pending.is_none()
             && self.dialog.is_none()
-            && matches!(self.focus, Focus::Skill | Focus::Review)
+            && matches!(
+                self.focus,
+                Focus::Skill | Focus::Review | Focus::Source | Focus::Mode | Focus::Count
+            )
     }
 
     pub fn editing(&self) -> bool {
-        matches!(self.focus, Focus::File | Focus::Paste)
+        matches!(self.focus, Focus::File | Focus::Paste | Focus::Number)
     }
 
     pub fn put(&mut self, text: &str) {
@@ -92,6 +108,7 @@ impl Setup {
         self.choices.clear();
         let inserted = match self.focus {
             Focus::File => self.path.insert(text),
+            Focus::Number => self.number.insert(text),
             Focus::Paste if !self.paste.normal => self.paste.insert(text),
             _ => return,
         };
@@ -248,7 +265,24 @@ impl Setup {
         match self.focus {
             Focus::File => self.file_key(key),
             Focus::Paste | Focus::Vim | Focus::Use => self.paste_key(key),
-            Focus::Skill | Focus::Review => match key {
+            Focus::Number => match key {
+                Escape => {
+                    self.focus = Focus::Count;
+                    self.error = None;
+                }
+                Enter => match draft::count(&self.number.text) {
+                    Ok(count) => {
+                        self.config.count = count;
+                        self.focus = Focus::Count;
+                        self.error = None;
+                    }
+                    Err(_) => self.error = Some("Use a positive whole number.".into()),
+                },
+                other => {
+                    self.number.key(other);
+                }
+            },
+            _ => match key {
                 Escape => return true,
                 Char('b') => {
                     self.error = None;
@@ -258,26 +292,81 @@ impl Setup {
                 Char('?') => {
                     self.dialog = Some(Overlay::new(
                         "Choose a skill",
-                        "Enter  Edit the file or folder\nTab    Complete a path\nB      Paste instructions\nI      Inspect the reviewed copy\nF2     Toggle Vim while pasting\nEsc    Leave editing, then go back",
+                        "Enter  Edit file or selection\nB  Paste instructions\nI  Inspect reviewed copy\nTab  Next control\nP  Change benchmark\nC  Change comparison\n+/-  Test count\nEsc  Go back",
                     ))
                 }
-                Tab | BackTab | Up | Down if self.snapshot.is_some() => {
-                    self.focus = if self.focus == Focus::Skill {
-                        Focus::Review
+                Tab | BackTab | Up | Down => {
+                    let fields = if self.parent.is_some() {
+                        &[Focus::Skill, Focus::Review][..]
                     } else {
-                        Focus::Skill
+                        &[
+                            Focus::Skill,
+                            Focus::Source,
+                            Focus::Count,
+                            Focus::Mode,
+                            Focus::Review,
+                        ][..]
+                    };
+                    let i = fields.iter().position(|f| *f == self.focus).unwrap();
+                    self.focus = fields[(i + if matches!(key, Up | BackTab) {
+                        fields.len() - 1
+                    } else {
+                        1
+                    }) % fields.len()];
+                }
+                Enter if self.focus == Focus::Review => {
+                    if self.config.conditions != Conditions::WithoutSkill && self.snapshot.is_none()
+                    {
+                        self.error = Some("Choose a skill or paste text first.".into());
+                    } else if self.config.conditions == Conditions::WithoutSkill
+                        && self.config.source.is_none()
+                    {
+                        self.error = Some("Choose a benchmark with P first.".into());
+                    } else {
+                        self.requested = true;
                     }
                 }
-                Enter if self.focus == Focus::Review => self.inspect(),
-                Enter => {
-                    self.error = None;
+                Enter if self.focus == Focus::Skill => {
                     self.focus = Focus::File;
+                    self.error = None;
                     self.path.selected = true;
+                }
+                _ if self.parent.is_some() => {}
+                Char('p') => self.source(),
+                Enter | Left | Right if self.focus == Focus::Source => self.source(),
+                Char('c') => self.compare(),
+                Enter | Left | Right if self.focus == Focus::Mode => self.compare(),
+                Char('+') => self.config.count = self.config.count.saturating_add(1),
+                Char('-') => self.config.count = self.config.count.saturating_sub(1).max(1),
+                Right if self.focus == Focus::Count => {
+                    self.config.count = self.config.count.saturating_add(1)
+                }
+                Left if self.focus == Focus::Count => {
+                    self.config.count = self.config.count.saturating_sub(1).max(1)
+                }
+                Char('0'..='9') | Enter if self.focus == Focus::Count => {
+                    self.number = Editor::new(self.config.count.to_string());
+                    if key != Enter {
+                        self.number.key(key);
+                    }
+                    self.focus = Focus::Number;
                 }
                 _ => {}
             },
         }
         false
+    }
+
+    fn source(&mut self) {
+        self.config.source = next_source(&self.config.source);
+        self.focus = Focus::Source;
+        self.error = None;
+    }
+
+    fn compare(&mut self) {
+        self.config.conditions = next_mode(self.config.conditions);
+        self.focus = Focus::Mode;
+        self.error = None;
     }
 
     pub fn draw(&mut self, f: &mut Frame) {
@@ -296,7 +385,12 @@ impl Setup {
         }
         f.line("");
         let footer = match self.focus {
-            Focus::Skill | Focus::Review => {
+            Focus::Number => {
+                f.line("Number of tests");
+                f.editor(&self.number.text, self.number.cursor, 1);
+                "Enter Apply    Esc Back"
+            }
+            Focus::Skill | Focus::Review | Focus::Count | Focus::Source | Focus::Mode => {
                 let path = match &self.snapshot {
                     Some(_) => self.selected_path.as_deref().unwrap_or("Pasted text"),
                     None => &self.path.text,
@@ -307,9 +401,28 @@ impl Setup {
                 );
                 if let Some(s) = &self.snapshot {
                     f.line(&format!("   Reviewed   {}", label(s)));
-                    f.line("");
-                    f.choice(self.focus == Focus::Review, "Inspect skill");
                 }
+                if self.parent.is_none() {
+                    let name = self.config.source.as_deref().unwrap_or("Auto");
+                    f.choice(self.focus == Focus::Source, &format!("Pack   {name}"));
+                    f.choice(
+                        self.focus == Focus::Count,
+                        &format!("Tests  -  {}  +", self.config.count),
+                    );
+                    f.choice(
+                        self.focus == Focus::Mode,
+                        &format!("Mode   {}", mode(self.config.conditions)),
+                    );
+                }
+                f.line("");
+                f.choice(
+                    self.focus == Focus::Review,
+                    if self.parent.is_some() {
+                        "Review version"
+                    } else {
+                        "Create tests"
+                    },
+                );
                 if self.snapshot.is_some() {
                     "Enter Select   B Paste   I Inspect"
                 } else {
@@ -361,3 +474,38 @@ impl Setup {
 
 #[cfg(test)]
 mod tests;
+
+pub(super) fn next_mode(mode: Conditions) -> Conditions {
+    match mode {
+        Conditions::Skill => Conditions::Compare,
+        Conditions::Compare => Conditions::WithoutSkill,
+        Conditions::WithoutSkill => Conditions::Skill,
+    }
+}
+pub(super) fn mode(mode: Conditions) -> &'static str {
+    match mode {
+        Conditions::Skill => "Skill only",
+        Conditions::Compare => "Skill vs no skill",
+        Conditions::WithoutSkill => "Without skill",
+    }
+}
+
+pub(super) fn next_source(source: &Option<String>) -> Option<String> {
+    let mut sources = vec![
+        None,
+        Some(cli::BUILTIN.to_string()),
+        Some(judge::SOURCE.to_string()),
+    ];
+    if let Ok(db) = cli::history()
+        && let Ok(installed) = db.installed()
+    {
+        for pack in installed {
+            let source = Some(pack.source);
+            if !sources.contains(&source) {
+                sources.push(source);
+            }
+        }
+    }
+    let current = sources.iter().position(|s| s == source).unwrap_or(0);
+    sources[(current + 1) % sources.len()].clone()
+}

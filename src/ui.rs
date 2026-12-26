@@ -48,10 +48,12 @@ pub fn run(path: Option<OsString>) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+mod draft;
 mod editor;
 mod frame;
 mod history;
 mod paths;
+mod plan;
 mod reader;
 mod setup;
 
@@ -65,6 +67,8 @@ use std::{cell::RefCell, rc::Rc};
 #[derive(Default)]
 struct Screen {
     history: History,
+    review: Option<draft::Review>,
+    active: Option<plan::Active>,
     setup: Setup,
     choosing: bool,
     version: Option<Setup>,
@@ -79,6 +83,17 @@ impl Screen {
             f.line("Resize to 40 x 16");
         } else if let Some(dialog) = &mut self.overlay {
             dialog.draw(&mut f);
+        } else if let Some(active) = &self.active {
+            f.line("Simulation");
+            f.line("");
+            f.line(if active.stop.load(std::sync::atomic::Ordering::Acquire) {
+                "Stopping…"
+            } else {
+                "Running tests…"
+            });
+            f.footer("Ctrl+C Stop");
+        } else if let Some(review) = &mut self.review {
+            review.draw(&mut f);
         } else if self.choosing {
             self.chooser().draw(&mut f);
         } else if let Some(reader) = &mut self.reader {
@@ -141,6 +156,27 @@ impl Screen {
         self.choosing = true;
     }
 
+    fn completed(&mut self, result: mdbench::report::Result<mdbench::run::Receipt>) {
+        self.active = None;
+        self.history = History::load();
+        let card = result.and_then(|receipt| {
+            let run = receipt.runs.first().ok_or_else(|| {
+                mdbench::report::Problem::failed("Check the saved request in history.")
+            })?;
+            Card::load(&mdbench::cli::history()?, *run, None)
+        });
+        match card {
+            Ok(card) => {
+                let mut reader = Reader::new(card);
+                reader.row = self.review.take().map_or(0, |r| r.row);
+                self.reader = Some(reader);
+                self.choosing = false;
+                self.version = None;
+            }
+            Err(e) => self.overlay = Some(Overlay::new("Check history", e.message)),
+        }
+    }
+
     fn key(&mut self, app: &App, key: KeyCode) {
         let (cols, rows) = app.size();
         if cols < 40 || rows < 16 {
@@ -152,12 +188,38 @@ impl Screen {
             }
             return;
         }
+        if self.active.is_some() {
+            return;
+        }
+        if let Some(review) = &mut self.review {
+            let result = review.key(key, rows.into()).and_then(|action| {
+                match action {
+                    draft::Action::Back => self.review = None,
+                    draft::Action::Launch(approved) => {
+                        self.active = Some(plan::Active::start(approved)?)
+                    }
+                    draft::Action::Stay => {}
+                }
+                Ok(())
+            });
+            if let Err(problem) = result {
+                self.overlay = Some(Overlay::new("Review tests", problem.message));
+            }
+            return;
+        }
         if self.choosing {
             let picker = self.chooser();
             if key == KeyCode::Char('q') && picker.navigation() {
                 app.quit();
             } else if picker.key(key, rows.into()) {
                 self.choosing = false;
+            } else if std::mem::take(&mut picker.requested) {
+                match draft::Review::open(picker) {
+                    Ok(draft) => self.review = Some(draft),
+                    Err(problem) => {
+                        self.overlay = Some(Overlay::new("Review tests", problem.message))
+                    }
+                }
             }
             return;
         }
@@ -252,15 +314,32 @@ fn attach(app: &App, state: Screen, mono: bool) {
     app.on_resize(move |cx, _, _| state.borrow_mut().draw(cx, &text, mono));
     let state = screen.clone();
     let text = widget.clone();
+    app.set_interval(std::time::Duration::from_millis(80), move |cx| {
+        if cx.is_quitting() {
+            return;
+        }
+        let mut state = state.borrow_mut();
+        if let Some(result) = state.active.as_mut().and_then(plan::Active::finished) {
+            state.completed(result);
+            state.draw(cx, &text, mono);
+        }
+    });
+    let state = screen.clone();
+    let text = widget.clone();
     app.on_paste(move |cx, content| {
         let mut state = state.borrow_mut();
         if cx.size().0 >= 40
             && cx.size().1 >= 16
-            && state.choosing
+            && state.active.is_none()
+            && (state.choosing || state.review.is_some())
             && state.overlay.is_none()
             && !cx.is_quitting()
         {
-            state.chooser().put(content);
+            if let Some(review) = &mut state.review {
+                review.put(content);
+            } else {
+                state.chooser().put(content);
+            }
             state.draw(cx, &text, mono);
         }
     });
@@ -278,7 +357,11 @@ fn attach(app: &App, state: Screen, mono: bool) {
             return;
         }
         let mut state = screen.borrow_mut();
-        let editing = state.choosing && state.chooser().editing();
+        let editing = if let Some(review) = &mut state.review {
+            review.editing()
+        } else {
+            state.choosing && state.chooser().editing()
+        };
         let code = match key.code {
             KeyCode::Char(c) if !editing => KeyCode::Char(c.to_ascii_lowercase()),
             other => other,

@@ -18,6 +18,21 @@ The response includes the saved suite, case assignments and public checks. Inspe
 
 For custom stage limits, save the complete `data.review.settings` object as JSON, edit it, and pass it to `--settings FILE` on a fresh plan. Costs and budget are integer charge units. Keep credentials outside settings. The maximum attempts include retries, and the budget remains a separate ceiling. The recorded runner simulates local trials. Providing settings never grants authority to execute or spend.
 
+## Review at the keyboard
+
+With the [terminal build](build.md), open a skill and choose **Create tests**. Use
++ or − to change the count, Tab to enter it directly, C to compare with the
+no-skill baseline, or P to change packs. Enter opens a test. E shows Expected
+inside the test and edits the selected row on the list. A adds a row. Use Tab
+through the fields to Save. Changes stay in memory until you leave this draft.
+Edited rows need new checks and validation before they can be scored.
+
+S shows the plan. T sets trials per test, W sets workers (or `auto`), and L
+loads a complete settings file. R starts the reviewed local simulation if an
+exact grant is valid. Otherwise read the full scope, then Tab to Approve and
+press Enter. Cancel is selected initially. Recorded answers illustrate scoring
+and do not measure the supplied skill.
+
 ## Script contract
 
 With `--json`, stdout contains one JSON object with `version` equal to 1, `status`, `ids`, `data`, `warnings` and `errors`. Each error has a stable code and a remedy. Diagnostics go to stderr. A broken stdout stream can prevent delivery of the envelope.

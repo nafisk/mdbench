@@ -177,3 +177,94 @@ impl Store {
         Ok(())
     }
 }
+
+/// A terminal can offer local simulation only. The policy is generated from the
+/// persisted plan, never supplied by the skill, pack or terminal editor.
+#[cfg(feature = "tui")]
+pub struct Consent {
+    policy: Policy,
+    existing: Option<ActivityId>,
+}
+
+#[cfg(feature = "tui")]
+impl Consent {
+    pub fn scope(&self) -> &Policy {
+        &self.policy
+    }
+    pub fn existing(&self) -> Option<ActivityId> {
+        self.existing
+    }
+
+    pub fn approve(self, db: &mut Store, reviewed: Digest) -> store::Result<ActivityId> {
+        use std::io::{self, IsTerminal};
+        if self.policy.plan != reviewed
+            || untrusted_job()
+            || !io::stdin().is_terminal()
+            || !io::stdout().is_terminal()
+        {
+            return Err(store::Error::UnsafeLocation);
+        }
+        if let Some(id) = self.existing {
+            return Ok(id);
+        }
+        db.apply_grant(self.policy)
+    }
+}
+
+#[cfg(feature = "tui")]
+impl Store {
+    pub fn simulation_consent(&self, plan: Digest) -> store::Result<Consent> {
+        use rusqlite::OptionalExtension;
+        let denied = store::Error::UnsafeData;
+        let review = self.review(plan).map_err(|_| store::Error::Corrupt)?;
+        if untrusted_job()
+            || review.regrade.is_some()
+            || review.settings.budget != 0
+            || !crate::runtime::supports(&review)
+        {
+            return Err(denied);
+        }
+        let mut policy = self.grant_policy(plan, &review)?;
+        let now = ledger::now().map_err(|_| store::Error::UnsafeData)?;
+        policy.expires = now.checked_add(3600).ok_or(store::Error::UnsafeData)?;
+        let scope = Scope {
+            plan,
+            expires_at: policy.expires,
+            ceiling: 0,
+            revoked: false,
+        };
+        self.check_review(plan, plan, &scope, now)
+            .map_err(|_| store::Error::UnsafeData)?;
+        let path = std::path::Path::new(self.db.path().ok_or(store::Error::UnsafeLocation)?);
+        for dir in path
+            .ancestors()
+            .skip(1)
+            .take_while(|p| p.parent().is_some())
+        {
+            let root = crate::input::Root::open(dir).map_err(|_| store::Error::UnsafeLocation)?;
+            if policy
+                .input_roots
+                .contains(&root.identity().map_err(|_| store::Error::UnsafeLocation)?)
+            {
+                return Err(store::Error::UnsafeLocation);
+            }
+        }
+        let prior:Option<(String,i64)>=self.db.query_row(
+            "SELECT g.id,g.expires FROM stage_grants g LEFT JOIN judgment_limits j ON j.grant_id=g.id
+             WHERE g.plan=?1 AND g.principal=?2 AND g.partition=?3 AND g.expires>?4
+             AND g.ceiling=0 AND g.revoked=0 AND g.execution=1 AND g.judging=?5
+             AND (?5=0 OR j.maximum>=?6+(SELECT count(*) FROM stage_attempts a
+                WHERE a.grant_id=g.id AND a.stage='judging' AND a.state!='released'))
+             ORDER BY g.expires DESC,g.id LIMIT 1",
+             params![plan.to_string(),i64::from(policy.principal),policy.partition.to_string(),now,
+                policy.max_judgments.is_some(),policy.max_judgments.unwrap_or(0)],
+             |row|Ok((row.get(0)?,row.get(1)?))).optional()?;
+        let existing = if let Some((id, expires)) = prior {
+            policy.expires = expires;
+            Some(id.parse().map_err(|_| store::Error::Corrupt)?)
+        } else {
+            None
+        };
+        Ok(Consent { policy, existing })
+    }
+}
