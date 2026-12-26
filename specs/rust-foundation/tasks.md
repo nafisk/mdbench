@@ -217,7 +217,7 @@ Design §§1, 4, 7. Inspect evidence, replay a saved version and separate compar
   - Build only the approved fields for a downstream judge. Check producer, recipient, model, scope, redaction and byte limits and persist the projection digest before transfer.
   - **Verify** Inspect the fake recipient. Changed destination, extra fields and oversized required evidence each preserve the answer and cause zero sends. Verify a valid projection against its stored digest.
 
-- [ ] **T32 · Validate mixed judgments**
+- [x] **T32 · Validate mixed judgments** · [Verified](verification.md#t32)
   - **Needs** T29, T31 · **Req** 3.7, 4.3, 5.1, 5.7, 5.8, 6.2, 6.3
   - **Files** `src/judge.rs`, `src/score.rs`, `src/run.rs`, `src/store.rs`, `src/scheduler.rs`
   - Scope a fresh recorded judge to frozen criteria and permitted evidence. Validate the versioned rating schema. Implement deterministic, judged and combined rules. Record conflicts and explain gated improvements. Checkpoint deterministic findings before requesting a judge.

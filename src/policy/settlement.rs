@@ -112,7 +112,7 @@ impl Store {
             "SELECT a.id,o.trial,o.answer FROM stage_attempts a
              JOIN trial_outputs o ON a.id=o.job JOIN trial_bindings t ON t.trial=o.trial
              WHERE a.run_id=?1 AND a.case_id=?2 AND a.repetition=?3 AND a.stage='execution'
-               AND a.state='completed' AND t.run_id=a.run_id AND t.case_id=a.case_id AND t.repetition=a.repetition",
+               AND (a.state='completed' OR (a.state='failed' AND a.charged=0 AND EXISTS(SELECT 1 FROM trial_findings f WHERE f.job=a.id))) AND t.run_id=a.run_id AND t.case_id=a.case_id AND t.repetition=a.repetition",
             params![run,request.case,repetition],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))
             .optional()?.ok_or(Error::MissingAnswer)?;
         let scope = Scope {

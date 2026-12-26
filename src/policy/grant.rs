@@ -35,6 +35,8 @@ pub struct Policy {
     pub recipients: Vec<String>,
     pub ceiling: u64,
     pub expires: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_judgments: Option<u32>,
 }
 
 impl Store {
@@ -66,7 +68,18 @@ impl Store {
             plan,
             partition: self.partition()?,
             input_roots: review.input_root.into_iter().collect(),
-            stages: vec!["execution".into()],
+            stages: if review.settings.judge.is_some() {
+                vec!["execution".into(), "judging".into()]
+            } else {
+                vec!["execution".into()]
+            },
+            max_judgments: review
+                .settings
+                .judge
+                .as_ref()
+                .map(|_| u32::try_from(review.estimate.judge_attempts))
+                .transpose()
+                .map_err(|_| store::Error::TooLarge)?,
             recipients: vec![review.settings.execution.recipient.clone()],
             ceiling: review.settings.budget,
             expires: 0,
@@ -88,6 +101,11 @@ impl Store {
             .map_err(|_| store::Error::UnsafeData)?;
         let mut expected = self.grant_policy(policy.plan, &review)?;
         expected.expires = policy.expires;
+        if let (Some(limit), Some(allowed)) = (policy.max_judgments, expected.max_judgments)
+            && limit <= allowed
+        {
+            expected.max_judgments = Some(limit);
+        }
         if untrusted_job()
             || review.schema != 2
             || policy != expected
@@ -99,9 +117,15 @@ impl Store {
         let id = ActivityId::new()?;
         tx.execute(
             "INSERT INTO stage_grants(id,plan,principal,expires,ceiling,execution,judging,partition)
-             VALUES(?1,?2,?3,?4,0,1,0,?5)",
+             VALUES(?1,?2,?3,?4,0,1,?6,?5)",
             params![id.to_string(),policy.plan.to_string(),i64::from(policy.principal),
-                policy.expires,policy.partition.to_string()])?;
+                policy.expires,policy.partition.to_string(),policy.max_judgments.is_some()])?;
+        if let Some(limit) = policy.max_judgments {
+            tx.execute(
+                "INSERT INTO judgment_limits VALUES(?1,?2)",
+                params![id.to_string(), limit],
+            )?;
+        }
         store::commit_authority(tx)?;
         Ok(id)
     }

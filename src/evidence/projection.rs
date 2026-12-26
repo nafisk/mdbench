@@ -88,7 +88,7 @@ impl Store {
              JOIN trial_bindings t ON t.trial=o.trial AND t.run_id=e.run_id AND t.repetition=e.repetition AND t.case_id=e.case_id
              WHERE j.id=?1 AND j.owner=?2 AND j.request_key=?3 AND j.grant_id=?4 AND j.run_id=?5
              AND j.case_id=?6 AND j.repetition=?7 AND j.stage='judging' AND j.state='reserved'
-             AND e.stage='execution' AND e.state='completed' AND e.run_id=j.run_id
+             AND e.stage='execution' AND (e.state='completed' OR (e.state='failed' AND e.charged=0 AND EXISTS(SELECT 1 FROM trial_findings f WHERE f.job=e.id))) AND e.run_id=j.run_id
              AND e.case_id=j.case_id AND e.repetition=j.repetition",
              params![id,request.owner.to_string(),request.key.to_string(),request.grant.to_string(),
                  request.run.to_string(),request.case,request.repetition as i64],

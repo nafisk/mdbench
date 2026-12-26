@@ -77,7 +77,10 @@ pub(super) fn registry(args: &[&str]) -> Result<Report> {
                 Problem::invalid("pack", "Check the manifest and referenced files.")
             })?;
             let m = pack.manifest();
-            if m.source == BUILTIN || m.source == "cli-maintenance" {
+            if matches!(
+                m.source.as_str(),
+                BUILTIN | "cli-maintenance" | crate::judge::SOURCE | "cli-judged"
+            ) {
                 return Err(Problem::invalid(
                     "reserved",
                     "Choose a distinct source for the local pack.",
@@ -100,7 +103,7 @@ pub(super) fn registry(args: &[&str]) -> Result<Report> {
                 format!("Installed {}  {}", inert(&m.source), pack.revision()),
             ))
         }
-        ["remove", name] if *name != BUILTIN => {
+        ["remove", name] if !matches!(*name, BUILTIN | crate::judge::SOURCE) => {
             input::check_text(name)?;
             db.remove_pack(name)?;
             Ok(Report::complete(

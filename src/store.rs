@@ -34,6 +34,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/014_operations.sql"),
     include_str!("../migrations/015_authority.sql"),
     include_str!("../migrations/016_projections.sql"),
+    include_str!("../migrations/017_findings.sql"),
 ];
 const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;

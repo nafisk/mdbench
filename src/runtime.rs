@@ -30,12 +30,13 @@ pub(crate) fn supports(review: &crate::plan::review::Review) -> bool {
     let stage = &review.settings.execution;
     candidate.simulated()
         && candidate.label() != crate::draft::Label::Modified
-        && candidate.source().revision == bundled_revision()
+        && ((candidate.source().revision == bundled_revision() && review.settings.judge.is_none())
+            || (candidate.source().revision == crate::judge::revision()
+                && crate::judge::supported(review)))
         && stage.recipient == "local"
         && stage.agent == "recorded-v1"
         && stage.model == "simulation-v1"
         && stage.max_cost == Some(0)
-        && review.settings.judge.is_none()
         && review.settings.privileges.is_empty()
 }
 
@@ -503,6 +504,40 @@ impl Store {
                     && values.answer == Digest::bytes(saved.as_bytes())
                 {
                     let pack = self.pinned_pack(revision, None)?;
+                    if review.judged.contains(&request.case) {
+                        let case = pack
+                            .manifest()
+                            .cases
+                            .iter()
+                            .find(|c| c.id == request.case)
+                            .ok_or(Error::Stale)?;
+                        let recording = pack.recording(&request.case).map_err(|_| Error::Stale)?;
+                        let decisions = verify::findings(case, &recording, &values)
+                            .ok_or(Error::Unsupported)?;
+                        let tx = self.immediate()?;
+                        self.checkpoint(request, scope, play, review, true)?;
+                        let saved = crate::judge::Findings { outcome, decisions };
+                        let body = store::encode(&saved)?;
+                        let digest = Digest::document(body.as_bytes());
+                        tx.execute(
+                            "INSERT INTO trial_findings VALUES(?1,?2,?3)",
+                            params![job, body, digest.to_string()],
+                        )?;
+                        if !resumed {
+                            settle(
+                                &tx,
+                                Settlement {
+                                    job: scope.job,
+                                    owner: request.owner,
+                                    charge: 0,
+                                    receipt: Digest::text(&format!("recorded/v1/{job}")),
+                                    disposition: Disposition::Accepted(digest),
+                                },
+                            )?;
+                        }
+                        store::commit_authority(tx)?;
+                        return Ok(saved.outcome);
+                    }
                     outcome.grade = assess(&pack, &request.case, &values).ok();
                 }
             }

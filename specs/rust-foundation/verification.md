@@ -481,3 +481,17 @@ All 140 tests passed. The fake recipient saw only the approved patch. A second d
 - `cargo test --locked --offline --test artifacts --test review`
 
 **Limitations** This is a local, recorded disclosure boundary. No provider transport or billable judge was used.
+
+## T32
+
+Validate mixed judgments · 2026-12-26 · Criteria 3.7, 4.3, 5.1, 5.7, 5.8, 6.2, 6.3
+
+145 tests passed. The opt-in cli-judged sample combines recorded evidence with scoped ratings. Duplicate, missing, unsupported, foreign and ungrounded ratings were rejected. Invalid prerequisites stayed unscored. A wrong recommendation lost credit even with a correct figure, and a failed deterministic prerequisite vetoed a favorable vote. After the grant allowed zero judgments, plan --continue resumed the saved findings with one fresh judgment, no repeated execution or verification, and a score of 9/10. The default pack still requires no judge.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib judge::`
+- `cargo test --locked --offline --test judging --test review --test grants`
+
+**Limitations** The opt-in example uses a pinned synthetic patch and response. The grant capped judgment count, with zero money spent. No live judge was used.

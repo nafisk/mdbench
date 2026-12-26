@@ -139,3 +139,18 @@ grants. An old queue cannot resume under those grants.
 The guard covers ordinary local copies and in-place restores. A privileged
 rollback of the entire filesystem requires an independent source of billing
 authority. The current local profile permits only zero-cost simulation.
+
+### Try mixed grading offline
+
+`mdbench plan --pack cli-judged --tests 1 --skill ./SKILL.md --json`
+selects a recorded example. One rule combines fixture results with a review of
+the patch. A second asks the judge to look for a doctest. Each rating includes
+the quoted evidence and a reason. The judge cannot override a failed required
+check. The regular CLI maintenance pack runs without a judge.
+
+The operator template for this example includes `max_judgments`. Setting it
+to zero demonstrates exhaustion of the local judge allowance. The evaluation
+saves the patch and deterministic findings and exits 3. Issue a fresh grant for
+the original plan with one judgment allowed, then use `plan --continue` as
+above. The resumed worker grades the saved evidence without rerunning the test.
+All answers and ratings in this example are simulations.
