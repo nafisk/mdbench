@@ -54,4 +54,18 @@ history:
       - Exercise actual pilot dispatch, CLI and keyboard recovery and draft revision races.
     unresolved: []
     qualification_pending: [native_packaging, external_fixtures, isolated_verification, provider_access]
+  - phase: tasks_review
+    status: revised
+    date: 2026-12-25
+    reviewed_commit: 8f8fa42ad702f2887e54df95956b725c2e0f3151
+    reviewers:
+      - {model: gpt-6.3-astra, effort: ultra, completed: 1}
+      - {model: gemini-4-neon, effort: xhigh, completed: 1}
+    changes:
+      - Separate local grants from CI qualification and test isolation per host.
+      - Guard all input routes before storage and require recovery before judge retries.
+      - Deduplicate grades across caller IDs and test alternate writing controls.
+      - Map at least nine behavioral inputs per built-in case before isolated verification.
+    unresolved: []
+    qualification_pending: [native_packaging, external_fixtures, isolated_verification, provider_access, restricted_ci]
 updated: 2026-12-25

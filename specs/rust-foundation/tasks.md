@@ -58,38 +58,38 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
 - [ ] **T07 · Capture safe skill inputs**
   - **Needs** T06 · **Req** 1.2, 1.3, 1.7, 5.2, 7.6
   - **Files** `src/input.rs`, `Cargo.toml`, `Cargo.lock`
-  - Capture a Markdown file, a directory’s SKILL.md or multiline stdin plus explicitly reviewed files. Check permitted roots and stable file handles. Reject secrets and unsafe paths before retention. Keep no skill explicit.
+  - Capture a Markdown file, a directory’s SKILL.md or multiline stdin plus explicitly reviewed files. Check permitted roots and stable file handles. Reject secrets and unsafe paths before retention. Keep no skill explicit. Share this guard with pack, draft, plan and report ingestion before any write or diagnostic.
   - **Verify** Swap a symlink mid-read, supply a pipe, conflicting paths, an empty file and a synthetic credential. Retain no unsafe bytes and preserve the prior draft. Edit the original after review and confirm the captured copy stays unchanged.
 
 - [ ] **T08 · Load a data-only pack**
-  - **Needs** T03, T06 · **Req** 2.2, 2.4, 2.5, 4.5, 4.7, 8.1
+  - **Needs** T03, T06, T07 · **Req** 2.2, 2.4, 2.5, 4.5, 4.7, 5.2, 7.6, 8.1
   - **Files** `src/pack.rs`, `tests/fixtures/packs`, `Cargo.toml`, `Cargo.lock`
-  - Read bounded data manifests. Key releases by source and digest. Bind case identity to assignment, transitive assets, starter, environment and immutable image, checks, private references, verifier, metrics and policy. Record terms, upstream IDs and regression, challenge or external track.
+  - Read bounded data manifests. Key releases by source and digest. Bind case identity to assignment, transitive assets, starter, environment and immutable image, checks, private references, verifier, metrics and policy. Record terms, upstream IDs and regression, challenge or external track. Guard all captured fields and assets including private references.
   - **Verify** Load colliding IDs from different sources. Mutate each dependency under the same tag. Only dependent cases change. Reject traversal, missing assets, executable declarations, mutable image references and unsupported versions.
 
 - [ ] **T09 · Prove the pack format on conflicting rows**
-  - **Needs** T08 · **Req** 2.3, 3.7, 6.3
+  - **Needs** T08 · **Req** 2.3, 3.3, 3.7, 6.3
   - **Files** `packs/cli-maintenance/conflicting-rows/`, `tests/pack.rs`
-  - Author the starter, public assignment, three sources, four required checks, two attainable improvements, private variations and control patches. Add a reusable static test for every case. No candidate code runs here.
-  - **Verify** Check recorded expectations for equal winners, identical repeats and a later unique winner. Check two valid solutions and two distinct mistakes, private/public separation and the rubric. A missing control blocks fixture activation.
+  - Author the starter, public assignment, three sources, four required checks, two attainable improvements, private variations and control patches. Add a reusable static test for every case. No candidate code runs here. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.
+  - **Verify** Check recorded expectations for equal winners, identical repeats and a later unique winner. Check two valid solutions and two distinct mistakes, private/public separation and the rubric. A missing control blocks fixture activation. Reject fewer than nine inputs or an omitted category without executing the patch.
 
 - [ ] **T10 · Add export flags, retry budget and partial writes**
-  - **Needs** T09 · **Req** 2.3, 3.7, 6.3
+  - **Needs** T09 · **Req** 2.3, 3.3, 3.7, 6.3
   - **Files** `packs/cli-maintenance/`, `tests/pack.rs`
-  - Write three distinct code assignments for export flags, retry budget and partial writes. Include starters, realistic conflicting inputs, disclosed improvements, hidden variations and recorded control patches for each.
-  - **Verify** Run the static pack tests across every case. Alter one control and one public file to prove failures are attributed to the right case. Keep all submissions inert.
+  - Write three distinct code assignments for export flags, retry budget and partial writes. Include starters, realistic conflicting inputs, disclosed improvements, hidden variations and recorded control patches for each. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.
+  - **Verify** Run the static pack tests across every case. Alter one control and one public file to prove failures are attributed to the right case. Keep all submissions inert. Reject fewer than nine inputs or an omitted category without executing the patch.
 
 - [ ] **T11 · Add Unicode labels, stream resume and duplicate events**
-  - **Needs** T10 · **Req** 2.3, 3.7, 6.3
+  - **Needs** T10 · **Req** 2.3, 3.3, 3.7, 6.3
   - **Files** `packs/cli-maintenance/`, `tests/pack.rs`
-  - Write three distinct code assignments for Unicode labels, stream resume and duplicate events. Include starters, realistic conflicting inputs, disclosed improvements, hidden variations and recorded control patches for each.
-  - **Verify** Run the static pack tests across every case. Alter one control and one public file to prove failures are attributed to the right case. Keep all submissions inert.
+  - Write three distinct code assignments for Unicode labels, stream resume and duplicate events. Include starters, realistic conflicting inputs, disclosed improvements, hidden variations and recorded control patches for each. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.
+  - **Verify** Run the static pack tests across every case. Alter one control and one public file to prove failures are attributed to the right case. Keep all submissions inert. Reject fewer than nine inputs or an omitted category without executing the patch.
 
 - [ ] **T12 · Ship a built-in CLI maintenance pack**
-  - **Needs** T11 · **Req** 2.2, 2.3, 3.7, 6.3
+  - **Needs** T11 · **Req** 2.2, 2.3, 3.3, 3.7, 6.3
   - **Files** `packs/cli-maintenance/`, `tests/fixtures/maintenance`
-  - Complete the pack with empty input, atomic export and interrupted import. Mark all recorded findings as simulated and store examples outside public inputs. Keep a separate capability for actual patch execution.
-  - **Verify** Table-test all ten cases for distinct decisions, complete static records and private boundaries. Remove a required check from each in turn and block activation. Defer claims about executed behavior until the isolated verifier runs all controls.
+  - Complete the pack with empty input, atomic export and interrupted import. Mark all recorded findings as simulated and store examples outside public inputs. Keep a separate capability for actual patch execution. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.
+  - **Verify** Table-test all ten cases for distinct decisions, complete static records and private boundaries. Remove a required check from each in turn and block activation. Defer claims about executed behavior until the isolated verifier runs all controls. Reject fewer than nine inputs or an omitted category without executing the patch.
 
 - [ ] **T13 · Select and edit a draft**
   - **Needs** T07, T12 · **Req** 1.4, 1.5, 1.6, 1.8, 2.1, 2.2, 2.3, 2.4, 3.8, 8.1
@@ -114,16 +114,16 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - **Verify** Inject a failed write, reopen and check that no partial record became visible. Verify directory and sidecar permissions. Read while another process commits.
 
 - [ ] **T16 · Keep pinned packs and lifecycle notices**
-  - **Needs** T08, T13, T14, T15 · **Req** 2.2, 2.5, 2.6, 8.1
+  - **Needs** T08, T13, T14, T15 · **Req** 2.2, 2.5, 2.6, 5.2, 7.6, 8.1
   - **Files** `src/pack.rs`, `src/store.rs`
   - Install, update, list and remove local packs atomically. Retain only fingerprints for assets that cannot be cached. Keep earlier pins, track forks and require explicit `replaces` links. Apply retirement and quarantine to Auto, including affected descendants.
-  - **Verify** Remove one of two packs. Inspect storage for forbidden bytes. Change an uncached asset and block only its use. Reuse a tag or name and confirm it never replaces the pin. Exclude a leaking fork and allow a reviewed successor.
+  - **Verify** Remove one of two packs. Inspect storage for forbidden bytes. Change an uncached asset and block only its use. Reuse a tag or name and confirm it never replaces the pin. Exclude a leaking fork and allow a reviewed successor. Inject a synthetic credential through a starter. Verify rejection and absence from storage, WAL and diagnostics.
 
 - [ ] **T17 · Bind human review to a plan**
-  - **Needs** T14, T15, T16 · **Req** 4.2, 4.3, 4.8, 5.1
+  - **Needs** T14, T15, T16 · **Req** 4.2, 4.3, 4.8, 5.1, 5.2, 7.6
   - **Files** `src/plan.rs`, `src/policy.rs`
   - Persist a canonical plan and SHA-256 review ID. Bind draft revision, pins, settings, limits, permissions and future projections by producer, recipient, model, fields, redaction and bytes. Estimate stage work including retries independently of the spending cap.
-  - **Verify** Ten tests across two conditions with one retry allow 40 execution attempts. Adding mixed judgments can add 40 judge attempts. Preserve the cap. Changed checks, settings, recipients, revoked grants or expired scope invalidate launch. A moved source never replaces saved bytes.
+  - **Verify** Ten tests across two conditions with one retry allow 40 execution attempts. Adding mixed judgments can add 40 judge attempts. Preserve the cap. Changed checks, settings, recipients, revoked grants or expired scope invalidate launch. A moved source never replaces saved bytes. Inject a synthetic credential through a plan field. Verify rejection and absence from storage, WAL and diagnostics.
 
 - [ ] **T18 · Expose local review to scripts**
   - **Needs** T17 · **Req** 1.2, 1.4, 4.1, 4.6, 4.8, 9.4
@@ -132,10 +132,10 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - **Verify** Run without a TTY. Parse stdout as exactly one JSON value. Check invalid input exits 2 and no terminal controls, credential values or prompts leak. Verify stage counts, masked fields and a no-skill preview without dispatch.
 
 - [ ] **T19 · Expose pack management and draft edits**
-  - **Needs** T16, T18 · **Req** 1.6, 2.5, 2.6, 4.6, 4.8
+  - **Needs** T16, T18 · **Req** 1.6, 2.5, 2.6, 4.6, 4.8, 5.2, 7.6
   - **Files** `src/cli.rs`, `src/draft.rs`, `src/store.rs`
   - Add `pack add/update/list/remove`, trusted retirement and quarantine notices, plus `draft show` and `draft edit` with expected revisions for local packs. Keep history separate from the active registry.
-  - **Verify** Script a local pack install, update and removal. Record retirement and quarantine as a trusted operator. Check Auto selection, edit a subset and reject a stale edit while preserving prior cases.
+  - **Verify** Script a local pack install, update and removal. Record retirement and quarantine as a trusted operator. Check Auto selection, edit a subset and reject a stale edit while preserving prior cases. Inject a synthetic credential through a custom edit. Verify rejection and absence from storage, WAL and diagnostics.
 
 - [ ] **T20 · Authorize and reserve one stage**
   - **Needs** T17 · **Req** 5.1, 5.3, 5.8, 5.9
@@ -158,8 +158,8 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
 - [ ] **T23 · Manage headless grants**
   - **Needs** T18, T20 · **Req** 4.6, 4.8, 5.1, 5.8
   - **Files** `src/cli.rs`, `src/policy.rs`
-  - Add grant application and revocation by a trusted operator outside the checkout. Scope principal, stages, roots, recipients, budget partition and expiry. A trusted launcher accepts bounded request data from a restricted job. Keep policy and ledger outside job write access. Reject untrusted CI unless the OS enforces separation.
-  - **Verify** With real separate OS protection contexts, prove the restricted job can request permitted work but cannot alter policy, issue a grant, reset the ledger or reuse another host’s partition. Reject writable policy. Confirm revocation prevents a new send.
+  - Add local grant apply and revoke. Check operator ownership, modes, permitted roots, stages, recipients, host partition, cap and expiry outside the checkout. Refuse untrusted CI without proven separation.
+  - **Verify** Without privileges, reject invalid scopes, pack-provided grants, unsafe policy permissions and expired or revoked grants. Verify zero dispatches for unqualified CI and immediate revocation before handoff.
 
 - [ ] **T24 · Complete the first saved run**
   - **Needs** T19, T22, T23 · **Req** 2.6, 4.1, 4.6, 4.8, 5.1, 5.10, 6.1, 7.1, 7.5, 7.6
@@ -212,22 +212,22 @@ Design §§4, 6. Make fan-out, cancellation and uncertain charges safe before ad
 Design §§1, 4, 7. Inspect evidence, replay a saved version and separate comparisons from ancestry.
 
 - [ ] **T31 · Authorize a downstream evidence projection**
-  - **Needs** T21, T26 · **Req** 4.8, 5.1, 6.2, 7.6
+  - **Needs** T21, T27 · **Req** 4.8, 5.1, 6.2, 7.6
   - **Files** `src/evidence.rs`, `src/policy.rs`, `src/scheduler.rs`
   - Build only the approved fields for a downstream judge. Check producer, recipient, model, scope, redaction and byte limits and persist the projection digest before transfer.
   - **Verify** Inspect the fake recipient. Changed destination, extra fields and oversized required evidence each preserve the answer and cause zero sends. Verify a valid projection against its stored digest.
 
 - [ ] **T32 · Validate mixed judgments**
-  - **Needs** T31 · **Req** 3.7, 4.3, 5.1, 5.7, 5.8, 6.2, 6.3
+  - **Needs** T29, T31 · **Req** 3.7, 4.3, 5.1, 5.7, 5.8, 6.2, 6.3
   - **Files** `src/judge.rs`, `src/score.rs`, `src/run.rs`, `src/store.rs`, `src/scheduler.rs`
   - Scope a fresh recorded judge to frozen criteria and permitted evidence. Validate the versioned rating schema. Implement deterministic, judged and combined rules. Record conflicts and explain gated improvements. Checkpoint deterministic findings before requesting a judge.
-  - **Verify** Reject duplicate, missing, foreign or unsupported ratings. A missing prerequisite is unscored. A wrong recommendation with a correct figure earns no credit. Deterministic checks can veto and need no judge. Exhaust the judge budget and resume from the saved answer and findings.
+  - **Verify** Reject duplicate, missing, foreign or unsupported ratings. A missing prerequisite is unscored. A wrong recommendation with a correct figure earns no credit. Deterministic checks can veto and need no judge. Exhaust the judge budget and resume from the saved answer and findings. Use plan --continue and count zero repeated execution or deterministic verification.
 
 - [ ] **T33 · Keep regrades separate**
-  - **Needs** T29, T32 · **Req** 4.2, 6.5, 6.6, 7.4, 7.10
-  - **Files** `src/grade_set.rs`, `src/cli.rs`
-  - Bind grade sets to full policy identity and immutable evidence. Add regrade planning and grade-set selection. Distinguish judge-only prerequisites from re-verification inputs. Preserve the default original. Carry each native policy and metric without conversion.
-  - **Verify** Change only the judge. A 9/10 set cannot borrow a tenth grade. An identical request reuses its grade. A missing starter blocks verifier replay with an actionable reason.
+  - **Needs** T29, T32 · **Req** 4.2, 5.6, 6.5, 6.6, 7.4, 7.10
+  - **Files** `src/grade_set.rs`, `src/cli.rs`, `src/store.rs`
+  - Bind grade sets to full policy identity and immutable evidence. Add regrade planning and grade-set selection. Distinguish judge-only prerequisites from re-verification inputs. Preserve the default original. Carry each native policy and metric without conversion. Claim a grade by trial, evidence digest and canonical grading policy regardless of caller request ID.
+  - **Verify** Change only the judge. A 9/10 set cannot borrow a tenth grade. An identical request reuses its grade. A missing starter blocks verifier replay with an actionable reason. Race two different request keys and repeat after a low grade. Assert one judge dispatch, one charge and one immutable grade.
 
 - [ ] **T34 · Decide when two scores can be compared**
   - **Needs** T05, T33 · **Req** 6.5, 7.3, 7.4, 7.7, 7.8, 7.10, 8.1
@@ -324,8 +324,8 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
 - [ ] **T48 · Validate writing and user-defined checks**
   - **Needs** T32, T45 · **Req** 3.4, 3.5, 3.7, 3.8, 4.3, 5.8
   - **Files** `src/validate.rs`, `tests/fixtures/writing`, `src/author.rs`
-  - Require a fresh non-author judge for semantic controls. Check reader, channel, authority, quantities and omissions. Accept reviewed custom checks or proposals only with an accepted example and counterexample per required decision.
-  - **Verify** Accept equivalent derivations. Reject ambiguous controls, an author judging its example, missing controls or a script. Keep checkless cases editable. A two-check case needs a compatible suite. Never invent four requirements and two bonuses.
+  - Require a fresh non-author judge for semantic controls. Check reader, channel, authority, quantities and omissions. Accept reviewed custom checks or proposals only with an accepted example and counterexample per required decision. For generated writing, require two valid answers or derivations and two plausible mistakes with distinct causes. Keep the custom validation policy separate.
+  - **Verify** Accept equivalent derivations. Reject ambiguous controls, an author judging its example, missing controls or a script. Keep checkless cases editable. A two-check case needs a compatible suite. Never invent four requirements and two bonuses. Reject a failed second derivation and two mistakes failing for the same reason.
 
 - [ ] **T49 · Connect draft authoring to scripts**
   - **Needs** T29, T36, T47, T48 · **Req** 1.6, 3.1, 3.6, 3.8, 4.2, 4.6, 4.8, 5.4
@@ -350,9 +350,9 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - **Verify** Export multiple rewards, separate error causes, private and oversize evidence, and simulated answers. Verify 12% to 9% is −3 percentage points and improvement requires known polarity. No leaked private fields or fabricated scores.
 
 - [ ] **T52 · Reconcile incoming measurements**
-  - **Needs** T34, T51 · **Req** 4.4, 6.5, 7.4, 7.9
+  - **Needs** T34, T51 · **Req** 4.4, 6.5, 7.4, 7.6, 7.9
   - **Files** `src/import.rs`, `src/metrics.rs`
-  - Validate bounded offline data and reconcile membership, exclusions, trial keys, denominators and declared rounding. Separate reported and recomputed aggregates. Preserve unknown metrics with no inferred polarity. Never fetch or execute references.
+  - Validate bounded offline data and reconcile membership, exclusions, trial keys, denominators and declared rounding. Separate reported and recomputed aggregates. Preserve unknown metrics with no inferred polarity. Never fetch or execute references. Apply the shared safe input guard before retention.
   - **Verify** Exercise reordered trials and retries, duplicate keys, missing IDs and contradictory totals. Keep conflicting totals readable with reasons but bar deltas, completion certification and calibration.
 
 - [ ] **T53 · Read outside results in place**
@@ -423,19 +423,25 @@ Design §§6, 8–9. No live profile is selectable until its own evidence is com
   - **Needs** T21, T27, T28 · **Req** 4.7, 5.2, 5.5, 5.7, 5.9
   - **Files** `src/runtime/oci.rs`, `tests/isolation.rs`
   - Use a preapproved local Linux OCI engine and pinned image. Probe read-only mounts, ownership, denied access, network isolation, hard resource limits and cleanup. Keep the capability disabled without proof.
-  - **Verify** Use an inert local probe to test each boundary and forced termination on Linux and the macOS VM. Missing prerequisites yield a blocker. No pull, fallback or host execution.
+  - **Verify** Run inert probes and forced termination on the selected host, either Linux Docker Engine or a Linux VM on macOS. Enable only the tested host profile. Refuse missing or changed capabilities without automatic pulls or host fallback.
 
 - [ ] **T64 · Verify bounded patches away from answers**
   - **Needs** T12, T33, T46, T47, T63 · **Req** 3.3, 3.7, 4.7, 5.7, 6.6
   - **Files** `src/verify.rs`, `packs/cli-maintenance/`, `tests/isolation.rs`
   - Supply one input per check to isolated candidate code, keeping private answers and the grading decision outside. Reuse this path for controls and regrades. Permit measured patch results only after actual isolated verification.
-  - **Verify** For every built-in case verify the starter misses the target, two distinct correct patches satisfy it and two plausible mistakes fail differently. Run hidden variations including conflicting winners. Verify a missing environment blocks regrade.
+  - **Verify** For every built-in case verify the starter misses the target, two distinct correct patches satisfy it and two plausible mistakes fail differently. Run hidden variations including conflicting winners. Verify a missing environment blocks regrade. Run all nine or more mapped inputs for every case on the qualified host.
 
 - [ ] **T65 · Qualify the live profile only with explicit permission**
   - **Needs** T60, T62, T64 · **Req** 4.2, 4.7, 5.1, 5.2, 5.8, 7.3
   - **Files** `src/runtime/codex.rs`, `docs/verification.md`
   - After separate approval for the runtime, credentials and provider access, test the packaged client and approved transport against instrumented endpoints. Prove enforcement of the offline contract. Keep credentials away from candidates.
   - **Verify** Require successful isolation and cost probes, then obtain explicit approval for one bounded real pair. Record the resolved model, delivery, use or unknown and reconciled charges. Leave live support blocked if any guarantee fails.
+
+- [ ] **T66 · Qualify restricted CI separately**
+  - **Needs** T23, T27 · **Req** 4.6, 4.8, 5.1, 5.8
+  - **Files** `src/policy.rs`, `src/cli.rs`, `tests/ci.rs`
+  - Let a trusted launcher consume bounded request data from a restricted job. Keep policy, grants and ledger beyond the job’s write access. Record the protection context that was verified.
+  - **Verify** In separate OS protection contexts allow one in-scope request. Deny policy edits, grant issuance, ledger resets and cross-host allowance reuse. Keep unverified environments disabled.
 
 ## Acceptance examples
 
