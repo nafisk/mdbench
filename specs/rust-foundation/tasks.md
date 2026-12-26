@@ -229,7 +229,7 @@ Design §§1, 4, 7. Inspect evidence, replay a saved version and separate compar
   - Bind grade sets to full policy identity and immutable evidence. Add regrade planning and grade-set selection. Distinguish judge-only prerequisites from re-verification inputs. Preserve the default original. Carry each native policy and metric without conversion. Claim a grade by trial, evidence digest and canonical grading policy regardless of caller request ID.
   - **Verify** Change only the judge. A 9/10 set cannot borrow a tenth grade. An identical request reuses its grade. A missing starter blocks verifier replay with an actionable reason. Race two different request keys and repeat after a low grade. Assert one judge dispatch, one charge and one immutable grade.
 
-- [ ] **T34 · Decide when two scores can be compared**
+- [x] **T34 · Decide when two scores can be compared** · [Verified](verification.md#t34)
   - **Needs** T05, T33 · **Req** 6.5, 7.3, 7.4, 7.7, 7.8, 7.10, 8.1
   - **Files** `src/compare.rs`, `src/cli.rs`, `src/metrics.rs`
   - Match by case IDs and complete control manifests. Require uniform grading, defined direction for improvement labels and sufficient coverage. Show signed per-case and aggregate changes, limitations and ranges. Allow in-place baseline selection with `compare`. Distinguish within-case ranges from variation across cases. Label single trials as observations.

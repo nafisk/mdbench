@@ -521,3 +521,16 @@ Keep regrades separate · 2026-12-26 · Criteria 4.2, 5.6, 6.5, 6.6, 7.4, 7.10
 - `cargo test --locked --offline --test judging`
 
 **Limitations** Regrading runs only on the two recorded offline judges for the supported patch rubric. Native measurements retain their supplied policy and scale. Older reviews need an intact pack to authenticate criteria.
+
+## T34
+
+Decide when two scores can be compared · 2026-12-26 · Criteria 6.5, 7.3, 7.4, 7.7, 7.8, 7.10, 8.1
+
+All 154 tests passed. Reordering the historical fixture still yielded +0.4 overall and −4.0 on case 02. Changed revisions, mismatched policies, unknown controls, simulations against measurements, and one score in five suppressed all changes. Switching the baseline preserved the parent and created no work. Tests cover repeated ranges, binary outcomes, latency, percentage points and unknown polarity.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib --test offline compare`
+
+**Limitations** The executable compares recorded runs. Native comparisons take reconciled observations and preserve their declared units. Saved plans without a complete comparison record remain inspectable with no delta.

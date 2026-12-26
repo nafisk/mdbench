@@ -376,3 +376,114 @@ pub(super) fn close(name: &str) -> Result<Report> {
     let view = db.close_run(db.resolve_run(name)?)?;
     recovery_report(None, false, &view)
 }
+
+pub(super) fn compare(args: &[&str]) -> Result<Report> {
+    let [name, flags @ ..] = args else {
+        return Err(usage());
+    };
+    let mut options = BTreeMap::new();
+    for pair in flags.chunks(2) {
+        let [key, value] = pair else {
+            return Err(usage());
+        };
+        if !matches!(*key, "--against" | "--grade-set" | "--against-grade-set")
+            || options.insert(*key, *value).is_some()
+        {
+            return Err(usage());
+        }
+    }
+    let select = |flag: &str| {
+        options
+            .get(flag)
+            .filter(|s| **s != "original")
+            .map(|s| s.parse().map_err(|_| usage()))
+            .transpose()
+    };
+    let db = history()?;
+    let run = db.resolve_run(name)?;
+    let against =
+        match options.get("--against") {
+            Some(value) => db.resolve_run(value)?,
+            None => db.get(run)?.run.parent.ok_or_else(|| {
+                Problem::invalid("baseline", "Select a baseline with --against RUN.")
+            })?,
+        };
+    let result = db.compare(
+        run,
+        against,
+        select("--grade-set")?,
+        select("--against-grade-set")?,
+    )?;
+    let side = |s: &crate::compare::Side| {
+        format!(
+            "Run {} · {} · {}/{} tests · {}/{} trials",
+            s.number,
+            s.grade_set
+                .map_or("original".to_string(), |g| g.to_string()),
+            s.tests.observed(),
+            s.tests.planned(),
+            s.trials.observed(),
+            s.trials.planned()
+        )
+    };
+    let mut text = format!(
+        "{} · {}\n{}\nAgainst {}",
+        result.collection,
+        result.observation,
+        side(&result.candidate),
+        side(&result.baseline)
+    );
+    if result.simulated {
+        text.push_str("\nSimulation · recorded answers cannot establish skill impact.");
+    }
+    if !result.reasons.is_empty() {
+        write!(text, "\nNo delta · {}", result.reasons.join(", ")).unwrap();
+    }
+    text.push_str("\n\n    Run   Base  Change");
+    let score = |s: Option<&crate::compare::Stats>| {
+        s.map_or("—".to_string(), |s| {
+            let mut out = s.average.clone().unwrap_or_else(|| "—".into());
+            if s.trials.planned() > 1
+                && let Some((lo, hi)) = s.within_case
+            {
+                write!(out, " [{lo}–{hi}]").unwrap();
+            }
+            out
+        })
+    };
+    let delta = |d: &Option<crate::compare::Change>| {
+        d.as_ref().map_or("—".to_string(), |d| d.amount.clone())
+    };
+    for (i, row) in result.rows.iter().enumerate() {
+        write!(
+            text,
+            "\n{:02}  {:>4}  {:>4}  {:>6}  {}",
+            i + 1,
+            score(row.candidate.as_ref()),
+            score(row.baseline.as_ref()),
+            delta(&row.delta),
+            inert(&row.title)
+        )
+        .unwrap();
+    }
+    write!(
+        text,
+        "\nAverage  {} vs {}  {}",
+        result.candidate.average.as_deref().unwrap_or("—"),
+        result.baseline.average.as_deref().unwrap_or("—"),
+        delta(&result.delta)
+    )
+    .unwrap();
+    if let (Some((a, b)), Some((x, y))) = (
+        &result.candidate.case_mean_range,
+        &result.baseline.case_mean_range,
+    ) {
+        write!(text, "\nCase means  {a}–{b} vs {x}–{y}").unwrap();
+    }
+    Ok(Report::complete(
+        json!({"run":run,"baseline":against,"grade_set":result.candidate.grade_set,
+        "against_grade_set":result.baseline.grade_set}),
+        json!(result),
+        text,
+    ))
+}

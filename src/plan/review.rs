@@ -36,6 +36,8 @@ type Result<T> = std::result::Result<T, Error>;
 pub struct Review {
     pub schema: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<crate::compare::Controls>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grading_manifest: Option<Digest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regrade: Option<crate::run::grade_set::Regrade>,
@@ -117,7 +119,8 @@ impl Store {
         if let Some(parent) = options.parent {
             self.get(parent)?;
         }
-        let review = Review {
+        let mut review = Review {
+            comparison: None,
             parent: options.parent,
             schema: 2,
             grading_manifest: Some(Digest::document(store::encode(pack.manifest())?.as_bytes())),
@@ -140,6 +143,7 @@ impl Store {
                 .map(|(&name, data)| (name.to_owned(), Digest::bytes(data.as_bytes())))
                 .collect(),
         };
+        review.comparison = Some(crate::compare::Controls::freeze(&review, draft)?);
         let text = store::encode(&review)?;
         let plan = Digest::document(text.as_bytes());
         let key = id.to_string();
