@@ -1,5 +1,5 @@
 feature: rust-foundation
-phase: tasks
+phase: tasks_review
 approved:
   requirements: true
   design: true
@@ -36,4 +36,8 @@ history:
     status: approved
     date: 2026-12-25
     reviewed_commit: 4a12b98d5a9b5a146cbc96e3170803a84edcf2d9
+  - phase: tasks_review
+    status: drafted
+    date: 2026-12-25
+    design_commit: 4a12b98d5a9b5a146cbc96e3170803a84edcf2d9
 updated: 2026-12-25
