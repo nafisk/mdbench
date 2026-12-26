@@ -260,3 +260,32 @@ fn saved_answer_and_attempts_are_available_before_grading_and_refresh_keeps_focu
     r.key(Char('r'), 16);
     assert!(r.tab == Some(super::Tab::Result));
 }
+
+#[test]
+fn imported_subset_fits_a_small_terminal_and_does_not_offer_work() {
+    let doc =
+        mdbench::import::read(include_str!("../../../tests/fixtures/reports/subset.json")).unwrap();
+    let app = TestApp::with_options(40, 16, options());
+    let card = Card::Imported(ActivityId::new().unwrap(), Box::new(doc));
+    attach(
+        &app,
+        Screen {
+            reader: Some(Reader::new(card)),
+            ..Screen::default()
+        },
+        true,
+    );
+    let text = app.render().text();
+    assert!(
+        text.contains("12/86 selected") && text.contains("10/12 trials"),
+        "{text}"
+    );
+    assert!(!text.contains("R Rerun"));
+    app.press("end");
+    assert!(app.text().contains("latency"));
+    app.press("enter");
+    assert!(app.text().contains("Direction  Unknown"));
+    app.press("escape");
+    app.press("g");
+    assert!(app.text().contains("Read only"));
+}

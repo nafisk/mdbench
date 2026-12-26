@@ -361,7 +361,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - Expose offline `import` for mdBench JSON. Dispatch by format and version. Keep each additional reader independent. Explain unavailable evidence, comparisons, regrades and reruns.
   - **Verify** Round-trip 12/86 with multiple metrics, timeout and verifier error. Verify simulation labels, omissions and aggregate conflicts survive reimport. A bad record cannot damage history or access a remote resource.
 
-- [ ] **T54 · Inspect imported metrics in the reader**
+- [x] **T54 · Inspect imported metrics in the reader** · [Verified](verification.md#t54)
   - **Needs** T42, T53 · **Req** 4.4, 6.5, 7.5, 7.9, 7.10
   - **Files** `src/ui/history.rs`, `src/ui/reader.rs`
   - Open imports through local history and the baseline picker. Expose per-metric direction, coverage, omissions, unavailable evidence and blocked replay reasons.

@@ -2,7 +2,6 @@
 use super::*;
 use crate::ui::{Screen, draft, events::Apply, plan, recover};
 use mdbench::{
-    compare,
     identity::Digest,
     policy::Settings,
     report::{Problem, Result},
@@ -131,36 +130,15 @@ fn grade_picker(db: &Store, id: ActivityId) -> Result<Picker> {
     Ok(p)
 }
 
-fn native_pair(db: &Store, id: ActivityId, against: ActivityId) -> Result<String> {
-    let a = db.get(id)?;
-    let b = db.get(against)?;
-    let mut report = String::new();
-    if a.run.simulated == b.run.simulated && a.run.suite == b.run.suite {
-        for m in &a.measurements {
-            let mut matching = b.measurements.iter().filter(|x| x.measure == m.measure);
-            if let Some(other) = matching.next()
-                && matching.next().is_none()
-                && let Some(change) = compare::native_change(m, other)
-            {
-                writeln!(
-                    report,
-                    "{}  {} {}  {}",
-                    m.measure.name,
-                    change.amount,
-                    change.unit,
-                    change.interpretation.unwrap_or("")
-                )
-                .unwrap();
-            }
-        }
-    }
-    if report.is_empty() {
+fn public_pair(db: &Store, id: ActivityId, against: ActivityId, set: Revision) -> Result<String> {
+    let pair = db.compare_reports(id, against, set, None)?;
+    if pair.reasons.is_empty() {
+        Ok(pair.text())
+    } else {
         Err(Problem::invalid(
             "metrics",
-            "Need matching suites, measures, coverage and units.",
+            pair.reasons.into_iter().collect::<Vec<_>>().join("\n"),
         ))
-    } else {
-        Ok(report)
     }
 }
 
@@ -174,8 +152,8 @@ fn comparisons(
     let mut p = Picker::new("Compare · saved baselines");
     for row in db.history()?.into_iter().flatten().filter(|s| s.id != id) {
         let mut label = format!("#{}  {}", row.number, row.title);
-        if native {
-            match native_pair(db, id, row.id) {
+        if native || row.imported {
+            match public_pair(db, id, row.id, set) {
                 Ok(_) => p.add(label, Pick::Against(row.id, None)),
                 Err(e) => p.disabled(label, e.message),
             }
@@ -259,7 +237,7 @@ impl Screen {
     pub(in crate::ui) fn pick(&mut self, pick: Pick) {
         let Some(r) = &self.reader else { return };
         let (id, set, native, replayable) = match &r.card {
-            Card::Native { id, .. } => (*id, None, true, false),
+            Card::Imported(id, _) | Card::Native { id, .. } => (*id, None, true, false),
             Card::Run(v, _) => (
                 v.run.id,
                 v.grade_set,
@@ -279,10 +257,10 @@ impl Screen {
             let picker = match pick {
                 Pick::Compare => comparisons(&db, id, set, native, replayable)?,
                 Pick::Grades => grade_picker(&db, id)?,
-                Pick::Against(other, _) if native => {
-                    let body = native_pair(&db, id, other)?;
+                Pick::Against(other, _) if native || db.is_import(other)? => {
+                    let body = public_pair(&db, id, other, set)?;
                     return Ok(Box::new(move |s| {
-                        s.overlay = Some(Overlay::new("Native changes", body))
+                        s.overlay = Some(Overlay::new("Historical changes", body))
                     }));
                 }
                 Pick::Against(other, rev) => {
