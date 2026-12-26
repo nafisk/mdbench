@@ -1157,3 +1157,16 @@ Linux participant SHA-256 `0a5c47d7eacc50c47f9d894e5248ab749a5c772754009026f7fbe
 profiles. They establish no shared monetary ceiling, live CI access,
 or universal protection against cloning a whole machine. The operator
 launcher remains opt-in. T63, T64 and T65 still need separate qualification.
+
+### T63 host qualification
+
+2026-12-26 · Criteria 4.7, 5.2, 5.5, 5.7, 5.9
+
+The operator approved HP Server and a lean image. Docker was already running rootless. The operator staged the official linux/amd64 Python 3.11.18 Alpine 3.25 manifest `sha256:7daf79ce858583aa9d034191ef659bb8389b0a6e0782515dd4e91604360de332` by digest. The probe uses only a local image, an explicit engine ID and a local Unix socket. It checks the full container ID, label, name, source, environment, entrypoint and effective restrictions. Session qualification is ephemeral and cannot authorize user runs.
+
+HP's inert process confirmed UID/GID 65534, seccomp filtering, no capabilities or privilege escalation, a read-only root and marker, denied writes and no adjacent host file, Docker socket or extra environment. It saw only loopback, half a CPU, 64 MiB RAM, zero swap, 16 PIDs and a 1 MiB noexec, nosuid, nodev temporary filesystem. Forced termination returned 137. Removal and a separate empty container check passed. A wrong engine and a wrong digest both failed before creation.
+
+- Run the [operator command](../../docs/verification.md#offline-isolation-on-linux) on the selected host, repeat with an incorrect engine ID and an incorrect digest, then check `docker ps -aq --filter label=mdbench.probe` for residue.
+- `python3 -B tests/oci_probe_test.py` passed all eight command and failure tests.
+- `cargo test --locked --offline --no-default-features --test isolation --test plan --test pack_reader --test review` passed 19 tests.
+- `cargo fmt --all -- --check` and `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings` passed.
