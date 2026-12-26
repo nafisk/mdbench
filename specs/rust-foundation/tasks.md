@@ -391,7 +391,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - Add the verified versioned BenchFlow reader with permitted, sourced fixtures. Exercise the SkillsBench offer-letter task pinned in design §5. Preserve missing revisions as unknown. Reject text-only replay of its document deliverable.
   - **Verify** Compare with upstream records. Exercise repeated trials, an undeclared reward and a contradictory total. Verify each restriction survives export. Never supply the proposed pin for missing data. No representative fixture means this check stays open.
 
-- [ ] **T59 · Read saved Harbor reports**
+- [x] **T59 · Read saved Harbor reports** · [Verified](verification.md#t59)
   - **Needs** T53 · **Req** 4.4, 4.5, 6.5, 7.9
   - **Files** `src/import/harbor.rs`, `tests/fixtures/reports`
   - Map the independently verified Harbor format and version to the same native records. Separate retries from repeated trials and unsupported fields from genuine missing outcomes.

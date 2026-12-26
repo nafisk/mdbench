@@ -103,6 +103,9 @@ pub(super) fn details(saved: &Inspection) -> Overlay {
     let mut body = String::from(
         "Read only · no runnable inputs or private answers.\nRerun and regrade unavailable.\n",
     );
+    if let Some(n) = d.source.retries {
+        writeln!(body, "Job retries  {n}").unwrap();
+    }
     for note in d.omissions.iter().chain(&d.limitations) {
         writeln!(body, "{}", inert(note)).unwrap();
     }

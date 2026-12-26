@@ -1,6 +1,7 @@
 //! Inert report readers. A parsed claim is distinct from an independently checked value.
 pub mod benchflow;
 mod external;
+pub mod harbor;
 mod saved;
 use crate::{
     draft::Label,
@@ -100,7 +101,14 @@ fn membership(doc: &Document, reasons: &mut BTreeSet<String>) -> Result<()> {
             if trial.annotations.keys().any(|k| {
                 !matches!(
                     k.as_str(),
-                    "passed" | "fail_mode" | "audit_action" | "audit_category" | "audit_verdict"
+                    "passed"
+                        | "fail_mode"
+                        | "audit_action"
+                        | "audit_category"
+                        | "audit_verdict"
+                        | "trial_name"
+                        | "exceptions"
+                        | "unsupported_rewards"
                 )
             }) {
                 return Err(invalid());
