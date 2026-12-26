@@ -1,0 +1,1 @@
+Ticket 318. Line 3 overwrote Ada with Eva. Support asked to reject the second edit immediately, even when a corrected record follows. A replacement batch is queued. Use the reproduction as the rows below the CSV header.

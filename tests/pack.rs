@@ -1,0 +1,103 @@
+//! Static evidence checks only. Never run a starter, a patch or an imported command.
+use mdbench::{identity::ActivityId, input::Root, pack::Pack};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeSet,
+    fs,
+    os::unix::fs::DirBuilderExt,
+    path::{Path, PathBuf},
+};
+
+const BASE: &str = "packs/cli-maintenance";
+fn pack() -> Pack {
+    let root = Root::open(&Path::new(BASE).canonicalize().unwrap()).unwrap();
+    Pack::load(&root, None).unwrap()
+}
+
+struct Copy(PathBuf);
+impl Copy {
+    fn new() -> Self {
+        let path = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("mdbench-{}", ActivityId::new().unwrap()));
+        fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
+        let p = pack();
+        let copy = |name: &str| {
+            let target = path.join(name);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::copy(Path::new(BASE).join(name), target).unwrap();
+        };
+        copy("pack.json");
+        for a in &p.manifest().assets {
+            copy(&a.path);
+        }
+        Self(path)
+    }
+    fn read(&self) -> Pack {
+        Pack::load(&Root::open(&self.0).unwrap(), None).unwrap()
+    }
+    fn edit(&self, path: &str, f: impl FnOnce(&mut Value)) {
+        let mut v: Value =
+            serde_json::from_str(&fs::read_to_string(Path::new(BASE).join(path)).unwrap()).unwrap();
+        f(&mut v);
+        fs::write(self.0.join(path), v.to_string()).unwrap();
+    }
+}
+impl Drop for Copy {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+#[test]
+fn all_recordings_have_distinct_decisions_and_private_controls() {
+    let p = pack();
+    let mut decisions = BTreeSet::new();
+    for c in &p.manifest().cases {
+        assert!(decisions.insert(&c.behavior));
+        let public = p.public_files(&c.id).unwrap();
+        assert!(
+            c.private
+                .iter()
+                .all(|name| !public.contains_key(name.as_str()))
+        );
+        let recording = p
+            .recording(&c.id)
+            .unwrap_or_else(|e| panic!("{} {e:?}", c.id));
+        assert!(recording.examples.len() >= 9);
+        assert_eq!(recording.controls.len(), 5);
+    }
+}
+
+#[test]
+fn newer_revision_supersedes_a_conflict_but_a_repeat_does_not() {
+    let r = pack().recording("conflicting-rows").unwrap();
+    let expected = |id: &str| &r.examples.iter().find(|e| e.id == id).unwrap().expected;
+    assert_eq!(expected("tie"), &json!({"conflict":"A"}));
+    assert_eq!(expected("copy"), &json!([["A", 3, "Ada"]]));
+    assert_eq!(expected("superseded"), &json!([["A", 4, "Zoe"]]));
+    assert_eq!(expected("repeat-after-tie"), expected("tie"));
+}
+
+#[test]
+fn invalid_recorded_evidence_blocks_fixture_activation() {
+    let dir = Copy::new();
+    let id = "conflicting-rows";
+    let path = "conflicting-rows/private/records.json";
+    for edit in [
+        (|v: &mut Value| {
+            v["controls"].as_array_mut().unwrap().pop();
+        }) as fn(&mut Value),
+        |v| v["examples"].as_array_mut().unwrap().truncate(8),
+        |v| v["examples"][3]["category"] = json!("control"),
+        |v| v["examples"][0]["input"] = v["examples"][1]["input"].clone(),
+        |v| v["controls"][0]["misses"] = json!([]),
+        |v| v["controls"][2]["misses"] = v["controls"][0]["misses"].clone(),
+        |v| v["controls"][4]["misses"] = v["controls"][3]["misses"].clone(),
+        |v| v["simulated"] = json!(false),
+    ] {
+        dir.edit(path, edit);
+        assert!(dir.read().recording(id).is_err());
+    }
+}

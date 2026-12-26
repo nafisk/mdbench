@@ -1,4 +1,5 @@
 //! The manifest describes data and names installed capabilities. Loading grants no authority.
+pub mod controls;
 mod schema;
 use crate::{
     identity::Digest,

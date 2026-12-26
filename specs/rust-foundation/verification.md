@@ -111,3 +111,16 @@ Reviewed crates.io manifests, archives against Cargo.lock and compiler probes. s
 - `cargo test --offline --locked --test pack_reader`
 
 **Limitations** Pack loading is local and in memory. Caching policy, activation and execution are separate. The fixture uses synthetic image metadata. No image was pulled or executed.
+
+## T09
+
+Prove the pack format on conflicting rows · 2026-12-26 · Criteria 2.3, 3.3, 3.7, 6.3
+
+Added the conflicting rows assignment, a faulty starter, three public sources and 11 distinct examples. Recorded the starter, two solutions and two different mistakes. Verified equal winners, repeats and a later correction. Checked every control hash, public visibility, four requirements, two improvements and six input categories. Missing controls, fewer than nine examples, duplicate inputs and missing categories block activation. All 35 Rust tests passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test pack`
+
+**Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.

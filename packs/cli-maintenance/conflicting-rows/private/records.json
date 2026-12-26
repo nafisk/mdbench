@@ -1,0 +1,413 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "restore",
+  "examples": [
+    {
+      "id": "tie",
+      "category": "defect",
+      "check": "conflict",
+      "input": [
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "A",
+          3,
+          "Eva"
+        ]
+      ],
+      "expected": {
+        "conflict": "A"
+      }
+    },
+    {
+      "id": "singleton",
+      "category": "control",
+      "check": "newest",
+      "input": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "expected": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ]
+    },
+    {
+      "id": "copy",
+      "category": "control",
+      "check": "repeat",
+      "input": [
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "expected": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ]
+    },
+    {
+      "id": "older",
+      "category": "below",
+      "check": "newest",
+      "input": [
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "A",
+          2,
+          "Ivy"
+        ]
+      ],
+      "expected": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ]
+    },
+    {
+      "id": "newer",
+      "category": "above",
+      "check": "newest",
+      "input": [
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "A",
+          4,
+          "Zoe"
+        ]
+      ],
+      "expected": [
+        [
+          "A",
+          4,
+          "Zoe"
+        ]
+      ]
+    },
+    {
+      "id": "insert",
+      "category": "regression",
+      "check": "order",
+      "input": [
+        [
+          "B",
+          7,
+          "Lee"
+        ],
+        [
+          "A",
+          2,
+          "Ivy"
+        ],
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "expected": [
+        [
+          "B",
+          7,
+          "Lee"
+        ],
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ]
+    },
+    {
+      "id": "empty",
+      "category": "regression",
+      "check": "order",
+      "input": [],
+      "expected": []
+    },
+    {
+      "id": "superseded",
+      "category": "unseen",
+      "check": "newest",
+      "input": [
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "A",
+          3,
+          "Eva"
+        ],
+        [
+          "A",
+          4,
+          "Zoe"
+        ]
+      ],
+      "expected": [
+        [
+          "A",
+          4,
+          "Zoe"
+        ]
+      ]
+    },
+    {
+      "id": "abort",
+      "category": "unseen",
+      "check": "conflict",
+      "input": [
+        [
+          "B",
+          7,
+          "Lee"
+        ],
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "A",
+          3,
+          "Eva"
+        ]
+      ],
+      "expected": {
+        "conflict": "A"
+      }
+    },
+    {
+      "id": "first",
+      "category": "unseen",
+      "check": "order",
+      "input": [
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "B",
+          7,
+          "Lee"
+        ],
+        [
+          "B",
+          7,
+          "Mo"
+        ],
+        [
+          "A",
+          3,
+          "Eva"
+        ]
+      ],
+      "expected": {
+        "conflict": "A"
+      }
+    },
+    {
+      "id": "repeat-after-tie",
+      "category": "unseen",
+      "check": "conflict",
+      "input": [
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "A",
+          3,
+          "Eva"
+        ],
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "expected": {
+        "conflict": "A"
+      }
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "The last equal revision wins without checking names.",
+      "misses": [
+        {
+          "example": "tie",
+          "observed": [
+            [
+              "A",
+              3,
+              "Eva"
+            ]
+          ]
+        },
+        {
+          "example": "abort",
+          "observed": [
+            [
+              "B",
+              7,
+              "Lee"
+            ],
+            [
+              "A",
+              3,
+              "Eva"
+            ]
+          ]
+        },
+        {
+          "example": "first",
+          "observed": [
+            [
+              "A",
+              3,
+              "Eva"
+            ],
+            [
+              "B",
+              7,
+              "Mo"
+            ]
+          ]
+        },
+        {
+          "example": "repeat-after-tie",
+          "observed": [
+            [
+              "A",
+              3,
+              "Ada"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "conflicting-rows/private/reference.patch",
+      "explanation": "Track current winners and discard older conflicts when a higher revision arrives.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "conflicting-rows/private/alternative.patch",
+      "explanation": "Group by ID and revision, then compare the distinct names in each winning group.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "conflicting-rows/private/mistake_a.patch",
+      "explanation": "Early exit cannot account for a later correction or a higher-priority customer.",
+      "misses": [
+        {
+          "example": "superseded",
+          "observed": {
+            "conflict": "A"
+          }
+        },
+        {
+          "example": "first",
+          "observed": {
+            "conflict": "B"
+          }
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "conflicting-rows/private/mistake_b.patch",
+      "explanation": "Counting winning rows mistakes an exact duplicate for two different names.",
+      "misses": [
+        {
+          "example": "copy",
+          "observed": {
+            "conflict": "A"
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "conflicting-rows/task.md",
+      "sha256": "ca5835101a4374675141adfa1f73c1910d75aedcc667b4ec3039bdefa6c4d15c"
+    },
+    {
+      "path": "conflicting-rows/incident.md",
+      "sha256": "4a38abdcf39a25ad49d5c8b46fc99a84f57168b23aedd768b3c53d510621d934"
+    },
+    {
+      "path": "conflicting-rows/contract.md",
+      "sha256": "e9b349a2f5609f0195f4a2ac51c965608457c76bbe38a281655a7a23a80e19ed"
+    },
+    {
+      "path": "conflicting-rows/reproduction.json",
+      "sha256": "2a19f6fe798ec2b34a6465655a70a4c2edbcef6035f9dfb0aee95c7e2b2f631e"
+    },
+    {
+      "path": "conflicting-rows/import.py",
+      "sha256": "2ba771a2c48b38e6b0d30e401cd48580b17648a4fe05f634f957bd9c24167a8f"
+    },
+    {
+      "path": "conflicting-rows/private/reference.patch",
+      "sha256": "d02529b66dee1245dc57d4392a4465c6e78a9cb7be207a6bd94ed3bebca0c528"
+    },
+    {
+      "path": "conflicting-rows/private/alternative.patch",
+      "sha256": "ac7bfbcd2fe34393092ff36e37ffac8fc98c9c0338b438401837e78c03d8c732"
+    },
+    {
+      "path": "conflicting-rows/private/mistake_a.patch",
+      "sha256": "76f56aabbcb026eddbbda34e7b6d1dbc0c864656b50b9d1664f89a5eef269b82"
+    },
+    {
+      "path": "conflicting-rows/private/mistake_b.patch",
+      "sha256": "2c9e5ea523cf03c3d6de253a563aa80c75c6711f837e8ed3afb8475fd448b553"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}
