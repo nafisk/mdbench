@@ -29,3 +29,21 @@ With `--json`, stdout contains one JSON object with `version` equal to 1, `statu
 | 3 | partial | Some requested work could not complete. |
 | 4 | failed | Operation or output failed. |
 | 130 | cancelled | The user interrupted the operation. |
+
+## Packs and drafts
+
+```sh
+mdbench pack add ./local-pack --json
+mdbench pack list --json
+mdbench plan --pack example/source --skill ./pony --tests 3 --json
+mdbench draft show "$DRAFT_ID" --json
+mdbench draft edit "$DRAFT_ID" --at-revision 1 --case 02 --file edit.json --json
+mdbench pack update ./local-pack --json
+mdbench pack remove example/source --json
+```
+
+Use the manifest's source name to select an installed pack. Auto considers compatible recorded cases from active packs. The bundled source is reserved and appears on first use. A restricted pack requires its original files via `--pack-root DIRECTORY` during planning and review. Removing a source preserves its pins, drafts and previous plans. Current headless planning supports the recorded verifier with validated controls.
+
+Each edit must name the current revision. Case numbers start at one. A custom file can be as small as `{"assignment":"Handle duplicate rows","setup":"Two rows share a key"}`. Add optional `expected` text and lists of `checks` and `improvements`. Incomplete edits remain drafts until validated. Other edits use `--add ID --file FILE`, `--remove INDEX`, `--case INDEX --replace UPSTREAM_ID` or `--tests COUNT`. Inspect an earlier revision with `draft show ID --at-revision N`. Its old review remains readable and stale for launch.
+
+For a lifecycle notice use `pack retire --file /absolute/notice.json` or `pack quarantine --file /absolute/notice.json`. The file must contain `case` (the complete case revision returned by pack installation) and `reason`. Use an owner-only regular file in a private directory outside the input root and working directory. Run from a trusted local operator session. Never provision authority in a shared job or rely on environment flags to isolate processes with the same OS account. Current notices exclude cases from fresh selection and identify affected records. A quarantine also blocks admission through affected ancestry.

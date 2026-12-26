@@ -8,7 +8,7 @@ use crate::{
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Installed {
     pub source: String,
     pub release: String,
@@ -40,6 +40,10 @@ fn note(text: &str) -> Result<()> {
 
 impl Store {
     pub fn install_pack(&mut self, pack: &Pack) -> Result<()> {
+        self.install_if(pack, None)
+    }
+
+    pub(crate) fn install_if(&mut self, pack: &Pack, expect_active: Option<bool>) -> Result<()> {
         let m = pack.manifest();
         note(&m.source)?;
         note(&m.release)?;
@@ -52,6 +56,16 @@ impl Store {
         }
         let cache = m.terms.cache;
         let tx = self.write()?;
+        if let Some(expect) = expect_active {
+            let active: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM active_packs WHERE source=?1)",
+                [&m.source],
+                |r| r.get(0),
+            )?;
+            if active != expect {
+                return Err(Error::Missing);
+            }
+        }
         let inserted = tx.execute(
             "INSERT INTO pack_revisions VALUES(?1,?2,?3,?4,?5,?6,?7,?8)
              ON CONFLICT(revision) DO NOTHING",
@@ -281,6 +295,15 @@ impl Store {
         let id = tx.last_insert_rowid();
         tx.commit()?;
         Ok(id)
+    }
+
+    pub fn successors(&self, digest: Digest) -> Result<Vec<Digest>> {
+        let mut stmt = self.db.prepare(
+            "SELECT digest FROM case_pins WHERE parent=?1 AND replaces=1 ORDER BY digest",
+        )?;
+        stmt.query_map([digest.to_string()], |r| r.get::<_, String>(0))?
+            .map(|id| id?.parse().map_err(|_| Error::Corrupt))
+            .collect()
     }
 
     pub fn case_notices(&self, digest: Digest) -> Result<Vec<Notice>> {

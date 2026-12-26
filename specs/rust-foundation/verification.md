@@ -270,3 +270,16 @@ Added local plan and review commands with literal files, directories, piped text
 - `cargo test --offline --locked --test headless`
 
 **Limitations** The development binary still reads its digest-pinned bundled pack from the build checkout. Review shows skill fingerprints and byte counts. Raw skill text and private fixtures stay masked.
+
+## T19
+
+Expose pack management and draft edits · 2026-12-26 · Criteria 1.6, 2.5, 2.6, 4.6, 4.8, 5.2, 7.6
+
+Added local pack management, trusted lifecycle notices, Auto selection across compatible active packs and revision-checked draft edits. All 78 tests passed. Two processes editing revision one produced a single revision two. Prior review remained readable and stale for launch. Verified removal, quarantine, retirement, stale catalogs and escaped synthetic credentials in edits, storage and diagnostics.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test manage`
+
+**Limitations** Operator notices require a private external file in a trusted local context. Same-account CI is not a separate security principal. Unvalidated custom work remains editable pending the authoring and validation tasks.

@@ -1,4 +1,5 @@
 //! Headless operations keep terminal initialization and execution out of local review.
+mod manage;
 use crate::{
     draft::{self, Conditions, Draft, Setup},
     identity::{ActivityId, Digest},
@@ -23,6 +24,10 @@ pub const HELP: &str = "mdbench [SKILL.md | DIRECTORY]
 mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
 mdbench review PLAN_ID [--json]
+mdbench pack add|update DIRECTORY | list | remove SOURCE
+mdbench pack retire|quarantine --file NOTICE_JSON
+mdbench draft show ID
+mdbench draft edit ID --at-revision N --case INDEX --file EDIT_JSON
 
 Use --skill - for piped text, --compare-without-skill for a baseline,
 --trials N for repetitions, and --settings FILE for stage limits.
@@ -94,11 +99,15 @@ fn history() -> Result<Store> {
     Ok(Store::open(&path)?)
 }
 
-fn literal(path: &str) -> Result<(Root, String)> {
-    let parent = match env::var_os("MDBENCH_INPUT_ROOT") {
+fn input_root() -> Result<PathBuf> {
+    Ok(match env::var_os("MDBENCH_INPUT_ROOT") {
         Some(path) => PathBuf::from(path),
         None => env::current_dir().map_err(|_| input::Error::Path)?,
-    };
+    })
+}
+
+fn literal(path: &str) -> Result<(Root, String)> {
+    let parent = input_root()?;
     let root = Root::open(&parent)?;
     if path == "." || path == "./" || Path::new(path) == parent {
         return Ok((root, ".".into()));
@@ -170,6 +179,7 @@ fn plan(args: &[&str]) -> Result<Report> {
     let mut setup = Setup::default();
     let mut skill = None;
     let mut settings = None;
+    let mut local = None;
     let mut seen = std::collections::BTreeSet::new();
     let mut args = args.iter().copied();
     while let Some(flag) = args.next() {
@@ -184,6 +194,10 @@ fn plan(args: &[&str]) -> Result<Report> {
         match flag {
             "--skill" => skill = Some(value()?),
             "--settings" => settings = Some(value()?),
+            "--pack-root" => local = Some(manage::directory(value()?)?),
+            "--behavior" => {
+                setup.behaviors.insert(value()?.into());
+            }
             "--pack" => {
                 setup.source = Some(
                     match value()? {
@@ -229,21 +243,80 @@ fn plan(args: &[&str]) -> Result<Report> {
     };
     store::encode(&settings)?;
     let mut db = history()?;
-    let pack = builtin()?;
-    db.install_pack(&pack)?;
-    let eligible = db.auto_eligible(pack.revision())?;
-    let draft = Draft::select(&[&pack], setup, |_, case| eligible.contains(&case.id))
-        .map_err(select_error)?;
+    let (packs, eligible) = catalog(&mut db, &setup, local.as_ref())?;
+    let draft = Draft::select(&packs.values().collect::<Vec<_>>(), setup, |p, c| {
+        eligible[&p.revision()].contains(&c.id)
+    })
+    .map_err(select_error)?;
+    let pack = &packs[&draft.source().revision];
     let id = ActivityId::new().map_err(|_| Problem::failed("Could not allocate a draft ID."))?;
-    let plan = db.save_plan(id, &draft, &pack, &skill, &Preview::default(), settings)?;
-    show_plan(&db, plan, false)
+    let plan = db.save_plan(id, &draft, pack, &skill, &Preview::default(), settings)?;
+    show_plan(&db, plan, false, local.as_ref())
 }
 
-fn show_plan(db: &Store, id: Digest, detail: bool) -> Result<Report> {
+use std::collections::{BTreeMap, BTreeSet};
+type Catalog = (BTreeMap<Digest, Pack>, BTreeMap<Digest, BTreeSet<String>>);
+
+fn catalog(db: &mut Store, setup: &Setup, local: Option<&Root>) -> Result<Catalog> {
+    use crate::pack::{Validation, Verifier};
+    let mut active = db.installed()?;
+    if setup.source.as_deref().is_none_or(|s| s == BUILTIN)
+        && !active.iter().any(|p| p.source == BUILTIN)
+    {
+        let pack = builtin()?;
+        db.install_pack(&pack)?;
+        active = db.installed()?;
+    }
+    let mut packs = BTreeMap::new();
+    let mut eligible = BTreeMap::new();
+    for entry in active {
+        if setup.source.as_ref().is_some_and(|s| *s != entry.source) {
+            continue;
+        }
+        let pack = match db.pinned_pack(entry.revision, local) {
+            Ok(pack) => pack,
+            Err(_) if setup.source.is_none() => continue,
+            Err(_) => {
+                return Err(Problem::invalid(
+                    "assets",
+                    "Supply the matching files with --pack-root DIRECTORY.",
+                ));
+            }
+        };
+        let mut ids = db.auto_eligible(entry.revision)?;
+        let caps = crate::plan::Capabilities::recorded();
+        for case in &pack.manifest().cases {
+            if case.validation != Validation::ControlsV1
+                || case.verifier != Verifier::RecordedV1
+                || caps.supports(case).is_err()
+            {
+                ids.remove(&case.id);
+            }
+        }
+        eligible.insert(entry.revision, ids);
+        packs.insert(entry.revision, pack);
+    }
+    Ok((packs, eligible))
+}
+
+fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Result<Report> {
     let review = db.review(id)?;
     let files = db.reviewed_files(id)?;
     let candidate = &review.candidate;
-    let pack = db.pinned_pack(candidate.source().revision, None)?;
+    let draft = db.draft(review.draft, Some(candidate.draft_revision()))?;
+    if Digest::document(store::encode(&draft)?.as_bytes()) != review.draft_digest {
+        return Err(store::Error::Corrupt.into());
+    }
+    let stale = db.draft(review.draft, None)?.revision() != draft.revision();
+    let notices = manage::lifecycle(db, &draft)?;
+    let pack = db
+        .pinned_pack(candidate.source().revision, local)
+        .map_err(|_| {
+            Problem::invalid(
+                "assets",
+                "Supply the reviewed pack with --pack-root DIRECTORY.",
+            )
+        })?;
     let estimate = &review.estimate;
     let mut text = format!(
         "Local preview · {} tests × {} conditions × {} trials = {} trials\nPlan {id}\nDraft {} · revision {}\n{} · {} execution attempts · {} judge attempts · budget {}",
@@ -316,9 +389,15 @@ fn show_plan(db: &Store, id: Digest, detail: bool) -> Result<Report> {
         )
         .unwrap();
     }
+    if stale {
+        text.push_str("\nDraft changed. Create a new plan before approval.");
+    }
+    if !notices.is_empty() {
+        write!(text, "\nNotices {}", json!(notices)).unwrap();
+    }
     let ids = json!({"plan":id,"draft":review.draft,"suite":candidate.suite()});
     let data = json!({"review":review,"cases":cases,"inputs":inputs,
-        "masked":["skill_contents","private_assets"],"dispatched":false});
+        "stale":stale,"notices":notices,"masked":["skill_contents","private_assets"],"dispatched":false});
     Ok(Report::complete(ids, data, text))
 }
 
@@ -335,7 +414,15 @@ pub fn run(args: &[OsString]) -> Result<Report> {
     }
     match args.as_slice() {
         ["plan", rest @ ..] => plan(rest),
-        ["review", id] => show_plan(&history()?, id.parse().map_err(|_| usage())?, true),
+        ["review", id] => show_plan(&history()?, id.parse().map_err(|_| usage())?, true, None),
+        ["review", id, "--pack-root", path] => show_plan(
+            &history()?,
+            id.parse().map_err(|_| usage())?,
+            true,
+            Some(&manage::directory(path)?),
+        ),
+        ["pack", args @ ..] => manage::registry(args),
+        ["draft", args @ ..] => manage::drafts(args),
         _ => match crate::parse(&args.iter().map(OsString::from).collect::<Vec<_>>()) {
             Ok(crate::Command::Help) => Ok(Report::complete(
                 json!({}),
