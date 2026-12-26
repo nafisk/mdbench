@@ -111,6 +111,10 @@ impl From<review::Error> for Problem {
                 "settings",
                 "Check the requested stages, recipients and resource limits.",
             ),
+            review::Error::Blocked(crate::plan::Block::Environment) => Self::invalid(
+                "environment",
+                "This verifier needs a qualified local runtime and pinned image. Use the recorded simulation.",
+            ),
             review::Error::Blocked(_) => {
                 Self::invalid("blocked", "Choose a compatible, validated test pack.")
             }

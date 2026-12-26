@@ -122,3 +122,22 @@ ephemeral sessions. The rehearsal does not launch that CLI or establish
 control over its configuration, effective tools, model identity or billing.
 Its events are an internal test protocol. They cannot authorize a run or
 settle a real charge.
+
+## Isolated host qualification remains open
+
+No host profile is enabled. The [operator probe](../tests/oci_probe.py) takes
+four explicit arguments, an absolute Docker executable, a local Unix socket,
+the approved engine ID and an approved local Linux image ID. It requires
+cgroup v2 and an image containing /usr/bin/python3. Never obtain an image
+from a benchmark or start an engine to satisfy this check.
+
+The probe checks a synthetic read-only marker, UID and GID, root filesystem,
+loopback-only interfaces, resource limits, a bounded temporary directory,
+forced termination and removal by unique ownership label. See Docker's
+[container options](https://docs.docker.com/reference/cli/docker/container/run/),
+[network isolation](https://docs.docker.com/engine/network/drivers/none/) and
+[resource controls](https://docs.docker.com/engine/containers/resource_constraints/).
+It never loads a task or mounts history. Passing the probe would provide
+only part of the required evidence. Recheck denied host access, complete
+mounts, engine and image identity, limits and recovery on the approved host
+before any profile change.

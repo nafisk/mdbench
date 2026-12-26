@@ -977,3 +977,19 @@ Exercised the offline Codex adapter with stage-specific author, validation, exec
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** The instrumented transport is local and cannot issue grants or settle charges. No CLI process, provider, credentials, engine or network was used for the rehearsal. Live selection remains unavailable.
+
+## T63
+
+Check an isolated runtime offline · 2026-12-26 · Criteria 4.7, 5.2, 5.5, 5.7, 5.9
+
+Offline portion only. The plan gate rejects unqualified measured verifiers independently of caller-declared capabilities, even with image pins. Added an operator-only inert Linux probe. Passed 17 Rust tests and two mocked command tests, including changed engine ID, mutable tag refusal, no-pull command construction and cleanup after a failed start. No host profile was enabled.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --test isolation --test plan --test pack_reader --test review`
+- `python3 -B tests/oci_probe_test.py`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `uname -sm`
+- `test -S /var/run/docker.sock (absent)`
+- `colima list (no instance)`
+
+**Limitations** Blocked on an approved Linux OCI environment and digest. Darwin arm64 had Docker CLI tools but no default socket or Colima instance. Mount, host-access, network, resource, forced termination and cleanup guarantees remain unverified on a real host.
