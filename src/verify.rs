@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 pub(crate) struct Observations {
     pub simulated: bool,
     pub answer: crate::identity::Digest,
-    examples: BTreeMap<String, Value>,
-    structural: BTreeMap<String, bool>,
+    pub(crate) examples: BTreeMap<String, Value>,
+    pub(crate) structural: BTreeMap<String, bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -22,12 +22,22 @@ pub struct Preview {
 }
 
 impl Preview {
+    pub(crate) fn current(&self) -> bool {
+        self.policy == Digest::text("controls-v1/recorded-code/v2")
+    }
+    pub(crate) fn recognized(&self, tasks: &[Task], policy: &str) -> store::Result<bool> {
+        let mut preview = Self::recorded(tasks, policy)?;
+        if self.policy == Digest::text("controls-v1/recorded-code/v1") {
+            preview.policy = self.policy
+        }
+        Ok(self == &preview)
+    }
     pub(crate) fn recorded(tasks: &[Task], policy: &str) -> store::Result<Self> {
         if tasks.iter().any(|t| t.content.is_none()) || policy != "controls-v1" {
             return Err(store::Error::UnsafeData);
         }
         Ok(Self {
-            policy: Digest::text("controls-v1/recorded-code/v1"),
+            policy: Digest::text("controls-v1/recorded-code/v2"),
             controls: tasks.len().checked_mul(5).ok_or(store::Error::TooLarge)?,
             executions: 0,
             model_calls: 0,
@@ -79,21 +89,6 @@ impl Input {
             _ => "misses",
         }
     }
-    pub fn observe(&self, pack: &Pack, case: &str) -> Result<&'static str> {
-        if !self.matches_recording || pack.case_revision(case) != Some(self.origin) {
-            return Ok("unverified");
-        }
-        let missing = || Problem::invalid("validation", "Check the recorded observations.");
-        let records = pack.recording(case).map_err(|_| missing())?;
-        let control = records
-            .controls
-            .iter()
-            .find(|c| c.role == self.role)
-            .ok_or_else(missing)?;
-        Ok(if control.misses.is_empty() {
-            "meets"
-        } else {
-            "misses"
-        })
-    }
 }
+
+pub(crate) mod code;

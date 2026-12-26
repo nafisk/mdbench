@@ -36,7 +36,8 @@ impl Store {
             return Ok(None);
         }
         let plan = self.author_plan(launch.plan)?.ok_or_else(denied)?;
-        if launch.approval != launch.plan {
+        if launch.approval != launch.plan || plan.validation.as_ref().is_some_and(|v| !v.current())
+        {
             return Err(denied());
         }
         self.authorize_draft(launch.plan, launch.grant)?;

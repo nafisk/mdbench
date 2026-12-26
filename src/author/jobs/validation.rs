@@ -48,6 +48,11 @@ impl Store {
         if !self.case_notices(task.origin)?.is_empty() {
             return Err(denied());
         }
+        let proof = if controls.iter().all(|c| c.matches_recording) {
+            Some(validate::code::check(pack, &task.case).ok_or_else(denied)?)
+        } else {
+            None
+        };
         let mut outcomes = vec![];
         for c in &controls {
             let key = params![
@@ -72,7 +77,10 @@ impl Store {
             )?;
             let observed = if fresh == 1 {
                 // No external work here. Rollback removes an unfinished local claim.
-                let result = c.observe(pack, &task.case)?;
+                let result = match &proof {
+                    Some(proof) => proof.get(&c.role).ok_or_else(denied)?.observed(),
+                    None => "unverified",
+                };
                 tx.execute("UPDATE draft_controls SET observed=?1 WHERE request_id=?2 AND position=?3 AND control=?4 AND observed IS NULL",
                     params![result,request,task.position,c.role])?;
                 result.to_owned()
@@ -86,22 +94,26 @@ impl Store {
             };
             outcomes.push((&c.role, c.expected(), observed));
         }
-        let agreed = outcomes.len() == 5
+        let agreed = proof.is_some()
+            && outcomes.len() == 5
             && outcomes
                 .iter()
                 .all(|(_, expected, observed)| expected == observed);
-        let receipt = Digest::document(
-            store::encode(&(
-                "validation/v1",
-                b.plan.draft,
-                task.position,
-                task.origin,
-                task.content,
-                policy,
-                outcomes,
-            ))?
-            .as_bytes(),
-        );
+        let document = store::encode(&(
+            "validation/v2",
+            &proof,
+            b.plan.draft,
+            task.position,
+            task.origin,
+            task.content,
+            policy,
+            outcomes,
+        ))?;
+        let receipt = Digest::document(document.as_bytes());
+        tx.execute(
+            "INSERT INTO validation_evidence VALUES(?1,?2) ON CONFLICT DO NOTHING",
+            params![receipt.to_string(), document],
+        )?;
         if tx.execute("UPDATE author_slots SET claim=NULL,validation=?1 WHERE draft=?2 AND position=?3 AND claim=?4 AND version=?5",
             params![agreed.then(||receipt.to_string()),draft,task.position,request,task.version])?!=1{return Err(denied())}
         self.bump_author(b.plan.draft)?;

@@ -110,13 +110,12 @@ impl Store {
                     .profile
                     .capture(p.provenance.operation, p.provenance.informed_by)?
             || p.tasks.is_empty()
-            || (p.validation.is_some()
-                && (p.revision < 1
-                    || p.validation
-                        != Some(crate::validate::Preview::recorded(
-                            &p.tasks,
-                            &p.provenance.profile.validation,
-                        )?)))
+            || match &p.validation {
+                Some(v) => {
+                    p.revision < 1 || !v.recognized(&p.tasks, &p.provenance.profile.validation)?
+                }
+                None => false,
+            }
             || !recorded::supported(p.source)
         {
             return Err(store::Error::Corrupt);

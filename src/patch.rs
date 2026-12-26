@@ -41,7 +41,7 @@ pub fn capture(root: &Root, names: &[&str]) -> Result<Files> {
     Ok(files)
 }
 
-fn manifest(files: &Files) -> Option<Digest> {
+pub(crate) fn manifest(files: &Files) -> Option<Digest> {
     if files.is_empty() || files.len() > 128 {
         return None;
     }
