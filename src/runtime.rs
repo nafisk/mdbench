@@ -103,10 +103,15 @@ pub struct Outcome {
     pub answer: Digest,
     pub evidence: Option<Digest>,
     pub capture: State,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation: Option<State>,
     pub grade: Option<Grade>,
 }
 
 fn fixture<T: serde::de::DeserializeOwned>(data: &str, case: &str) -> Result<T> {
+    if !evidence::structured::unique(data) {
+        return Err(Error::Unsupported);
+    }
     let entries: serde_json::Value = serde_json::from_str(data).map_err(|_| Error::Unsupported)?;
     serde_json::from_value(entries.get(case).ok_or(Error::Unsupported)?.clone())
         .map_err(|_| Error::Unsupported)
@@ -273,27 +278,30 @@ impl Store {
             answer: answer_id,
             evidence: None,
             capture: artifact.state(),
+            observation: None,
             grade: None,
         };
         if artifact.state() == State::Complete {
             let saved = self.required(scope, answer_id, Kind::Patch)?;
-            let approved = fixture::<String>(ANSWERS, &request.case)?;
-            if saved == approved {
-                let pack = self.pinned_pack(revision, None)?;
-                if let Ok(values) = fixture::<Observations>(observations, &request.case) {
+            let raw = fixture::<serde_json::Value>(observations, &request.case)
+                .map(|v| v.to_string())
+                .unwrap_or_default();
+            let observation = Artifact::verifier(scope, &raw, limit);
+            let observation_id = self.retain(&observation)?;
+            outcome.evidence = Some(observation_id);
+            outcome.observation = Some(observation.state());
+            if observation.state() == State::Complete {
+                let text = self.required(scope, observation_id, Kind::Observation)?;
+                if let Ok(values) = serde_json::from_str::<Observations>(&text)
+                    && values.simulated
+                    && values.answer == Digest::bytes(saved.as_bytes())
+                {
+                    let pack = self.pinned_pack(revision, None)?;
                     outcome.grade = assess(&pack, &request.case, &values).ok();
                 }
             }
         }
         let tx = self.write()?;
-        if let Some(grade) = &outcome.grade {
-            let observation = Artifact::observation(scope, &store::encode(grade)?, limit);
-            if observation.state() == State::Complete {
-                outcome.evidence = Some(evidence::save(&tx, &observation)?);
-            } else {
-                outcome.grade = None;
-            }
-        }
         let document = store::encode(&outcome)?;
         let digest = Digest::document(document.as_bytes());
         tx.execute(

@@ -1,42 +1,437 @@
 {
   "export-flags": {
-    "examples": {"mixed":"conflict","default":"json","alias":"csv","repeat":"csv","before":"csv","after":"json","empty":"invalid","missing":"invalid","first":"conflict","tail":"csv","separator":"invalid","invalid-first":"invalid"},
-    "structural": {"iterator":true,"example":false}
+    "simulated": true,
+    "answer": "bae8af1302446e59c238a73d07c1e5b1fade87e667f1a2d6b02ba3902ed3e500",
+    "examples": {
+      "mixed": "conflict",
+      "default": "json",
+      "alias": "csv",
+      "repeat": "csv",
+      "before": "csv",
+      "after": "json",
+      "empty": "invalid",
+      "missing": "invalid",
+      "first": "conflict",
+      "tail": "csv",
+      "separator": "invalid",
+      "invalid-first": "invalid"
+    },
+    "structural": {
+      "iterator": true,
+      "example": false
+    }
   },
   "conflicting-rows": {
-    "examples": {"tie":[["A",3,"Ada"]],"singleton":[["A",3,"Ada"]],"copy":[["A",3,"Ada"]],"older":[["A",3,"Ada"]],"newer":[["A",4,"Zoe"]],"insert":[["B",10,"Mo"],["A",2,"Ivy"]],"empty":[],"superseded":[["A",4,"Zoe"]],"abort":[],"first":[],"repeat-after-tie":[]},
-    "structural": {"lines":false,"regression":false}
+    "simulated": true,
+    "answer": "1790bdf09e7d46ba55d47b58e2b7f9f062cc0cc0ceed9fd55ca119625f3a4e65",
+    "examples": {
+      "tie": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "singleton": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "copy": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "older": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "newer": [
+        [
+          "A",
+          4,
+          "Zoe"
+        ]
+      ],
+      "insert": [
+        [
+          "B",
+          10,
+          "Mo"
+        ],
+        [
+          "A",
+          2,
+          "Ivy"
+        ]
+      ],
+      "empty": [],
+      "superseded": [
+        [
+          "A",
+          4,
+          "Zoe"
+        ]
+      ],
+      "abort": [
+        [
+          "B",
+          7,
+          "Lee"
+        ],
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ],
+      "first": [
+        [
+          "A",
+          3,
+          "Ada"
+        ],
+        [
+          "B",
+          7,
+          "Lee"
+        ]
+      ],
+      "repeat-after-tie": [
+        [
+          "A",
+          3,
+          "Ada"
+        ]
+      ]
+    },
+    "structural": {
+      "lines": false,
+      "regression": false
+    }
   },
   "retry-budget": {
-    "examples": {"held":"budget","free":"retry","exact":"retry","one-left":"retry","closed":"late","equal":"late","permanent":"stop","cap":"exhausted","zero":"retry","order":"budget","rate":"retry","over-cap":"exhausted"},
-    "structural": {"diagnostic":true,"example":false}
+    "simulated": true,
+    "answer": "b62f01c633489170d6b06429741dce3c3b8ec981e4012b0471514d4913fabf7c",
+    "examples": {
+      "held": "budget",
+      "free": "retry",
+      "exact": "retry",
+      "one-left": "retry",
+      "closed": "late",
+      "equal": "late",
+      "permanent": "stop",
+      "cap": "exhausted",
+      "zero": "retry",
+      "order": "budget",
+      "rate": "retry",
+      "over-cap": "exhausted"
+    },
+    "structural": {
+      "diagnostic": true,
+      "example": false
+    }
   },
   "partial-writes": {
-    "examples": {"short":["pending",2],"all":["done",3],"late":["done",3],"less":["pending",3],"more":["done",4],"empty":["done",0],"blocked":["blocked",1],"split":["done",2],"emoji":["blocked",2],"interrupted":["pending",0],"none":["pending",0]},
-    "structural": {"space":true,"example":false}
+    "simulated": true,
+    "answer": "c76e93eb913e648430aa3b3bc469601d999a18e6e850f95261dff8fe54843a87",
+    "examples": {
+      "short": [
+        "pending",
+        2
+      ],
+      "all": [
+        "done",
+        3
+      ],
+      "late": [
+        "done",
+        3
+      ],
+      "less": [
+        "pending",
+        3
+      ],
+      "more": [
+        "done",
+        4
+      ],
+      "empty": [
+        "done",
+        0
+      ],
+      "blocked": [
+        "blocked",
+        1
+      ],
+      "split": [
+        "done",
+        2
+      ],
+      "emoji": [
+        "blocked",
+        2
+      ],
+      "interrupted": [
+        "pending",
+        0
+      ],
+      "none": [
+        "pending",
+        0
+      ]
+    },
+    "structural": {
+      "space": true,
+      "example": false
+    }
   },
   "unicode-labels": {
-    "examples": {"wide":"界","latin":"Ax","zero":"","short":"","fit":"界A","accent":"e","leading":"́","gap":"a","double":"a","full":"Ａ","same":"é","decomposed":"é"},
-    "structural": {"stream":true,"example":false}
+    "simulated": true,
+    "answer": "789299ab044dfc20e7256dc3a0b9cb060594b470717a32bac331b55e61d6df56",
+    "examples": {
+      "wide": "界",
+      "latin": "Ax",
+      "zero": "",
+      "short": "",
+      "fit": "界A",
+      "accent": "e",
+      "leading": "́",
+      "gap": "a",
+      "double": "a",
+      "full": "Ａ",
+      "same": "é",
+      "decomposed": "é"
+    },
+    "structural": {
+      "stream": true,
+      "example": false
+    }
   },
   "stream-resume": {
-    "examples": {"hole":11,"empty":9,"older":7,"next":8,"shuffle":3,"sticky":6,"repeat":3,"sparse":1,"late":9,"at":4,"pending":0},
-    "structural": {"space":true,"example":false}
+    "simulated": true,
+    "answer": "19a09bf6b576d4289f50d39df16a6ca446a77f85a11f74ec426b05783cd22df0",
+    "examples": {
+      "hole": 11,
+      "empty": 9,
+      "older": 7,
+      "next": 8,
+      "shuffle": 3,
+      "sticky": 6,
+      "repeat": 3,
+      "sparse": 1,
+      "late": 9,
+      "at": 4,
+      "pending": 0
+    },
+    "structural": {
+      "space": true,
+      "example": false
+    }
   },
   "duplicate-events": {
-    "examples": {"cross":[0,1],"one":[0],"early":[0],"late":[0,1],"edge":[0,1],"refresh":[0,2],"none":[],"off":[0,1],"join":[0,1],"ties":[0,1,3],"burst":[0,3],"interleaved":[0,1,2]},
-    "structural": {"space":true,"example":false}
+    "simulated": true,
+    "answer": "469f7f50ed3ea544b5275fca0269d0f9493a48d49d7f1188cebf0429548c116f",
+    "examples": {
+      "cross": [
+        0,
+        1
+      ],
+      "one": [
+        0
+      ],
+      "early": [
+        0
+      ],
+      "late": [
+        0,
+        1
+      ],
+      "edge": [
+        0,
+        1
+      ],
+      "refresh": [
+        0,
+        2
+      ],
+      "none": [],
+      "off": [
+        0,
+        1
+      ],
+      "join": [
+        0,
+        1
+      ],
+      "ties": [
+        0,
+        1,
+        3
+      ],
+      "burst": [
+        0,
+        3
+      ],
+      "interleaved": [
+        0,
+        1,
+        2
+      ]
+    },
+    "structural": {
+      "space": true,
+      "example": false
+    }
   },
   "empty-input": {
-    "examples": {"notes":{"error":"empty"},"none":[],"strict":{"error":"empty"},"below":["a"],"at":["a","b"],"over":{"overflow":4},"zero":{"overflow":2},"inline":[" a#b\t"],"unicode":[" "],"zeroes":["0","0"],"optional":[]},
-    "structural": {"stream":true,"example":false}
+    "simulated": true,
+    "answer": "0a99d174a24740d4a41ed76bf5f4a928baa73c3fd7095b6e91bae4710baaa648",
+    "examples": {
+      "notes": {
+        "error": "empty"
+      },
+      "none": [],
+      "strict": {
+        "error": "empty"
+      },
+      "below": [
+        "a"
+      ],
+      "at": [
+        "a",
+        "b"
+      ],
+      "over": {
+        "overflow": 4
+      },
+      "zero": {
+        "overflow": 2
+      },
+      "inline": [
+        " a#b\t"
+      ],
+      "unicode": [
+        " "
+      ],
+      "zeroes": [
+        "0",
+        "0"
+      ],
+      "optional": []
+    },
+    "structural": {
+      "stream": true,
+      "example": false
+    }
   },
   "atomic-export": {
-    "examples": {"rename":["replace","v1",true],"create":["create","v1",false],"write":["write","v1",true],"flush":["flush","v1",true],"sync":["uncertain","v2",false],"ok":["saved","v2",false],"stale":["stale","v0",false],"new":["saved","v2",false],"missing":["stale",null,false],"absent":["replace",null,true],"stale-create":["stale","v1",false]},
-    "structural": {"boundary":true,"example":false}
+    "simulated": true,
+    "answer": "5c673257a05129bccecd137530516cfb4dbf65e2499dbbeb1f0fcb849ef0d2fc",
+    "examples": {
+      "rename": [
+        "replace",
+        "v1",
+        true
+      ],
+      "create": [
+        "create",
+        "v1",
+        false
+      ],
+      "write": [
+        "write",
+        "v1",
+        true
+      ],
+      "flush": [
+        "flush",
+        "v1",
+        true
+      ],
+      "sync": [
+        "uncertain",
+        "v2",
+        false
+      ],
+      "ok": [
+        "saved",
+        "v2",
+        false
+      ],
+      "stale": [
+        "stale",
+        "v0",
+        false
+      ],
+      "new": [
+        "saved",
+        "v2",
+        false
+      ],
+      "missing": [
+        "stale",
+        null,
+        false
+      ],
+      "absent": [
+        "replace",
+        null,
+        true
+      ],
+      "stale-create": [
+        "stale",
+        "v1",
+        false
+      ]
+    },
+    "structural": {
+      "boundary": true,
+      "example": false
+    }
   },
   "interrupted-import": {
-    "examples": {"tail":["a"],"empty":[],"before":[],"after":["a"],"cancel":["a"],"nested":["a"],"repeat":["a","a"],"orphan":["a"],"reserved":["cancel","commit"],"stray":[],"restart-empty":[]},
-    "structural": {"stream":true,"example":false}
+    "simulated": true,
+    "answer": "ddb4acf48e014874cda88c09975758398e35f96160b2db21175408cea23fb01a",
+    "examples": {
+      "tail": [
+        "a"
+      ],
+      "empty": [],
+      "before": [],
+      "after": [
+        "a"
+      ],
+      "cancel": [
+        "a"
+      ],
+      "nested": [
+        "a"
+      ],
+      "repeat": [
+        "a",
+        "a"
+      ],
+      "orphan": [
+        "a"
+      ],
+      "reserved": [
+        "cancel",
+        "commit"
+      ],
+      "stray": [],
+      "restart-empty": []
+    },
+    "structural": {
+      "stream": true,
+      "example": false
+    }
   }
 }

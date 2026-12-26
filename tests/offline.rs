@@ -213,13 +213,14 @@ fn edits_racing_launch_can_only_change_a_future_selection() {
 
 #[test]
 fn ungraded_answers_and_incomplete_status_survive_restart() {
-    let run = Run::new(false, 400, "1");
+    let run = Run::new(false, 300, "1");
     let failed = run.home.json(&run.args(), "", 4);
     assert_eq!(failed["data"]["receipt"]["status"], "failed");
     let saved = run.home.json(&["show", "1", "--case", "1"], "", 0);
     let trial = &saved["data"]["cases"][0]["trials"][0];
     assert!(trial["score"].is_null());
-    assert!(trial["reason"].is_string());
+    assert_eq!(trial["reason"], "Verifier output limit exceeded");
+    assert_eq!(trial["attempts"][0]["outcome"]["observation"], "truncated");
     assert!(trial["attempts"][0]["output"]["text"].is_string());
     assert_eq!(run.home.json(&run.args(), "", 4), failed);
     // Cancellation and partial histories are fixtures until the scheduler owns those transitions.

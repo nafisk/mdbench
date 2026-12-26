@@ -1,4 +1,5 @@
 //! Only a verified, audience-specific projection can leave the evidence store.
+pub(crate) mod structured;
 use crate::{
     identity::{ActivityId, Digest},
     input,
@@ -19,6 +20,7 @@ pub struct Scope {
 pub enum Audience {
     Public,
     Reviewer,
+    Verifier,
     Restricted,
 }
 
@@ -98,8 +100,8 @@ fn safe(text: &str) -> bool {
     }
     // Screen decoded keys and values if the artifact is a structured response.
     match serde_json::from_str::<serde_json::Value>(text) {
-        Ok(value) => store::encode(&value).is_ok(),
-        Err(_) => true,
+        Ok(value) => structured::unique(text) && store::encode(&value).is_ok(),
+        Err(_) => serde_json::from_str::<serde::de::IgnoredAny>(text).is_err(),
     }
 }
 
@@ -140,6 +142,15 @@ impl Artifact {
     }
     pub fn patch(scope: Scope, content: Option<&str>, limit: usize) -> Self {
         Self::capture(scope, Kind::Patch, Audience::Reviewer, content, limit)
+    }
+    pub(crate) fn verifier(scope: Scope, text: &str, limit: usize) -> Self {
+        Self::capture(
+            scope,
+            Kind::Observation,
+            Audience::Verifier,
+            Some(text),
+            limit,
+        )
     }
     pub fn observation(scope: Scope, content: &str, limit: usize) -> Self {
         Self::capture(
@@ -253,7 +264,7 @@ impl Store {
     ) -> Result<View> {
         let item = self.verified(scope, id)?;
         let kind = item.header.kind;
-        if audience < item.header.audience || item.header.audience == Audience::Restricted {
+        if audience < item.header.audience || item.header.audience >= Audience::Verifier {
             return Ok(View {
                 id,
                 kind,
