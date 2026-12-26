@@ -48,7 +48,7 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
         return Ok(Report::complete(
             json!({}),
             json!({"skill":skill.digest("instruction"),"requested":count,"previous":previous,
-        "initial_reviewers":3,"max_reviewers":discovery::REVIEW_LIMIT,"max_requests":discovery::REVIEW_LIMIT+count,"dispatched":false,"on_device_build":discovery::ENABLED}),
+        "initial_reviewers":3,"max_reviewers":discovery::REVIEW_LIMIT,"max_requests":discovery::REVIEW_LIMIT+2*count,"dispatched":false,"on_device_build":discovery::ENABLED}),
             format!("{text}\nUse --on-device to approve this local authoring request."),
         ));
     }
@@ -93,6 +93,16 @@ fn report(d: Discovery) -> Report {
                 inert(&t.expected), inert(&t.checks.join(" · ")), inert(&t.counterexample)
             )
             .unwrap();
+            if let Some(a) = &row.audit {
+                let label = if a.needs_revision {
+                    "Needs revision"
+                } else {
+                    "Independent review"
+                };
+                write!(text, "\n    {label} {}", inert(&a.reason)).unwrap();
+            } else {
+                warnings.push(format!("Test {:02} has no independent review.", i + 1));
+            }
         } else if let Some(issue) = &row.issue {
             writeln!(text, "   {}", inert(issue)).unwrap();
         }
@@ -103,6 +113,12 @@ fn report(d: Discovery) -> Report {
         text,
     );
     response.warnings.extend(warnings);
+    if d.selected()
+        .iter()
+        .any(|r| r.test.is_some() && r.audit.is_none() && r.issue.is_some())
+    {
+        response.status = crate::report::Status::Partial;
+    }
     if d.completed() < d.requested {
         response.status = crate::report::Status::Partial;
         response.warnings.push(

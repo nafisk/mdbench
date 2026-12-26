@@ -26,11 +26,22 @@ private struct TestDraft: Encodable {
     @Guide(description: "A plausible wrong answer and why it fails") var counterexample: String
 }
 
+@Generable
+private struct Audit: Encodable {
+    var needs_revision: Bool
+    @Guide(description: "One concrete finding grounded in the supplied evidence. Include a repair if needed.")
+    var reason: String
+}
+
 // Each call owns one session. There is no shared transcript or tool access.
-private func generate(_ instructions: String, _ prompt: String, _ draft: Bool) async throws -> Data {
+private func generate(_ instructions: String, _ prompt: String, _ stage: UInt8) async throws -> Data {
     let session = LanguageModelSession(model: SystemLanguageModel.default, tools: [], instructions: instructions)
     let options = GenerationOptions(temperature: 0.4, maximumResponseTokens: 1600)
-    if draft {
+    if stage == 2 {
+        let answer = try await session.respond(to: prompt, generating: Audit.self, options: options)
+        return try JSONEncoder().encode(answer.content)
+    }
+    if stage == 1 {
         let answer = try await session.respond(to: prompt, generating: TestDraft.self, options: options)
         return try JSONEncoder().encode(answer.content)
     }
@@ -47,7 +58,7 @@ private final class Reply: @unchecked Sendable {
 
 @_cdecl("mdbench_generate")
 public func runModel(_ policy: UnsafePointer<CChar>, _ data: UnsafePointer<CChar>,
-                     _ draft: Bool, _ buffer: UnsafeMutablePointer<UInt8>, _ capacity: Int,
+                     _ stage: UInt8, _ buffer: UnsafeMutablePointer<UInt8>, _ capacity: Int,
                      _ stopped: @convention(c) (UnsafeRawPointer) -> Bool,
                      _ context: UnsafeRawPointer) -> Int {
     guard SystemLanguageModel.default.isAvailable else { return -1 }
@@ -57,7 +68,7 @@ public func runModel(_ policy: UnsafePointer<CChar>, _ data: UnsafePointer<CChar
     let job = Task.detached {
         defer { reply.ready.signal() }
         do {
-            reply.data = try await generate(instructions, prompt, draft)
+            reply.data = try await generate(instructions, prompt, stage)
         } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
             reply.error = -5
         } catch LanguageModelSession.GenerationError.refusal,

@@ -13,6 +13,7 @@ mod model;
 pub use model::ENABLED;
 
 const REVIEW: &str = include_str!("../../policies/skill-review.md");
+const AUDIT: &str = include_str!("../../policies/test-review.md");
 const AUTHOR: &str = include_str!("../../policies/test-drafting.md");
 const FOLLOW_UP: &str = include_str!("../../policies/next-review.md");
 const INITIAL: usize = 3;
@@ -88,11 +89,20 @@ impl Test {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Audit {
+    pub needs_revision: bool,
+    pub reason: String,
+}
+
+#[derive(Serialize, Deserialize)]
 pub struct Ranked {
     pub idea: Idea,
     pub reviewers: BTreeSet<String>,
     pub priority: u8,
     pub test: Option<Test>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit: Option<Audit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<String>,
 }
@@ -180,6 +190,7 @@ fn rank(reviews: &BTreeMap<String, Vec<Idea>>, previous: &[Ranked]) -> Vec<Ranke
                     priority: base(idea),
                     reviewers: BTreeSet::from([role.clone()]),
                     test: None,
+                    audit: None,
                     issue: None,
                 })
             }
@@ -209,20 +220,28 @@ fn invalid() -> Problem {
     )
 }
 
-type Generate = fn(&str, &str, bool, &AtomicBool) -> Result<Vec<u8>>;
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+enum Stage {
+    Review,
+    Draft,
+    Audit,
+}
+
+type Generate = fn(&str, &str, Stage, &AtomicBool) -> Result<Vec<u8>>;
 
 fn ask<T: Serialize + DeserializeOwned>(
     generate: Generate,
     policy: &str,
     prompt: &str,
-    draft: bool,
+    stage: Stage,
     stop: &AtomicBool,
 ) -> Result<T> {
     if stop.load(Ordering::Acquire) {
         return Err(cancelled());
     }
     input::check_text(prompt)?;
-    let bytes = generate(policy, prompt, draft, stop)?;
+    let bytes = generate(policy, prompt, stage, stop)?;
     if stop.load(Ordering::Acquire) {
         return Err(cancelled());
     }
@@ -328,8 +347,8 @@ pub fn preview(skill: &Snapshot, count: usize, previous: Option<ActivityId>) -> 
         .map(|id| format!("\nPrior draft titles from {id}"))
         .unwrap_or_default();
     Ok(format!(
-        "Read the reviewed skill in three fresh Apple on-device sessions. Check gaps with up to two more. Rank and draft up to {count} tests.{prior}\n\nUp to {} local requests · $0\nNo tools, cloud or evaluation\nPrivate drafts need validation.",
-        REVIEW_LIMIT + count
+        "Read the reviewed skill in three fresh Apple on-device sessions. Check gaps with up to two more. Rank, draft and independently review up to {count} tests.{prior}\n\nUp to {} local requests · $0\nNo tools, cloud or evaluation\nPrivate drafts need validation.",
+        REVIEW_LIMIT + 2 * count
     ))
 }
 
@@ -429,6 +448,7 @@ impl Store {
                     &policy,
                     ROLES,
                     AUTHOR,
+                    AUDIT,
                     "ranking-v1",
                     Digest::text(include_str!("discovery/Model.swift")),
                 ))?
@@ -452,7 +472,7 @@ impl Store {
             }
             request.push_str(&focus(&lines, index, &d.ranked, prior));
             progress(index);
-            let review: Review = match ask(generate, &policy, &request, false, stop) {
+            let review: Review = match ask(generate, &policy, &request, Stage::Review, stop) {
                 Err(e) if e.code == "proposal" => Review { ideas: vec![] },
                 result => result?,
             };
@@ -498,7 +518,7 @@ impl Store {
             ));
         }
         for i in 0..d.selected().len() {
-            progress(REVIEW_LIMIT + i);
+            progress(REVIEW_LIMIT + 2 * i);
             let idea = &d.ranked[i].idea;
             let request = format!(
                 "Behavior to test: {}\nTypical error: {}\nConsequence: {}\nRelevant rule: {}\n\nSkill for context only\n{}\n\nDesign an original practical exercise testing the chosen behavior in this skill's domain. Include the full starting material.",
@@ -508,37 +528,41 @@ impl Store {
                 idea.quote,
                 skill.markdown()
             );
-            let result = ask(generate, AUTHOR, &request, true, stop).and_then(|test: Test| {
-                if ![
-                    &test.task,
-                    &test.setup,
-                    &test.expected,
-                    &test.counterexample,
-                ]
-                .into_iter()
-                .chain(&test.checks)
-                .all(|s| filled(s))
-                    || test
-                        .checks
-                        .iter()
-                        .map(|s| normalized(s))
-                        .collect::<BTreeSet<_>>()
-                        .len()
-                        != 3
-                    || d.selected()
-                        .iter()
-                        .filter_map(|r| r.test.as_ref())
-                        .any(|t| {
-                            normalized(&t.task) == normalized(&test.task)
-                                && normalized(&t.setup) == normalized(&test.setup)
-                        })
-                {
-                    return Err(invalid());
-                }
-                Ok(test)
-            });
+            let result =
+                ask(generate, AUTHOR, &request, Stage::Draft, stop).and_then(|test: Test| {
+                    if ![
+                        &test.task,
+                        &test.setup,
+                        &test.expected,
+                        &test.counterexample,
+                    ]
+                    .into_iter()
+                    .chain(&test.checks)
+                    .all(|s| filled(s))
+                        || test
+                            .checks
+                            .iter()
+                            .map(|s| normalized(s))
+                            .collect::<BTreeSet<_>>()
+                            .len()
+                            != 3
+                        || d.selected()
+                            .iter()
+                            .filter_map(|r| r.test.as_ref())
+                            .any(|t| {
+                                normalized(&t.task) == normalized(&test.task)
+                                    && normalized(&t.setup) == normalized(&test.setup)
+                            })
+                    {
+                        return Err(invalid());
+                    }
+                    Ok(test)
+                });
             match result {
-                Ok(test) => d.ranked[i].test = Some(test),
+                Ok(test) => {
+                    d.ranked[i].test = Some(test);
+                    d.ranked[i].issue = Some("Independent review unfinished.".into());
+                }
                 Err(e) if matches!(e.code, "declined" | "generation") => {
                     d.ranked[i].issue = Some(e.message)
                 }
@@ -546,6 +570,29 @@ impl Store {
                     d.ranked[i].issue = Some("Rejected response. Review the proposal.".into())
                 }
                 Err(e) => return Err(e),
+            }
+            self.save_discovery(&d)?;
+            let Some(test) = &d.ranked[i].test else {
+                continue;
+            };
+            progress(REVIEW_LIMIT + 2 * i + 1);
+            let request = store::encode(&serde_json::json!({
+                "rule": d.ranked[i].idea.quote,
+                "test": test,
+            }))?;
+            let result: Result<Audit> = ask(generate, AUDIT, &request, Stage::Audit, stop);
+            match result {
+                Ok(a) if filled(&a.reason) => {
+                    d.ranked[i].audit = Some(a);
+                    d.ranked[i].issue = None;
+                }
+                Err(e) if !matches!(e.code, "declined" | "generation" | "proposal" | "context") => {
+                    return Err(e);
+                }
+                _ => {
+                    d.ranked[i].issue =
+                        Some("Independent review unavailable. Check this draft manually.".into())
+                }
             }
             self.save_discovery(&d)?;
         }

@@ -38,11 +38,13 @@ impl Panel {
                 } else if n < discovery::REVIEW_LIMIT {
                     f.line("Checking coverage gaps…")
                 } else {
-                    f.line(&format!(
-                        "Drafting tests   {}/{}",
-                        n + 1 - discovery::REVIEW_LIMIT,
-                        total
-                    ))
+                    let step = n - discovery::REVIEW_LIMIT;
+                    let label = if step.is_multiple_of(2) {
+                        "Drafting"
+                    } else {
+                        "Checking"
+                    };
+                    f.line(&format!("{label} test   {}/{}", step / 2 + 1, total))
                 }
                 f.footer("Esc Stop and keep saved work")
             }
@@ -66,7 +68,12 @@ impl Panel {
                 for (index, r) in selected.iter().enumerate().skip(start).take(visible) {
                     let mark = if index == *row { ">" } else { " " };
                     let label = if r.test.is_some() {
-                        format!("P {}", r.priority)
+                        let note = match &r.audit {
+                            Some(a) if a.needs_revision => "Edit · ",
+                            None => "Unchecked · ",
+                            _ => "",
+                        };
+                        format!("{note}P {}", r.priority)
                     } else if r.issue.is_some() {
                         "Incomplete".into()
                     } else {
@@ -193,6 +200,17 @@ impl Screen {
                                 idea.frequency
                             )
                         };
+                        let body = match &r.audit {
+                            Some(a) => {
+                                let title = if a.needs_revision {
+                                    "Needs revision"
+                                } else {
+                                    "Independent review"
+                                };
+                                format!("{title}\n{}\n\n{body}", a.reason)
+                            }
+                            None => body,
+                        };
                         let reason = r
                             .issue
                             .as_deref()
@@ -234,7 +252,7 @@ mod tests {
         state.propose_discovery(skill, 10, None);
         attach(&app, state, true);
         assert!(app.text().contains(">  Cancel"));
-        assert!(app.text().contains("15 local requests"));
+        assert!(app.text().contains("25 local requests"));
         app.press("enter");
         assert!(app.text().contains("New evaluation"));
     }

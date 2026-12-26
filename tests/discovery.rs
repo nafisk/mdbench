@@ -33,8 +33,8 @@ fn preview_is_local_and_restricted_jobs_cannot_start_the_model() {
     assert_eq!(exit, 0);
     assert_eq!(r["data"]["dispatched"], false);
     assert_eq!(r["data"]["requested"], 10);
-    assert_eq!(r["data"]["max_requests"], 15);
-    assert_eq!(invoke(&["--tests", "3"]).1["data"]["max_requests"], 8);
+    assert_eq!(r["data"]["max_requests"], 25);
+    assert_eq!(invoke(&["--tests", "3"]).1["data"]["max_requests"], 11);
     assert_eq!(
         invoke(&["--on-device"]).1["errors"][0]["code"],
         "restricted_job"
