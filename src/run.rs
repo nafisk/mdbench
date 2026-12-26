@@ -1,4 +1,6 @@
 //! One deliberate approval freezes every condition and trial before the first reservation.
+#[path = "grade_set.rs"]
+pub mod grade_set;
 mod inspect;
 #[path = "recovery.rs"]
 pub mod recovery;
@@ -13,7 +15,7 @@ use crate::{
     runtime,
     store::{self, Record, Run, Store},
 };
-pub use inspect::{AttemptView, RunView, TestView, TrialView};
+pub use inspect::{AttemptView, JudgeAttempt, RunView, TestView, TrialView};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use std::fs::File;
@@ -126,10 +128,16 @@ impl Store {
         let mut stmt = self
             .db
             .prepare("SELECT run_id FROM request_runs WHERE request_id=?1 ORDER BY position")?;
-        let runs = stmt
+        let mut runs = stmt
             .query_map([key.to_string()], |r| r.get::<_, String>(0))?
             .map(|r| r?.parse().map_err(|_| store::Error::Corrupt))
             .collect::<store::Result<Vec<_>>>()?;
+        let plan = plan.parse().map_err(|_| store::Error::Corrupt)?;
+        if runs.is_empty()
+            && let Some(spec) = self.review(plan)?.regrade
+        {
+            runs.push(spec.run)
+        }
         let occupancy: Option<(i64, i64)> = self
             .db
             .query_row(
@@ -142,7 +150,7 @@ impl Store {
             capacity: occupancy.map(|v| v.0),
             peak: occupancy.map(|v| v.1),
             request: key,
-            plan: plan.parse().map_err(|_| store::Error::Corrupt)?,
+            plan,
             runs,
             status,
             reason,
@@ -183,7 +191,7 @@ impl Store {
         }
         let review = self.review(launch.plan)?;
         let candidate = &review.candidate;
-        if !runtime::supports(&review) {
+        if review.regrade.is_some() || !runtime::supports(&review) {
             return Err(Problem::invalid(
                 "profile",
                 "Use the pinned offline simulation profile.",
@@ -327,6 +335,9 @@ impl Store {
         };
         self.db.busy_timeout(std::time::Duration::from_secs(5))?;
         let key = request_id(launch.key)?;
+        if let Some(spec) = self.review(launch.plan)?.regrade {
+            return self.regrade(launch, key, control, &spec);
+        }
         let Some((_lock, work)) = self.freeze(launch, key)? else {
             return self.receipt(key);
         };

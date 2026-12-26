@@ -508,3 +508,16 @@ All 146 tests passed. Forced log growth paused new work while a Stop transaction
 - `cargo test --locked --offline --lib -- store::tests run::recovery`
 - `cargo test --locked --offline --test offline interrupt_checkpoints`
 - `for i in 1 2 3; do cargo test --locked --offline --test admission concurrent_processes; done`
+
+## T33
+
+Keep regrades separate · 2026-12-26 · Criteria 4.2, 5.6, 6.5, 6.6, 7.4, 7.10
+
+150 tests passed. An edited draft retained the original run and its 9/10 result. Two concurrent regrade keys and a repeat after a lower 6/10 used one derived judgment and one zero-cost receipt. Changing retry and byte ceilings under a new approval reused that result. A partial set showed nine of ten without borrowing a grade. Corrupting a starter blocked verifier replay while a judge-only review still worked. A damaged patch stopped grading. Terminal judge failures retained a reason and could not be retried for points.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test judging`
+
+**Limitations** Regrading runs only on the two recorded offline judges for the supported patch rubric. Native measurements retain their supplied policy and scale. Older reviews need an intact pack to authenticate criteria.

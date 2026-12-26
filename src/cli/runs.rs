@@ -91,12 +91,16 @@ fn receipt_report(db: &Store, receipt: Receipt, replay_status: bool) -> Result<R
     }
     let mut text = format!("Simulation · {}", receipt.status);
     let mut results = vec![];
+    let selected = db.review(receipt.plan)?.regrade.map(|r| r.id);
+    if let Some(set) = selected {
+        write!(text, "\nGrade set {set}").unwrap();
+    }
     for id in &receipt.runs {
-        let view = db.inspect(*id, None)?;
+        let view = db.inspect_set(*id, None, selected)?;
         write!(text, "\nRun {}  {id}\n{}", view.number, summary(&view)).unwrap();
         results.push(view);
     }
-    let ids = json!({"plan":receipt.plan,"request":receipt.request,"runs":receipt.runs});
+    let ids = json!({"grade_set":selected,"plan":receipt.plan,"request":receipt.request,"runs":receipt.runs});
     let mut response = Report::complete(
         ids,
         json!({"receipt":receipt,"results":results,"simulated":true}),
@@ -154,6 +158,12 @@ pub(super) fn list() -> Result<Report> {
 
 use rusqlite::OptionalExtension;
 fn summary(view: &crate::run::RunView) -> String {
+    if view.policy != crate::metrics::Policy::TenPoint {
+        return format!(
+            "Native results  {}",
+            inert(&json!(view.measurements).to_string())
+        );
+    }
     let mut body = String::new();
     for (i, case) in view.cases.iter().enumerate() {
         writeln!(
@@ -183,6 +193,11 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
         return Err(usage());
     };
     let index = |s: &str| draft::count(s).map_err(select_error);
+    let (set, flags) = match flags {
+        ["--grade-set", "original", rest @ ..] => (None, rest),
+        ["--grade-set", id, rest @ ..] => (Some(id.parse().map_err(|_| usage())?), rest),
+        _ => (None, flags),
+    };
     let focus = match flags {
         [] => None,
         ["--case", n] => Some((index(n)?, 1)),
@@ -191,13 +206,28 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
     };
     let db = history()?;
     let id = db.resolve_run(name)?;
-    let view = db.inspect(id, focus)?;
+    let view = db.inspect_set(id, focus, set)?;
     let mut text = format!(
         "Simulation · run {} · {}\n{}",
         view.number,
         view.status,
         summary(&view)
     );
+    let sets = db
+        .db
+        .prepare("SELECT id FROM grade_sets WHERE run_id=?1 ORDER BY rowid")?
+        .query_map([id.to_string()], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if let Some(set) = set {
+        write!(text, "\nGrade set {set}").unwrap();
+    } else if !sets.is_empty() {
+        write!(
+            text,
+            "\nOriginal grades · available sets {}",
+            sets.join(", ")
+        )
+        .unwrap();
+    }
     if let Some((n, r)) = focus {
         let trial = &view.cases[n - 1].trials[r - 1];
         write!(
@@ -250,7 +280,8 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
     }
     let mut data = serde_json::to_value(&view).map_err(|_| store::Error::Corrupt)?;
     data["notices"] = Value::Array(notices);
-    if view.status != "complete" {
+    data["grade_sets"] = json!(sets);
+    if set.is_none() && view.status != "complete" {
         let progress = db.recovery(id)?;
         let amount = outstanding(&progress)?;
         write!(

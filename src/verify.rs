@@ -160,7 +160,13 @@ pub(crate) fn apply(
     for (check, decision) in case.checks.iter().zip(&mut decisions) {
         decision.locked = check.improvement && locked;
         if decision.locked {
-            decision.explanation = Some(format!("Requires {unmet}."));
+            let mut explanation = decision
+                .explanation
+                .take()
+                .map(|r| format!("{r} "))
+                .unwrap_or_default();
+            explanation.push_str(&format!("Requires {unmet}."));
+            decision.explanation = Some(explanation);
         }
         decision.points = if check.improvement {
             u8::from(*extras.next()? == crate::score::Bonus::Earned)

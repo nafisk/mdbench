@@ -201,13 +201,22 @@ impl Store {
         local: Option<&Root>,
         time: i64,
     ) -> Result<Review> {
-        self.check_owner(request)?;
         let scope = self.authority(request)?;
         let frozen:bool=self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM run_bindings WHERE run_id=?1 AND plan=?2 AND condition=?3)",
             params![request.run.to_string(),request.plan.to_string(),request.condition as i64],|r|r.get(0))?;
         let review =
             self.check_revision(request.plan, request.approval, &scope, time, local, frozen)?;
+        if let Some(spec) = &review.regrade {
+            if request.phase != Phase::Judging
+                || request.run != spec.run
+                || !self.regrade_owner(request, spec)?
+            {
+                return Err(Error::InvalidSlot);
+            }
+        } else {
+            self.check_owner(request)?;
+        }
         let c = &review.candidate;
         if request.condition >= c.conditions().len()
             || !(1..=c.repetitions()).contains(&request.repetition)
@@ -228,14 +237,7 @@ impl Store {
             Phase::Execution => (&settings.execution, String::new()),
             Phase::Judging => {
                 let judge = settings.judge.as_ref().ok_or(Error::InvalidSlot)?;
-                (
-                    judge,
-                    Digest::document(
-                        store::encode(&(judge, &settings.projection, review.candidate.policy()))?
-                            .as_bytes(),
-                    )
-                    .to_string(),
-                )
+                (judge, review.grading_policy()?.to_string())
             }
         };
         if request.phase == Phase::Judging {
@@ -248,7 +250,11 @@ impl Store {
         }
         let maximum = stage.max_cost.ok_or(Error::UnknownTariff)?;
         let run = request.run.to_string();
-        let plan = request.plan.to_string();
+        let plan = review
+            .regrade
+            .as_ref()
+            .map_or(request.plan, |r| r.source)
+            .to_string();
         let key = request.key.to_string();
         let repetition = i64::try_from(request.repetition).map_err(|_| Error::InvalidSlot)?;
         let condition = i64::try_from(request.condition).map_err(|_| Error::InvalidSlot)?;
@@ -337,6 +343,9 @@ impl Store {
         )?;
         if request.phase == Phase::Judging {
             self.bind_judge_input(request, id, &policy)?;
+            if let Some(spec) = &review.regrade {
+                self.check_regrade_input(spec, id)?;
+            }
         }
         store::commit_authority(tx)?;
         Ok(Reservation {

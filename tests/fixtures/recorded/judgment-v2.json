@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "ratings": [
+    {
+      "criterion": "conflict",
+      "met": false,
+      "reason": "The patch guards conflicting values but gives no example showing which error a caller receives.",
+      "quote": "if selected and value != selected:"
+    },
+    {
+      "criterion": "example",
+      "met": false,
+      "reason": "The diff only changes parser logic. No flag-like filename appears in an example.",
+      "quote": "+++ b/export.py"
+    }
+  ]
+}
