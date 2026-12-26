@@ -88,7 +88,7 @@ pub(super) fn list() -> Result<Report> {
             continue;
         };
         let status:Option<String>=db.db.query_row(
-            "SELECT status FROM launch_runs JOIN requests ON requests.id=request_id WHERE run_id=?1",
+            "SELECT status FROM current_runs JOIN requests ON requests.id=request_id WHERE run_id=?1",
             [row.id.to_string()],|r|r.get(0)).optional()?;
         writeln!(
             text,

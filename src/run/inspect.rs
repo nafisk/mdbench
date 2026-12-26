@@ -125,7 +125,7 @@ impl Store {
         let key = id.to_string();
         let (number, plan, status, reason): (i64, String, String, Option<String>) =
             self.db.query_row(
-                "SELECT h.number,q.plan,q.status,q.reason FROM launch_runs l
+                "SELECT h.number,q.plan,q.status,q.reason FROM current_runs l
              JOIN history h USING(run_id) JOIN requests q ON q.id=l.request_id WHERE l.run_id=?1",
                 [&key],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),

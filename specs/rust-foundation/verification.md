@@ -425,3 +425,17 @@ All 122 tests passed. A real SIGINT during a one-worker run kept finished grades
 - `cargo test --locked --offline --test offline interrupt_checkpoints`
 
 **Limitations** The recorded adapter has only in-process workers. This verifies cooperative shutdown and synthetic late charges. No external provider process or billable request was started.
+
+## T28
+
+Recover jobs after process loss · 2026-12-26 · Criteria 5.5, 5.8, 5.10, 7.5
+
+All 126 tests passed. Killed child coordinators before commit, after handoff commit, after playback and after saving an answer. The OS lock prevented takeover despite a stale heartbeat. A mismatched runtime handle prevented cleanup. Two continuation keys raced for one slot, only one succeeded. The saved answer received a grade with one total execution. Uncertain deliveries retained the synthetic maximum of 5 until a final receipt confirmed 2 exactly once.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib run::recovery`
+- `cargo test --locked --offline --test offline`
+
+**Limitations** The process kills use the local recorded adapter. No remote runtime, billing service or container cleanup was exercised. A missing or replaced lock and a history from another partition fail closed.

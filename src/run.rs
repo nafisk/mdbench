@@ -1,5 +1,7 @@
 //! One deliberate approval freezes every condition and trial before the first reservation.
 mod inspect;
+#[path = "recovery.rs"]
+pub mod recovery;
 mod stop;
 mod workers;
 use crate::{
@@ -14,6 +16,7 @@ use crate::{
 pub use inspect::{AttemptView, RunView, TestView, TrialView};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
+use std::fs::File;
 use std::{sync::atomic::AtomicBool, time::Instant};
 pub(crate) use stop::{Control, interrupt_owner};
 
@@ -101,6 +104,7 @@ impl Receipt {
 }
 
 struct Work {
+    saved: Option<ActivityId>,
     request: Request,
     trial: ActivityId,
 }
@@ -121,7 +125,7 @@ impl Store {
         }
         let mut stmt = self
             .db
-            .prepare("SELECT run_id FROM launch_runs WHERE request_id=?1 ORDER BY position")?;
+            .prepare("SELECT run_id FROM request_runs WHERE request_id=?1 ORDER BY position")?;
         let runs = stmt
             .query_map([key.to_string()], |r| r.get::<_, String>(0))?
             .map(|r| r?.parse().map_err(|_| store::Error::Corrupt))
@@ -145,7 +149,7 @@ impl Store {
         })
     }
 
-    fn freeze(&self, launch: &Launch<'_>, key: Digest) -> Result<Option<Vec<Work>>> {
+    fn freeze(&self, launch: &Launch<'_>, key: Digest) -> Result<Option<(File, Vec<Work>)>> {
         let payload = Digest::document(store::encode(&("run/v1", launch))?.as_bytes()).to_string();
         let key = key.to_string();
         let tx = self.immediate()?;
@@ -227,6 +231,7 @@ impl Store {
                 started
             ],
         )?;
+        let lock = self.register_owner(&tx, launch.plan, &key, owner)?;
         let mut runs = vec![];
         for (i, condition) in candidate.conditions().iter().enumerate() {
             let id = if i == 0 { first } else { activity()? };
@@ -285,12 +290,16 @@ impl Store {
                         "INSERT INTO launch_slots VALUES(?1,?2,?3)",
                         params![trial.to_string(), key, work.len() as i64],
                     )?;
-                    work.push(Work { request, trial });
+                    work.push(Work {
+                        request,
+                        trial,
+                        saved: None,
+                    });
                 }
             }
         }
         tx.commit()?;
-        Ok(Some(work))
+        Ok(Some((lock, work)))
     }
 
     pub fn launch(&mut self, launch: &Launch<'_>) -> Result<Receipt> {
@@ -304,26 +313,23 @@ impl Store {
         };
         self.db.busy_timeout(std::time::Duration::from_secs(5))?;
         let key = request_id(launch.key)?;
-        let Some(work) = self.freeze(launch, key)? else {
+        let Some((_lock, work)) = self.freeze(launch, key)? else {
             return self.receipt(key);
         };
-        let planned = work.len();
+        self.finish_work(key, &work, control)
+    }
+
+    fn finish_work(&mut self, key: Digest, work: &[Work], control: Control<'_>) -> Result<Receipt> {
         let progress = self
-            .schedule(&work, control)
+            .schedule(work, control)
             .unwrap_or_else(|e| workers::Progress {
                 reason: Some(e.message),
                 ..Default::default()
             });
-        let scored = progress.scored;
         let reason = progress.reason;
-        let status = if scored == planned {
-            "complete"
-        } else if scored > 0 {
-            "partial"
-        } else {
-            "failed"
-        };
         let tx = self.write()?;
+        // A continuation can cover fewer slots than the original evaluation.
+        let status = recovery::completion(&tx, key)?;
         if control.cancelled() {
             interrupt_owner(
                 &tx,

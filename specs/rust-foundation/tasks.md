@@ -189,7 +189,7 @@ Design §§4, 6. Make fan-out, cancellation and uncertain charges safe before ad
   - Serialize final lease, stop, grant and quarantine decisions. Commit a durable potentially delivered state before sending. Stop owned workers on timeout or revocation. Prioritize cancellation. Ignore late grades but settle late charges.
   - **Verify** Stop before and after handoff, quarantine an active case and force a timeout. Verify no unauthorized send, retained results and correct unresolved amounts. Ctrl+C checkpoints and returns 130.
 
-- [ ] **T28 · Recover jobs after process loss**
+- [x] **T28 · Recover jobs after process loss** · [Verified](verification.md#t28)
   - **Needs** T27 · **Req** 5.5, 5.8, 5.10, 7.5
   - **Files** `src/recovery.rs`, `src/store.rs`
   - Persist job owners, unique runtime labels and request handles. Require abandoned owner locks before cleanup. Reconcile proven receipts or keep uncertain work blocked. Resume only missing safe stages with renewed authority.

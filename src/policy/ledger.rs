@@ -317,6 +317,15 @@ impl Store {
                 limit
             ],
         )?;
+        tx.execute(
+            "INSERT INTO runtime_handles SELECT ?1,owner,?2,?3 FROM coordinators WHERE owner=?4",
+            params![
+                id.to_string(),
+                format!("mdbench-{}-{id}", request.owner),
+                key,
+                request.owner.to_string()
+            ],
+        )?;
         if request.phase == Phase::Judging {
             self.bind_judge_input(request, id, &policy)?;
         }
