@@ -1190,3 +1190,26 @@ The CLI now identifies stale verifier assets if a recorded regrade loses its env
 - `cargo test --locked --offline --features tui --bin mdbench --test cli --test journey --test offline` passed 39 tests with the pinned OpenTUI library. All seven [terminal scripts](../../docs/verification.md) passed, including panic restoration and parity across 20 answers, 120 checks and two averages.
 
 **Scope** This qualifies the ten fixed maintenance controls and their isolated recheck path. The three authoring extensions and arbitrary solutions are outside this proof. Before admitting measured user grades, support optional diagnostic lines and verify structural improvements. The app still uses recorded responses and the operator test cannot import measured grades. T65 requires separate authorization for provider testing and a bounded real pair.
+
+### T65 local mock
+
+2026-12-26 · Criteria 4.2, 4.7, 5.1, 5.2, 5.8, 7.3
+
+The operator approved only a local mock with a dummy credential. The [diagnostic](../../docs/verification.md#local-codex-client-diagnostic) used the installed macOS arm64 Codex 0.180.0 binary, SHA-256 `80203a1d83c9e8ec14ae4089f33adc3cd0d9df1007498cb129f14b2fe811316c`. Each client had a clean environment, separate temporary home and working directory, read-only tool sandbox and ephemeral session. The outer macOS sandbox denied access to user homes, allowed the designated loopback port and rejected a second port. Each listener closed and each temporary directory was removed. No real provider request, real credential, payment or HP deployment was involved.
+
+| Case | Observation |
+| --- | --- |
+| Baseline | One authenticated POST carried the common instruction and assignment. No conditional skill appeared. |
+| Skill | One POST also carried the skill marker. Both runs saved the expected answer and reported the mock's 12 input and 7 output tokens. Delivery was visible. Use is unknown. |
+| Ambient files | The request included the planted workspace skill name. Its body, description and the planted AGENTS.md instruction stayed out. |
+| HTTP 503 | With both retry settings at zero the client stopped after one POST and wrote no answer. |
+| HTTP 307 | The client made a second authenticated POST to a different path on the same mock. The mock denied it and the client stopped without an answer. |
+| Model mismatch | The client accepted the synthetic response with a different model label. The JSON event stream did not report the changed label. |
+| Invalid answer | Despite a strict schema in the request the client exited successfully and saved `{}`. The Rust contract test rejects this exact value. |
+
+Every request advertised `message_user` despite disabling shell, app, plugin, subagent, image and goal tools. No tool was invoked. No request contained `max_output_tokens`. Synthetic usage is insufficient to prove a billable ceiling. The local client diagnostic and the Rust contract are separate tests. Live dispatch remains blocked pending enforced tool isolation, trusted routing, model and cost receipts, and separate authorization. The earlier Linux qualification covers fixed patch controls only.
+
+- `python3 -IB tests/codex_loopback.py --client "$CODEX_NATIVE_BINARY"` reproduced all seven observations. Supplying `/usr/bin/true` instead failed the pin check before opening a listener.
+- `cargo test --locked --offline --no-default-features --lib -- policy:: runtime::codex` passed 16 tests.
+- `cargo test --locked --offline --no-default-features --test admission --test grants --test review --test headless --test judging` passed 29 tests, including refusal to use a stored grant for a provider.
+- `cargo fmt --all -- --check`, `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings` and the offline OpenTUI build passed.

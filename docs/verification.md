@@ -228,6 +228,33 @@ recorded grades. A recorded regrade with `--reverify` needs the pinned
 environment at both preview and admission. A judge-only regrade can use
 authenticated saved evidence.
 
+## Local Codex client diagnostic
+
+[The loopback test](../tests/codex_loopback.py) exercises the packaged
+macOS arm64 Codex 0.180.0 executable with a synthetic Responses stream.
+It runs only on explicit invocation. Use Python 3.11 or newer and the
+native binary selected by the installed CLI launcher. The test checks
+the binary's SHA-256 before starting a listener.
+
+```sh
+python3 -IB tests/codex_loopback.py --client "$CODEX_NATIVE_BINARY"
+```
+
+Each case starts a new process and a disposable home with a fresh dummy
+credential. The sandbox permits TCP connections only to the mock's
+loopback port. A second listening port must be denied. The mock accepts
+one authenticated request to `/v1/responses` and refuses additional
+requests. It has no provider connection or forwarding option. Only
+synthetic data is used. The test checks listener closure and directory
+removal for each case.
+
+A successful diagnostic **reproduces the observed limitations**. It does
+not enable a provider. See [T65 results](../specs/rust-foundation/verification.md#t65-local-mock)
+for the seven cases. The client can emit a final message even when model or
+schema checks should fail. The separate [Rust contract](#provider-contract)
+rejects such evidence when supplied. There is no live connection between
+that contract and the client.
+
 ## Live provider qualification remains open
 
 A provider setting can be saved for review. The CLI marks an unsupported
@@ -235,13 +262,14 @@ profile as preview only. It cannot obtain a grant, reserve a provider call
 or launch even if a grant row already exists. Only pinned recorded profiles
 can be approved. The nonzero amounts in ledger tests are synthetic.
 
-The [offline checks](#provider-contract) leave the packaged client, effective
-instruction inventory, tool denial, transport controls and real usage
-accounting unverified. The offline host checks cover fixed controls only. A separate
-authorization is needed for credentials and instrumented endpoints. After
-those probes, a separately approved bounded pair would still need receipts
-for resolved model, instruction delivery, observed use or unknown, actual
-usage and reconciled charges. No live pair has run.
+The tested client still advertised a tool and followed a redirect
+within the mock. Before any live qualification, the trusted transport
+must enforce the reviewed destination and per-attempt ceiling, reject
+redirects and verify the resolved model and final schema. The launcher
+must exclude ambient skills and tools. The macOS diagnostic does not
+establish those guarantees for a Linux deployment. Real provider and
+credential use require separate authorization. A bounded real pair
+requires another approval after those checks. No live pair has run.
 
 ## Restricted process rehearsal
 

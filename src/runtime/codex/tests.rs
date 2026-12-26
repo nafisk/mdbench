@@ -101,6 +101,7 @@ fn each_purpose_binds_a_different_final_schema() {
     }
     let r = reviewed(&s, Purpose::Execute);
     for bad in [
+        "{}", // The loopback fixture demonstrates that the CLI can save this verbatim.
         r#"{"stage":"execute","answer":"a","answer":"b"}"#,
         r#"{"stage":"execute","answer":"yes","score":10}"#,
         r#"{"stage":"execute","answer":"\u001b[H"}"#,
