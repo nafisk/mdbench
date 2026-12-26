@@ -64,12 +64,13 @@ impl Fixture {
         };
         db.db
             .execute(
-                "INSERT INTO stage_grants VALUES(?1,?2,?3,?4,0,1,0,0)",
+                "INSERT INTO stage_grants VALUES(?1,?2,?3,?4,0,1,0,0,?5)",
                 params![
                     request.grant.to_string(),
                     plan.to_string(),
                     i64::from(rustix::process::geteuid().as_raw()),
-                    i64::MAX
+                    i64::MAX,
+                    db.partition().unwrap().to_string()
                 ],
             )
             .unwrap();

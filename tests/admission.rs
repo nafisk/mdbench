@@ -28,12 +28,13 @@ fn store(home: &Home) -> Store {
 fn grant(home: &Home, request: &Request, expires: i64) {
     sql(home)
         .execute(
-            "INSERT INTO stage_grants VALUES(?1,?2,?3,?4,2,1,0,0)",
+            "INSERT INTO stage_grants VALUES(?1,?2,?3,?4,2,1,0,0,?5)",
             params![
                 request.grant.to_string(),
                 request.plan.to_string(),
                 i64::from(rustix::process::geteuid().as_raw()),
-                expires
+                expires,
+                store(home).partition().unwrap().to_string()
             ],
         )
         .unwrap();

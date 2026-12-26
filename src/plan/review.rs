@@ -41,6 +41,8 @@ pub struct Review {
     pub capabilities: Capabilities,
     pub settings: Settings,
     pub estimate: Estimate,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_root: Option<Digest>,
     pub files: BTreeMap<String, Digest>,
     pub judged: Vec<String>,
     pub authoring: Option<Digest>,
@@ -103,7 +105,11 @@ impl Store {
         let body = store::encode(draft)?;
         let draft_digest = Digest::document(body.as_bytes());
         let review = Review {
-            schema: 1,
+            schema: 2,
+            input_root: match skill {
+                Skill::Reviewed(snapshot) if !files.is_empty() => snapshot.input_root,
+                _ => None,
+            },
             draft: id,
             draft_digest,
             candidate,
@@ -163,7 +169,7 @@ impl Store {
             |r| r.get(0),
         )?;
         let review: Review = store::decode(&text)?;
-        if review.schema != 1 || review.id()? != plan {
+        if !matches!(review.schema, 1 | 2) || review.id()? != plan {
             return Err(Error::Stale);
         }
         Ok(review)

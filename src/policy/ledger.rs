@@ -131,16 +131,20 @@ impl Charges {
 
 impl Store {
     fn authority(&self, request: &Request) -> Result<Scope> {
+        if super::grant::untrusted_job() {
+            return Err(Error::Permission(Denial::InvalidScope));
+        }
         let (plan, expires_at, revoked, ceiling, permitted): (String, i64, bool, i64, bool) = self
             .db
             .query_row(
                 "SELECT plan,expires,revoked,ceiling,
                 principal=?2 AND CASE ?3 WHEN 'execution' THEN execution ELSE judging END
-             FROM stage_grants WHERE id=?1",
+             FROM stage_grants WHERE id=?1 AND partition=?4",
                 params![
                     request.grant.to_string(),
                     i64::from(rustix::process::geteuid().as_raw()),
-                    request.phase.name()
+                    request.phase.name(),
+                    self.partition()?.to_string()
                 ],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )

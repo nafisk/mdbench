@@ -21,6 +21,20 @@ pub(crate) fn bundled_revision() -> Digest {
         .expect("bundled revision")
 }
 
+pub(crate) fn supports(review: &crate::plan::review::Review) -> bool {
+    let candidate = &review.candidate;
+    let stage = &review.settings.execution;
+    candidate.simulated()
+        && candidate.label() != crate::draft::Label::Modified
+        && candidate.source().revision == bundled_revision()
+        && stage.recipient == "local"
+        && stage.agent == "recorded-v1"
+        && stage.model == "simulation-v1"
+        && stage.max_cost == Some(0)
+        && review.settings.judge.is_none()
+        && review.settings.privileges.is_empty()
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     Store(store::Error),
@@ -192,17 +206,7 @@ impl Store {
         let candidate = &review.candidate;
         let revision = candidate.source().revision;
         let stage = &review.settings.execution;
-        if request.phase != Phase::Execution
-            || !candidate.simulated()
-            || candidate.label() == crate::draft::Label::Modified
-            || revision != bundled_revision()
-            || stage.recipient != "local"
-            || stage.agent != "recorded-v1"
-            || stage.model != "simulation-v1"
-            || stage.max_cost != Some(0)
-            || review.settings.judge.is_some()
-            || !review.settings.privileges.is_empty()
-        {
+        if request.phase != Phase::Execution || !supports(&review) {
             return Err(Error::Unsupported);
         }
         let condition = candidate.conditions()[request.condition];
