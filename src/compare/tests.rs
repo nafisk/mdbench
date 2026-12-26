@@ -48,6 +48,12 @@ fn demo(scores: [u8; 10]) -> RunView {
     };
     let full = Coverage::new(10, 10).unwrap();
     RunView {
+        provenance: crate::run::Provenance {
+            schema_version: None,
+            app_version: None,
+            skill_available: false,
+            observed_use: "unknown".into(),
+        },
         run,
         number: 1,
         plan: pin,

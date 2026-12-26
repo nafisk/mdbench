@@ -26,6 +26,8 @@ mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
 mdbench plan --regrade RUN --settings FILE [--reverify]
 mdbench plan --continue RUN | --reconcile RUN
+mdbench plan --from RUN --rerun | --without-skill
+mdbench plan --from RUN --new-version FILE_OR_DIRECTORY [--accept-name-change]
 mdbench plan --from RUN --skill FILE_OR_DIRECTORY [--tests N]
 mdbench close RUN
 mdbench review PLAN_ID [--json]
@@ -194,6 +196,31 @@ fn select_error(err: draft::Error) -> Problem {
 }
 
 fn plan(args: &[&str]) -> Result<Report> {
+    use crate::run::Replay;
+    if let ["--from", name, action, rest @ ..] = args
+        && matches!(*action, "--rerun" | "--without-skill" | "--new-version")
+    {
+        let mut db = history()?;
+        let parent = db.resolve_run(name)?;
+        let choice = match (*action, rest) {
+            ("--rerun", []) => Replay::Rerun,
+            ("--without-skill", []) => Replay::WithoutSkill,
+            ("--new-version", [path, flags @ ..])
+                if matches!(flags, [] | ["--accept-name-change"]) =>
+            {
+                let Skill::Reviewed(snapshot) = capture(path)? else {
+                    return Err(usage());
+                };
+                Replay::NewVersion {
+                    snapshot,
+                    accept_name_change: !flags.is_empty(),
+                }
+            }
+            _ => return Err(usage()),
+        };
+        let id = db.plan_replay(parent, choice)?;
+        return show_plan(&db, id, false, None);
+    }
     let mut setup = Setup::default();
     let mut parent = None;
     let mut skill = None;
@@ -521,7 +548,13 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
     let ids = json!({"plan":id,"draft":review.draft,"suite":candidate.suite()});
     let data = json!({"review":review,"cases":cases,"inputs":inputs,
         "stale":stale,"workers":draft.setup().workers,"notices":notices,"masked":["skill_contents","private_assets"],"dispatched":false});
-    Ok(Report::complete(ids, data, text))
+    let mut report = Report::complete(ids, data, text);
+    if notices.iter().any(|event| event["action"] == "retired") {
+        let warning =
+            "A saved case is retired. Check the notice and replacement before approving replay.";
+        report.warnings.push(warning.into());
+    }
+    Ok(report)
 }
 
 pub fn run(args: &[OsString]) -> Result<Report> {

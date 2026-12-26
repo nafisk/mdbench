@@ -534,3 +534,16 @@ All 154 tests passed. Reordering the historical fixture still yielded +0.4 overa
 - `cargo test --locked --offline --lib --test offline compare`
 
 **Limitations** The executable compares recorded runs. Native comparisons take reconciled observations and preserve their declared units. Saved plans without a complete comparison record remain inspectable with no delta.
+
+## T35
+
+Replay a skill or replace it · 2026-12-26 · Criteria 1.7, 1.8, 2.6, 7.1, 7.2, 7.3
+
+All 157 tests passed. Moved identical Markdown retained its skill ID. Editing it changed the digest, and deleting the original file and editing the draft did not change rerun inputs. Each approved replay created a fresh linked run with the same two tests and worker limit. Confirmed a renamed skill, separate no-skill delivery, unknown use, version metadata, retirement warnings, quarantine exit 2, readable history and preservation of source-directory exclusions on regrade.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test replay`
+
+**Limitations** The name warning recognizes simple top-level name fields in Markdown front matter. Older runs show unknown application metadata. A recorded answer cannot establish skill use.

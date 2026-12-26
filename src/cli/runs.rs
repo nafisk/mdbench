@@ -213,6 +213,15 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
         view.status,
         summary(&view)
     );
+    text.push_str(if view.provenance.skill_available {
+        if view.provenance.observed_use == "verified" {
+            "\nSkill supplied · use verified"
+        } else {
+            "\nSkill supplied · use unknown"
+        }
+    } else {
+        "\nWithout skill"
+    });
     let sets = db
         .db
         .prepare("SELECT id FROM grade_sets WHERE run_id=?1 ORDER BY rowid")?

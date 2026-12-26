@@ -41,7 +41,16 @@ pub struct TestView {
     pub trials: Vec<TrialView>,
 }
 #[derive(Serialize)]
+pub struct Provenance {
+    pub schema_version: Option<i64>,
+    pub app_version: Option<String>,
+    pub skill_available: bool,
+    pub observed_use: String,
+}
+
+#[derive(Serialize)]
 pub struct RunView {
+    pub provenance: Provenance,
     pub run: Run,
     pub number: i64,
     pub plan: Digest,
@@ -209,6 +218,15 @@ impl Store {
             input::check_text(reason)?;
         }
         let plan = parse(plan)?;
+        let provenance=self.db.query_row(
+            "SELECT schema_version,app_version,skill_available,observed_use FROM run_provenance WHERE run_id=?1",
+            [&key],|r|Ok(Provenance{schema_version:r.get(0)?,app_version:r.get(1)?,skill_available:r.get(2)?,observed_use:r.get(3)?})).optional()?
+            .unwrap_or_else(||Provenance{schema_version:None,app_version:None,skill_available:run.skill.is_some(),observed_use:"unknown".into()});
+        if provenance.skill_available != run.skill.is_some()
+            || (run.simulated && provenance.observed_use == "verified")
+        {
+            return Err(store::Error::Corrupt.into());
+        }
         let review = self.review(plan)?;
         let grading_policy = if let Some(selected) = set {
             let (derived, policy): (String, String) = self
@@ -338,6 +356,7 @@ impl Store {
             case.average = row.average.as_ref().map(|x| results::display(Some(x)));
         }
         Ok(RunView {
+            provenance,
             run,
             number,
             plan,

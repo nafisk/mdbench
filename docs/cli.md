@@ -203,3 +203,24 @@ an unknown control, or differing inputs or grading policies leave both results
 visible with an explanation and no changes. Older plans without frozen
 comparison controls can still be inspected. Separate runs are historical.
 Recorded scores exercise the calculations and say nothing about skill impact.
+
+### Repeat a run or change its skill
+
+```sh
+mdbench plan --from 1 --rerun
+mdbench plan --from 1 --new-version ./revised/SKILL.md
+mdbench plan --from 1 --new-version - < revised.md
+mdbench plan --from 1 --without-skill
+```
+
+Each command prepares a fresh review linked to run 1. Rerun uses the saved
+bytes even when the file moved or the working draft changed. New version reads
+the selected file, directory or pipe once. When the simple top-level `name`
+in Markdown front matter changes, check the source and use
+`--accept-name-change` to acknowledge it. Approval is still required to run.
+
+The suite and settings stay fixed. Moving identical contents keeps the skill
+version. A launch with a fresh request creates a new run. The result records
+the application and schema versions, skill availability and observed use.
+Recorded runs cannot verify use. A retired case carries a warning. A
+quarantined case blocks replay while its prior score remains available.

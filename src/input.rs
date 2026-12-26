@@ -220,6 +220,20 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    /// Only called with content authenticated by Store::reviewed_files.
+    pub(crate) fn restored(
+        mut files: BTreeMap<String, String>,
+        input_root: Option<Digest>,
+    ) -> Result<Self> {
+        let markdown = files.remove("SKILL.md").ok_or(Error::Empty)?;
+        Ok(Self {
+            input_root,
+            source: None,
+            markdown,
+            files,
+        })
+    }
+
     pub fn source(&self) -> Option<&str> {
         self.source.as_deref()
     }
