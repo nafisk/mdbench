@@ -1,0 +1,17 @@
+--- a/import.py
++++ b/import.py
+@@ -1,6 +1,13 @@
+ def restore(rows):
+     winners = {}
++    conflicts = set()
+     for key, revision, name in rows:
+-        if key not in winners or revision >= winners[key][1]:
++        if key not in winners or revision > winners[key][1]:
+             winners[key] = [key, revision, name]
++            conflicts.discard(key)
++        elif revision == winners[key][1] and name != winners[key][2]:
++            return {"conflict": key}
++    for key in winners:
++        if key in conflicts:
++            return {"conflict": key}
+     return list(winners.values())

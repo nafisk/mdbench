@@ -1,0 +1,19 @@
+--- a/import.py
++++ b/import.py
+@@ -1,6 +1,12 @@
+ def restore(rows):
+-    winners = {}
++    groups = {}
+     for key, revision, name in rows:
+-        if key not in winners or revision >= winners[key][1]:
+-            winners[key] = [key, revision, name]
+-    return list(winners.values())
++        groups.setdefault(key, {}).setdefault(revision, set()).add(name)
++    result = []
++    for key, versions in groups.items():
++        latest = max(versions)
++        names = versions[latest]
++        if sum(row[0] == key and row[1] == latest for row in rows) > 1:
++            return {"conflict": key}
++        result.append([key, latest, next(iter(names))])
++    return result

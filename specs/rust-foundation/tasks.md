@@ -67,7 +67,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
   - Read bounded data manifests. Key releases by source and digest. Bind case identity to assignment, transitive assets, starter, environment and immutable image, checks, private references, verifier, metrics and policy. Record terms, upstream IDs and regression, challenge or external track. Guard all captured fields and assets including private references.
   - **Verify** Load colliding IDs from different sources. Mutate each dependency under the same tag. Only dependent cases change. Reject traversal, missing assets, executable declarations, mutable image references and unsupported versions.
 
-- [ ] **T09 · Prove the pack format on conflicting rows**
+- [x] **T09 · Prove the pack format on conflicting rows** · [Verified](verification.md#t09)
   - **Needs** T08 · **Req** 2.3, 3.3, 3.7, 6.3
   - **Files** `packs/cli-maintenance/conflicting-rows/`, `tests/pack.rs`
   - Author the starter, public assignment, three sources, four required checks, two attainable improvements, private variations and control patches. Add a reusable static test for every case. No candidate code runs here. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.

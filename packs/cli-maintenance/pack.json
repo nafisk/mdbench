@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "source": "mdbench/cli-maintenance",
+  "release": "preview-1",
+  "track": "regression",
+  "terms": {
+    "license": "Original mdBench training fixtures for local use",
+    "cache": true,
+    "redistribute": false
+  },
+  "assets": [
+    {
+      "path": "environment.md",
+      "private": false
+    },
+    {
+      "path": "conflicting-rows/task.md",
+      "private": false
+    },
+    {
+      "path": "conflicting-rows/incident.md",
+      "private": false
+    },
+    {
+      "path": "conflicting-rows/contract.md",
+      "private": false
+    },
+    {
+      "path": "conflicting-rows/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "conflicting-rows/import.py",
+      "private": false
+    },
+    {
+      "path": "conflicting-rows/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "conflicting-rows/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "conflicting-rows/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "conflicting-rows/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "conflicting-rows/private/records.json",
+      "private": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "conflicting-rows",
+      "title": "Conflicting rows",
+      "behavior": "Resolve conflicting winners only after all revisions are known",
+      "assignment": "conflicting-rows/task.md",
+      "sources": [
+        "conflicting-rows/incident.md",
+        "conflicting-rows/contract.md",
+        "conflicting-rows/reproduction.json"
+      ],
+      "starter": "conflicting-rows/import.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "newest",
+          "description": "Choose the highest numeric revision per customer, even after a stale conflict.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "repeat",
+          "description": "Collapse identical winners without reporting a conflict.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "conflict",
+          "description": "Reject the entire batch when winning names disagree.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "order",
+          "description": "Keep first-seen order across updates and when choosing which error to report.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "lines",
+          "description": "Include both conflicting source line numbers in the error.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "regression",
+          "description": "Include a runnable doctest for a superseded conflict.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "conflicting-rows/private/reference.patch",
+        "conflicting-rows/private/alternative.patch",
+        "conflicting-rows/private/mistake_a.patch",
+        "conflicting-rows/private/mistake_b.patch",
+        "conflicting-rows/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    }
+  ]
+}
