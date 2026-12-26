@@ -1051,3 +1051,13 @@ Exercised a fixed, restricted macOS producer and trusted local test launcher on 
 - `otool -L target/debug/mdbench-headless`
 
 **Limitations** Blocked for general CI. The checked profile and scope are in docs/verification.md. Separate local installations do not establish physical-host identity. No second host or enforced cross-host allowance partition was available. The launcher remains test-only and unverified environments stay disabled.
+
+### T63 follow-up
+
+2026-12-26 · Criteria 4.7, 5.2, 5.5, 5.7, 5.9
+
+The inert probe now checks the selected engine, full returned ID, unique name, label, local image and marker bind before start, kill and removal. It refuses unexpected privileges, devices, mounts, namespaces, health checks and limits before start. Ambiguous creation or loss of ownership stops automatic removal. No label search or volume deletion is used. Eight mocked tests cover configuration drift, identity changes, duplicate records, timeouts, residual containers and overlapping failures. Three Rust isolation tests and formatting passed. T63 remains blocked pending an approved local Linux engine and image. No engine was invoked or profile enabled.
+
+- `python3 -B tests/oci_probe_test.py`
+- `cargo test --locked --offline --no-default-features --test isolation`
+- `cargo fmt --all -- --check`

@@ -28,7 +28,9 @@ check(os.statvfs('/probe.txt').f_flag & os.ST_RDONLY)
 check(set(os.listdir('/sys/class/net')) == {'lo'})
 check(not P('/var/run/docker.sock').exists())
 check(not P('/run/secrets').exists())
-check('NoNewPrivs:\t1' in P('/proc/self/status').read_text())
+status = dict(s.split(':', 1) for s in P('/proc/self/status').read_text().splitlines())
+check(status['NoNewPrivs'].strip() == '1')
+check(all(int(status[k], 16) == 0 for k in ('CapEff', 'CapPrm', 'CapBnd', 'CapAmb')))
 cg = P('/sys/fs/cgroup')
 check(int((cg/'pids.max').read_text()) == 16)
 check(int((cg/'memory.max').read_text()) == 67108864)
@@ -36,7 +38,8 @@ check(int((cg/'memory.swap.max').read_text()) == 0)
 quota, period = map(int, (cg/'cpu.max').read_text().split())
 check(quota * 2 == period)
 tmp = os.statvfs('/tmp')
-check(tmp.f_blocks * tmp.f_frsize <= 1048576)
+check(0 < tmp.f_blocks * tmp.f_frsize <= 1048576)
+check(all(tmp.f_flag & flag for flag in (os.ST_NODEV, os.ST_NOSUID, os.ST_NOEXEC)))
 P('/tmp/ok').write_text('temporary')
 for name in ('/probe.txt', '/write', '/root/forbidden'):
     try:
@@ -50,15 +53,44 @@ time.sleep(30)
 """
 
 
-def create_args(image, marker, label):
+TMPFS = "rw,noexec,nosuid,nodev,size=1m,mode=1777"
+
+
+def check_isolation(record):
+    cfg, host = record["Config"], record["HostConfig"]
+    require(cfg["User"] == "65534:65534" and not cfg.get("Volumes"), "Unexpected user or volumes")
+    require(cfg["Healthcheck"]["Test"] == ["NONE"], "Image health check enabled")
+    require(record["Path"] == "/usr/bin/python3" and record["Args"] == ["-I", "-B", "-c", PROBE],
+            "Unexpected entrypoint")
+    require(len(record["Mounts"]) == 1 and record["Mounts"][0]["RW"] is False,
+            "Unexpected or writable mount")
+    require(host["ReadonlyRootfs"] is True and host["Privileged"] is False,
+            "Unexpected root filesystem or privileges")
+    require(host["NetworkMode"] == "none" and host["IpcMode"] == "none"
+            and host["CgroupnsMode"] == "private"
+            and all(host[key] in ("", "private") for key in ("PidMode", "UTSMode", "UsernsMode")),
+            "Unexpected namespace")
+    require(not any(host.get(k) for k in ("CapAdd", "Devices", "DeviceRequests", "DeviceCgroupRules",
+                                         "Binds", "VolumesFrom", "PortBindings", "Links")),
+            "Unexpected device, mount or access")
+    require(host["CapDrop"] == ["ALL"] and host["SecurityOpt"] in (
+        ["no-new-privileges"], ["no-new-privileges=true"]), "Missing security controls")
+    require(host["Tmpfs"] == {"/tmp": TMPFS}, "Unexpected temporary storage")
+    for field, value in (("Memory", 67108864), ("MemorySwap", 67108864),
+                         ("PidsLimit", 16), ("NanoCpus", 500000000)):
+        require(type(host.get(field)) is int and host[field] == value, "Unexpected " + field)
+
+
+def create_args(image, marker, name, label):
     require(re.fullmatch(r"sha256:[a-f0-9]{64}", image), "Expected a local image ID")
     require(marker.is_absolute() and "," not in str(marker), "Ambiguous bind source")
     return [
-        "create", "--pull=never", "--label", label, "--network=none",
+        "create", "--pull=never", "--name", name, "--label", label, "--network=none",
+        "--no-healthcheck", "--cgroupns=private",
         "--user=65534:65534", "--read-only", "--cap-drop=ALL",
         "--security-opt=no-new-privileges", "--pids-limit=16", "--cpus=0.5",
         "--memory=64m", "--memory-swap=64m", "--ipc=none",
-        "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=1m,mode=1777",
+        f"--tmpfs=/tmp:{TMPFS}",
         "--mount", f"type=bind,src={marker},dst=/probe.txt,readonly",
         "--entrypoint=/usr/bin/python3", image, "-I", "-B", "-c", PROBE,
     ]
@@ -72,8 +104,9 @@ def probe(engine, socket, engine_id, image):
         marker = root / "input"
         marker.write_text("readonly")
         marker.chmod(0o444)
-        label = "mdbench.probe=" + secrets.token_hex(16)
-        create = create_args(image, marker, label)
+        nonce = secrets.token_hex(16)
+        name = "mdbench-probe-" + nonce
+        create = create_args(image, marker, name, "mdbench.probe=" + nonce)
 
         def docker(*args):
             return subprocess.run(
@@ -83,31 +116,59 @@ def probe(engine, socket, engine_id, image):
                 check=True, timeout=10,
             ).stdout.strip()
 
-        def owned():
-            return docker("ps", "-aq", "--no-trunc", "--filter", "label=" + label).splitlines()
+        def check_host():
+            host = docker("info", "--format", "{{.OSType}} {{.ID}} {{.CgroupVersion}}")
+            require(host == f"linux {engine_id} 2", f"Unexpected engine or cgroups. Inspect {name} manually.")
 
-        host = docker("info", "--format", "{{.OSType}} {{.ID}} {{.CgroupVersion}}")
-        require(host == f"linux {engine_id} 2", "Unexpected engine or cgroups")
-        info = json.loads(docker("image", "inspect", image))[0]
+        owned = False
+
+        def inspect_owned():
+            nonlocal owned
+            # An interrupted or mismatched inspection invalidates any earlier receipt.
+            owned = False
+            check_host()
+            records = json.loads(docker("container", "inspect", cid))
+            require(isinstance(records, list) and len(records) == 1,
+                    f"Ambiguous inspection for {name}. Inspect manually.")
+            record = records[0]
+            require(record["Id"] == cid and record["Name"] == "/" + name
+                    and record["Image"] == image
+                    and record["Config"]["Labels"].get("mdbench.probe") == nonce
+                    and any(m["Type"] == "bind" and m["Source"] == str(marker)
+                            and m["Destination"] == "/probe.txt" for m in record["Mounts"]),
+                    f"Ownership uncertain for {name}. Manual inspection required.")
+            owned = True
+            return record
+
+        check_host()
+        info, = json.loads(docker("image", "inspect", image))
         require(info["Id"] == image and info["Os"] == "linux", "Unexpected image")
         require(not info["Config"].get("Volumes"), "Image adds writable volumes")
-        require(not owned(), "Unexpected prior probe")
+        check_host()
         try:
             cid = docker(*create)
-            require(re.fullmatch("[a-f0-9]{64}", cid) and owned() == [cid], "Ownership mismatch")
+        except subprocess.SubprocessError as exc:
+            raise RuntimeError(f"Creation uncertain for {name}. Inspect manually.") from exc
+        require(re.fullmatch("[a-f0-9]{64}", cid),
+                f"Missing full container ID for {name}. Inspect manually.")
+        try:
+            check_isolation(inspect_owned())
             docker("start", cid)
             deadline = time.monotonic() + 5
             while docker("logs", cid) != "isolated":
                 require(time.monotonic() < deadline, "Probe did not confirm limits")
                 time.sleep(0.1)
+            check_isolation(inspect_owned())
             docker("kill", "--signal=KILL", cid)
             require(docker("wait", cid) == "137", "Unexpected termination")
         finally:
-            for handle in owned():
-                require(re.fullmatch("[a-f0-9]{64}", handle), "Bad probe handle")
-                docker("rm", "--force", "--volumes", handle)
-            require(not owned(), "Cleanup incomplete")
-        print("Inert checks passed for", host, image, "No profile was enabled.")
+            if owned:
+                inspect_owned()
+                docker("rm", "--force", cid)
+                check_host()
+                require(not docker("ps", "-aq", "--no-trunc", "--filter", "id=" + cid),
+                        f"Cleanup incomplete for {name}")
+        print("Inert checks passed for", engine_id, image, "No profile was enabled.")
 
 
 if __name__ == "__main__":
