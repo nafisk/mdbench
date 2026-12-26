@@ -96,6 +96,23 @@ impl Store {
         conditions: Conditions,
         settings: Settings,
     ) -> Result<Digest> {
+        self.plan_authored_workload(
+            id,
+            &Setup {
+                conditions,
+                ..Default::default()
+            },
+            settings,
+        )
+    }
+
+    pub fn plan_authored_workload(
+        &mut self,
+        id: ActivityId,
+        workload: &Setup,
+        settings: Settings,
+    ) -> Result<Digest> {
+        let conditions = workload.conditions;
         let tx = self.immediate()?;
         let d = self.author_draft(id)?;
         let original = self.author_plan(d.original)?.ok_or_else(denied)?;
@@ -105,6 +122,8 @@ impl Store {
             count: d.slots.len(),
             source: Some(pack.manifest().source.clone()),
             conditions,
+            trials: workload.trials,
+            workers: workload.workers,
             ..Default::default()
         };
         let draft = Draft::select(&[&pack], setup, |_, _| true).map_err(|_| denied())?;
@@ -184,5 +203,16 @@ impl Store {
             .query_map([], |r| r.get(0))?
             .map(|r| parse(r?))
             .collect()
+    }
+
+    /// Main only needs counts. Leave the potentially large assignment text on disk.
+    pub fn draft_progress(&self) -> Result<Vec<(ActivityId, u32, u32)>> {
+        if self.schema()? < 22 {
+            return Ok(vec![]);
+        }
+        self.db.prepare("SELECT d.id, count(CASE WHEN s.validation IS NOT NULL AND s.claim IS NULL AND s.proposal IS NULL THEN 1 END), count(s.position)
+           FROM author_drafts d LEFT JOIN author_slots s ON s.draft=d.id GROUP BY d.id ORDER BY d.updated DESC,d.rowid DESC")?
+            .query_map([],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?
+            .map(|r|{let (id,ready,total)=r?;Ok((parse(id)?,ready,total))}).collect()
     }
 }

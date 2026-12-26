@@ -88,7 +88,12 @@ impl Review {
             Panel::List => {
                 let config = self.draft.setup();
                 let count = self.draft.rows().len();
-                f.pair(&self.draft.source().name, &format!("{count} tests"), false);
+                let title = if self.saved.is_some() {
+                    "Saved draft"
+                } else {
+                    &self.draft.source().name
+                };
+                f.pair(title, &format!("{count} tests"), false);
                 f.pair(mode(config.conditions), "Simulation", false);
                 f.line("");
                 let rows = f.height - 7;
@@ -106,12 +111,21 @@ impl Review {
                     .take(rows)
                 {
                     let mark = if i == self.row { ">" } else { " " };
-                    let state = match &row.custom {
-                        Some(c) if c.checks.len() != 4 || c.improvements.len() != 2 => {
-                            "Needs checks"
+                    let state = if let Some(saved) = &self.saved {
+                        let slot = &saved.draft.slots[i];
+                        if saved.issues[i].is_some() {
+                            "Needs review"
+                        } else {
+                            slot.status()
                         }
-                        Some(_) => "Unvalidated",
-                        None => "",
+                    } else {
+                        match &row.custom {
+                            Some(c) if c.checks.len() != 4 || c.improvements.len() != 2 => {
+                                "Needs checks"
+                            }
+                            Some(_) => "Unvalidated",
+                            None => "",
+                        }
                     };
                     f.pair(
                         &format!("{mark}  {:02}  {}", i + 1, row.title),
@@ -120,13 +134,36 @@ impl Review {
                     );
                 }
                 f.line("");
+                if let Some(s) = &self.saved {
+                    let slots = &s.draft.slots;
+                    let ready = slots.iter().filter(|s| s.status() == "Ready").count();
+                    let current = &slots[self.row];
+                    let (hint, keys) = if s.pending.is_some() {
+                        ("Unfinished work", "Z Check worker   Enter Test   Esc Back")
+                    } else if slots.iter().any(|s| s.item.is_none()) {
+                        ("Missing tests", "K Continue   Enter Test   ? Help")
+                    } else if current.proposal.is_some() {
+                        ("Proposed checks", "P Review    E Edit    ? Help")
+                    } else if s.issues[self.row].is_some() {
+                        ("No recorded evidence", "F Restore    E Edit    ? Help")
+                    } else if current.status() == "Needs checks" {
+                        ("Add checks", "P Propose   E Edit    ? Help")
+                    } else if ready < count {
+                        ("Saved", "V Validate   E Edit   ? Help")
+                    } else {
+                        ("Saved", "R Run    Enter Test    ? Help")
+                    };
+                    f.pair(&format!("{ready}/{count} ready"), hint, false);
+                    f.footer(keys);
+                    return;
+                }
                 f.pair(&self.preview(), "S Plan", false);
                 f.footer(if self.frozen {
                     "R Run     Enter Inspect     Esc Back"
                 } else if self.draft.rows().iter().any(|r| r.custom.is_some()) {
                     "E Edit   A Add   D Remove   ? Help"
                 } else {
-                    "R Run   E Edit   A Add   ? Help"
+                    "R Run   G Generate   E Edit   ? Help"
                 });
             }
         }

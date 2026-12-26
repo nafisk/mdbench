@@ -1,6 +1,7 @@
 use super::frame::{Frame, scroll};
 use mdbench::{
     cli,
+    identity::ActivityId,
     store::{self, Summary},
 };
 use opentui::input::KeyCode;
@@ -8,14 +9,30 @@ use opentui::input::KeyCode;
 #[derive(Default)]
 pub(super) struct History {
     rows: Vec<store::Result<Summary>>,
+    drafts: Vec<(ActivityId, String)>,
     pub selected: usize,
     pub error: bool,
 }
 
 impl History {
     pub fn load() -> Self {
-        match cli::history().and_then(|db| Ok(db.history()?)) {
-            Ok(rows) => Self {
+        match cli::history().and_then(|db| {
+            let rows = db.history()?;
+            let drafts = db
+                .draft_progress()?
+                .into_iter()
+                .map(|(id, checked, count)| {
+                    let short = id.to_string();
+                    (
+                        id,
+                        format!("Draft {}   {checked}/{count} ready", &short[..6]),
+                    )
+                })
+                .collect();
+            Ok((rows, drafts))
+        }) {
+            Ok((rows, drafts)) => Self {
+                drafts,
                 selected: usize::from(!rows.is_empty()),
                 rows,
                 error: false,
@@ -31,6 +48,16 @@ impl History {
         self.rows.get(self.selected.checked_sub(1)?)?.as_ref().ok()
     }
 
+    pub fn current_draft(&self) -> Option<ActivityId> {
+        self.drafts
+            .get(self.selected.checked_sub(self.rows.len() + 1)?)
+            .map(|r| r.0)
+    }
+    pub fn select_draft(&mut self, id: ActivityId) {
+        if let Some(i) = self.drafts.iter().position(|r| r.0 == id) {
+            self.selected = self.rows.len() + i + 1
+        }
+    }
     pub fn navigate(&mut self, key: KeyCode, height: usize) {
         let key = match key {
             KeyCode::Tab => KeyCode::Down,
@@ -38,7 +65,7 @@ impl History {
             other => other,
         };
         scroll(key, &mut self.selected, height - 6);
-        self.selected = self.selected.min(self.rows.len());
+        self.selected = self.selected.min(self.rows.len() + self.drafts.len());
     }
 
     pub fn draw(&self, f: &mut Frame) {
@@ -55,6 +82,12 @@ impl History {
             match row {
                 Ok(s) => f.choice(focus, &format!("#{}   {}", s.number, s.title)),
                 Err(_) => f.choice(focus, "Unavailable record"),
+            }
+        }
+        for (index, (_, label)) in self.drafts.iter().enumerate() {
+            let i = self.rows.len() + index;
+            if (start..start + f.height - 6).contains(&i) {
+                f.choice(self.selected == i + 1, label)
             }
         }
         f.footer("Enter Open     N New     Q Quit");

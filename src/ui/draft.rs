@@ -28,6 +28,8 @@ pub(super) enum Action {
 }
 
 enum Change {
+    Reconcile(Digest),
+    Proposal,
     Shrink(usize, Vec<String>),
     Remove,
     Source(Option<String>),
@@ -43,6 +45,7 @@ enum Entry {
 
 mod draw;
 mod edit;
+mod generated;
 use edit::Edit;
 #[cfg(test)]
 mod tests;
@@ -59,6 +62,7 @@ enum Panel {
 
 pub(super) struct Review {
     draft: Draft,
+    saved: Option<generated::Saved>,
     pack: Pack,
     skill: Skill,
     settings: Settings,
@@ -119,6 +123,7 @@ impl Review {
     fn new(draft: Draft, pack: Pack, skill: Skill) -> Self {
         Self {
             draft,
+            saved: None,
             settings: defaults(&pack),
             pack,
             skill,
@@ -198,6 +203,8 @@ impl Review {
                 self.pack = pack;
                 self.changed();
             }
+            Change::Proposal => return self.proposal(true),
+            Change::Reconcile(target) => return self.resolve(target),
             Change::Discard => return Ok(Action::Back),
         }
         Ok(Action::Stay)
@@ -332,7 +339,11 @@ impl Review {
         self.dialog.is_none()
             && matches!(
                 (&self.panel, key),
-                (Panel::List, Char('p' | 'r'))
+                (Panel::List, Char('p' | 'r' | 'g' | 'v' | 'f' | '+' | 'k'))
+                    | (
+                        Panel::Confirm(Change::Proposal | Change::Reconcile(_), _) | Panel::Edit(_),
+                        Enter
+                    )
                     | (
                         Panel::Approve(_)
                             | Panel::Confirm(Change::Source(_), _)
@@ -349,6 +360,9 @@ impl Review {
                 self.dialog = None;
             }
             return Ok(Action::Stay);
+        }
+        if self.saved.is_some() && matches!(self.panel, Panel::List) {
+            return self.saved_key(key, height);
         }
         let cfg = self.draft.setup();
         let item = &self.draft.rows()[self.row];
@@ -369,6 +383,9 @@ impl Review {
                     else {
                         unreachable!()
                     };
+                    if matches!(change, Change::Proposal) && key == Enter {
+                        return self.proposal(yes);
+                    }
                     if yes {
                         return self.change(change);
                     }
@@ -391,6 +408,10 @@ impl Review {
                 Escape => self.panel = Panel::List,
                 Tab | BackTab => form.index = (form.index + if key == Tab { 1 } else { 5 }) % 6,
                 Enter if form.index == 5 => {
+                    if self.saved.is_some() {
+                        let content = form.content();
+                        return self.save_item(content);
+                    }
                     let result = if form.adding {
                         let name = format!("Custom {}", self.draft.revision());
                         self.draft.add(&name, form.content())
@@ -419,11 +440,18 @@ impl Review {
                     *offset = 0;
                 }
                 Left | Right => {
-                    self.row = if key == Left {
+                    let next = if key == Left {
                         self.row.saturating_sub(1)
                     } else {
                         (self.row + 1).min(self.draft.rows().len() - 1)
                     };
+                    if self
+                        .saved
+                        .as_ref()
+                        .is_none_or(|s| s.draft.slots[next].item.is_some())
+                    {
+                        self.row = next;
+                    }
                     *offset = 0;
                 }
                 Char(n @ '1'..='9') if !*expected => {
@@ -476,7 +504,7 @@ impl Review {
                         if self.frozen {
                             "Enter  Test\nS  Frozen plan\nR  Run\nEsc  Back"
                         } else {
-                            "Enter  Test and Expected\nTab  Enter count\n+/-  Change count\nC  Compare mode\nP  Change pack\nA  Add\nE  Edit\nD  Remove\nX  Replace by case ID\nS  Settings\nR  Run\nEsc  Back"
+                            "G  Create recorded draft\nEnter  Test and Expected\nTab  Enter count\n+/-  Change count\nC  Compare mode\nP  Change pack\nA  Add\nE  Edit\nD  Remove\nX  Replace by case ID\nS  Settings\nR  Run\nEsc  Back"
                         },
                     ))
                 }
@@ -485,6 +513,7 @@ impl Review {
                     self.row = self.row.min(self.draft.rows().len() - 1);
                 }
                 _ if self.frozen => {}
+                Char('g') => return self.generate(),
                 Tab => self.panel = Panel::Entry(Entry::Count, Editor::new(cfg.count.to_string())),
                 Char('+' | '-') => self.resize(
                     if key == Char('+') {

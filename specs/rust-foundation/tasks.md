@@ -333,7 +333,7 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
   - Expose generation, suggested checks, validation, draft continuation and reconciliation in scripts. `plan --draft` only previews. Freeze at approved launch in the existing admission transaction.
   - **Verify** Run design §4’s P1–P3 in a headless build. Extend ten to thirteen and repair one failure under pinned instructions. Invalidate only affected checks. Race a P3 edit. No trial without exact approval and no automatic pilot.
 
-- [ ] **T50 · Review generated tests in the terminal**
+- [x] **T50 · Review generated tests in the terminal** · [Verified](verification.md#t50)
   - **Needs** T42, T47, T48 · **Req** 1.6, 3.6, 3.8, 5.4, 9.1
   - **Files** `src/ui/draft.rs`
   - Expose creation, proposed checks, validation and recovery through the existing list. Return to the edited case after each stage.

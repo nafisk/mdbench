@@ -93,7 +93,16 @@ impl Screen {
         } else if let Some((_, dialog)) = &mut self.confirm {
             dialog.draw(&mut f);
         } else if let Some(active) = &self.active {
-            if let Some(r) = &mut self.reader {
+            if active.author.is_some()
+                && let Some(review) = &mut self.review
+            {
+                review.draw(&mut f);
+                f.footer(if active.stop.load(std::sync::atomic::Ordering::Acquire) {
+                    "Stopping…"
+                } else {
+                    "Saving draft…    Ctrl+C Stop"
+                });
+            } else if let Some(r) = &mut self.reader {
                 r.draw(&mut f);
             } else {
                 f.line("Simulation");
@@ -198,6 +207,14 @@ impl Screen {
             }
             return;
         }
+        if self.active.as_ref().is_some_and(|a| a.author.is_some())
+            && let Some(r) = &mut self.review
+        {
+            if !r.browse_active(key, rows.into()) {
+                self.ask_stop()
+            }
+            return;
+        }
         if self.active.is_some() && self.reader.is_none() {
             if key == KeyCode::Escape {
                 self.ask_stop()
@@ -283,6 +300,13 @@ impl Screen {
             }
             KeyCode::Char('n') => self.choosing = true,
             KeyCode::Enter if self.history.selected == 0 => self.choosing = true,
+            KeyCode::Enter if self.history.current_draft().is_some() => {
+                let id = self.history.current_draft().unwrap();
+                self.defer(move || {
+                    let view = draft::Review::authored(&mdbench::cli::history()?, id)?;
+                    Ok(Box::new(move |s| s.review = Some(view)))
+                });
+            }
             KeyCode::Enter => {
                 if let Some(id) = self.history.current().map(|row| row.id) {
                     self.defer(move || {

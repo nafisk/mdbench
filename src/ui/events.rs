@@ -52,15 +52,18 @@ impl Screen {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(super) enum Selection {
     Launch(String),
+    Draft(ActivityId),
     Run(ActivityId, Option<Digest>, Option<(usize, usize)>),
 }
 pub(super) enum Update {
+    Draft(Box<super::draft::Review>),
     Open(Box<Reader>),
     Refresh(Box<RunView>, Vec<context::Member>),
 }
 impl Selection {
     fn read(&self, db: &Store) -> Result<Update> {
         Ok(match self {
+            Self::Draft(id) => Update::Draft(Box::new(super::draft::Review::authored(db, *id)?)),
             Self::Launch(key) => {
                 let request = db.lookup(key)?;
                 let id = request

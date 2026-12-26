@@ -228,6 +228,21 @@ impl Store {
     pub fn simulation_consent(&self, plan: Digest) -> store::Result<Consent> {
         use rusqlite::OptionalExtension;
         let denied = store::Error::UnsafeData;
+        if let Some(draft) = self.author_plan(plan)? {
+            if untrusted_job() {
+                return Err(denied);
+            }
+            let mut policy = self.author_policy(&draft)?;
+            self.check_input_location(&policy)?;
+            policy.expires = ledger::now()
+                .map_err(|_| store::Error::UnsafeData)?
+                .checked_add(3600)
+                .ok_or(denied)?;
+            return Ok(Consent {
+                policy,
+                existing: None,
+            });
+        }
         let review = self.review(plan).map_err(|_| store::Error::Corrupt)?;
         if untrusted_job()
             || review.regrade.as_ref().is_some_and(|g| {
@@ -251,20 +266,7 @@ impl Store {
         };
         self.check_review(plan, plan, &scope, now)
             .map_err(|_| store::Error::UnsafeData)?;
-        let path = std::path::Path::new(self.db.path().ok_or(store::Error::UnsafeLocation)?);
-        for dir in path
-            .ancestors()
-            .skip(1)
-            .take_while(|p| p.parent().is_some())
-        {
-            let root = crate::input::Root::open(dir).map_err(|_| store::Error::UnsafeLocation)?;
-            if policy
-                .input_roots
-                .contains(&root.identity().map_err(|_| store::Error::UnsafeLocation)?)
-            {
-                return Err(store::Error::UnsafeLocation);
-            }
-        }
+        self.check_input_location(&policy)?;
         let prior:Option<(String,i64)>=self.db.query_row(
             "SELECT g.id,g.expires FROM stage_grants g LEFT JOIN judgment_limits j ON j.grant_id=g.id
              WHERE g.plan=?1 AND g.principal=?2 AND g.partition=?3 AND g.expires>?4
@@ -282,5 +284,22 @@ impl Store {
             None
         };
         Ok(Consent { policy, existing })
+    }
+    fn check_input_location(&self, policy: &Policy) -> store::Result<()> {
+        let path = std::path::Path::new(self.db.path().ok_or(store::Error::UnsafeLocation)?);
+        for dir in path
+            .ancestors()
+            .skip(1)
+            .take_while(|p| p.parent().is_some())
+        {
+            let root = crate::input::Root::open(dir).map_err(|_| store::Error::UnsafeLocation)?;
+            if policy
+                .input_roots
+                .contains(&root.identity().map_err(|_| store::Error::UnsafeLocation)?)
+            {
+                return Err(store::Error::UnsafeLocation);
+            }
+        }
+        Ok(())
     }
 }
