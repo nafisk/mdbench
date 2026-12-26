@@ -313,18 +313,23 @@ impl Store {
                 digest.to_string()
             ],
         )?;
-        let state = if outcome.grade.is_some() {
-            "completed"
-        } else {
-            "failed"
+        use crate::policy::settlement::{Disposition, Settlement, settle};
+        let disposition = match (outcome.grade.as_ref(), outcome.capture, outcome.observation) {
+            (Some(_), _, _) => Disposition::Accepted(digest),
+            (_, State::Truncated, _) | (_, _, Some(State::Truncated)) => Disposition::Limit,
+            (_, State::Missing, _) | (_, _, Some(State::Missing)) => Disposition::Missing,
+            _ => Disposition::Malformed,
         };
-        if tx.execute(
-            "UPDATE stage_attempts SET state=?1,charged=0 WHERE id=?2 AND state='sent'",
-            params![state, job],
-        )? != 1
-        {
-            return Err(Error::Stale);
-        }
+        settle(
+            &tx,
+            Settlement {
+                job: scope.job,
+                owner: request.owner,
+                charge: 0,
+                receipt: Digest::text(&format!("recorded/v1/{job}")),
+                disposition,
+            },
+        )?;
         tx.commit()?;
         Ok(outcome)
     }
