@@ -55,7 +55,7 @@ impl Store {
             }
         }
         let cache = m.terms.cache;
-        let tx = self.write()?;
+        let tx = self.admission()?;
         if let Some(expect) = expect_active {
             let active: bool = tx.query_row(
                 "SELECT EXISTS(SELECT 1 FROM active_packs WHERE source=?1)",

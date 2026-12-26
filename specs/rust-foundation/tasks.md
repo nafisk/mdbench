@@ -201,7 +201,7 @@ Design §§4, 6. Make fan-out, cancellation and uncertain charges safe before ad
   - Add `plan --continue`, `--reconcile` and explicit `close` for partial runs. Show unresolved amounts and safe remedies. A changed plan or repetition of finalized work gets a linked run.
   - **Verify** Repeat a cancelled request and recover its exit status. Continue with a fresh request key. A status query cannot resubmit work. Closing a partial run preserves every accepted grade. Reject continuation of the closed run.
 
-- [x] **T30 · Protect history across failures and upgrades** · [Verified](verification.md#t30)
+- [x] **T30 · Protect history across failures and upgrades** · [Verified](verification.md#t30) · [Follow-up](verification.md#t30-follow-up)
   - **Needs** T28 · **Req** 5.8, 7.5, 7.6
   - **Files** `src/store.rs`, `migrations/`, `tests/recovery.rs`
   - Bound checkpoints and WAL growth. Back up before migrations. Isolate damaged records and use read-only recovery on incompatible schemas or integrity failures. Restored histories confer no grants or pending dispatch rights.

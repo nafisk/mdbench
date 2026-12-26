@@ -322,7 +322,7 @@ impl Store {
         let key = request_id(launch.key)?;
         let payload =
             Digest::document(store::encode(&("continue/v1", run, launch))?.as_bytes()).to_string();
-        let tx = self.immediate()?;
+        let tx = self.admission()?;
         if let Some(prior) = tx
             .query_row(
                 "SELECT payload FROM requests WHERE id=?1 AND principal=?2",

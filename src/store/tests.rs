@@ -363,6 +363,15 @@ fn a_pinned_reader_bounds_log_growth_until_checkpoint() {
         }
     }
     assert!((1..50).contains(&wrote));
+    assert_eq!(db.save(&record()), Err(Error::Busy));
+    // The same control transaction used by Stop still acquires a writer.
+    let tx = db.immediate().unwrap();
+    tx.execute(
+        "UPDATE requests SET status='cancelled' WHERE status='active'",
+        [],
+    )
+    .unwrap();
+    commit_authority(tx).unwrap();
     assert!(fs::metadata(home.0.join("history.db-wal")).unwrap().len() < 10 * 1024 * 1024);
     reader.db.execute_batch("ROLLBACK").unwrap();
     db.save(&record()).unwrap();
@@ -385,4 +394,27 @@ fn opening_while_other_handles_close_never_loses_a_sidecar() {
         }
     });
     assert_eq!(home.open().history().unwrap().len(), 40);
+}
+
+#[test]
+fn interrupted_publication_uses_only_the_committed_nonce() {
+    for committed in [false, true] {
+        let home = Home::new();
+        let db = home.open();
+        let path = home.0.join("history.authority");
+        let old = fs::read(&path).unwrap();
+        let tx = db.immediate().unwrap();
+        let _staged = authority::stage(&tx).unwrap();
+        if committed {
+            tx.commit().unwrap()
+        } else {
+            tx.rollback().unwrap()
+        }
+        drop(db);
+        let mut reopened = home.open();
+        assert!(!reopened.read_only());
+        assert_eq!(fs::read(&path).unwrap() != old, committed);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        reopened.save(&record()).unwrap();
+    }
 }

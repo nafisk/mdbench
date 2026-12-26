@@ -495,3 +495,16 @@ Validate mixed judgments · 2026-12-26 · Criteria 3.7, 4.3, 5.1, 5.7, 5.8, 6.2,
 - `cargo test --locked --offline --test judging --test review --test grants`
 
 **Limitations** The opt-in example uses a pinned synthetic patch and response. The grant capped judgment count, with zero money spent. No live judge was used.
+
+### T30 follow-up
+
+2026-12-26 · Criteria 5.8, 7.5, 7.6
+
+All 146 tests passed. Forced log growth paused new work while a Stop transaction still committed. Reopening after interruption before and after the SQLite commit adopted only the matching staged marker. A publication lock fixed a two-process admission race, verified in three additional runs. File mode refresh left valid histories writable. Stale in-place restorations and legacy dispatch remain blocked. A privileged whole-filesystem rollback still requires independent billing authority.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib -- store::tests run::recovery`
+- `cargo test --locked --offline --test offline interrupt_checkpoints`
+- `for i in 1 2 3; do cargo test --locked --offline --test admission concurrent_processes; done`

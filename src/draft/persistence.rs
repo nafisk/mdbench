@@ -64,7 +64,7 @@ impl Store {
         expected: u64,
         edit: Edit,
     ) -> Result<Draft, EditError> {
-        let tx = self.write()?;
+        let tx = self.admission()?;
         let mut draft = load(&tx, id, None)?;
         if draft.revision() != expected {
             return Err(EditError::Stale);
