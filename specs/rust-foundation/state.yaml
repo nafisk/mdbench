@@ -28,5 +28,8 @@ history:
     status: revised
     date: 2026-12-25
     reviewed_commit: e22768f41ed21278dac043757b9637165885a7f0
-    scope: [experimental_validity, consent, isolation, scheduling, recovery, terminal_workflow]
+    reviewers:
+      - {model: astra, effort: ultra, completed: 3}
+      - {model: neon, effort: xhigh, completed: 3}
+    scope: [experimental_validity, consent, isolation, scheduling, recovery, terminal_workflow, benchmark_fidelity, cli_integration]
 updated: 2026-12-25
