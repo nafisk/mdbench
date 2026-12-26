@@ -1,4 +1,5 @@
 //! Explicit operation and disclosure bounds. A review ID by itself grants nothing.
+pub mod ledger;
 use crate::{identity::Digest, plan::Candidate};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -128,8 +129,10 @@ impl Settings {
         {
             return Err(Denial::InvalidScope);
         }
-        let attempts =
-            |n: usize, retries: u32| n.checked_mul(retries as usize + 1).ok_or(Denial::Overflow);
+        let attempts = |n: usize, retries: u32| {
+            let limit = (retries as usize).checked_add(1).ok_or(Denial::Overflow)?;
+            n.checked_mul(limit).ok_or(Denial::Overflow)
+        };
         let execution_attempts = attempts(candidate.slots(), self.execution.retries)?;
         let judge_attempts = match (&self.judge, &self.projection) {
             (None, None) if judged_cases == 0 => 0,

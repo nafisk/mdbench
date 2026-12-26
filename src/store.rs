@@ -20,6 +20,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/002_registry.sql"),
     include_str!("../migrations/003_plans.sql"),
     include_str!("../migrations/004_case_assets.sql"),
+    include_str!("../migrations/005_attempts.sql"),
 ];
 const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;
@@ -219,6 +220,17 @@ impl Store {
         self.read_only
     }
 
+    // Shared borrowing lets read-side invariants run on the same locked connection.
+    // SQLite rejects nesting. Dropping the transaction rolls back on any error.
+    pub(crate) fn immediate(&self) -> Result<rusqlite::Transaction<'_>> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        Ok(rusqlite::Transaction::new_unchecked(
+            &self.db,
+            TransactionBehavior::Immediate,
+        )?)
+    }
     pub(crate) fn write(&mut self) -> Result<rusqlite::Transaction<'_>> {
         if self.read_only {
             return Err(Error::ReadOnly);
