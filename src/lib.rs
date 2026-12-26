@@ -15,7 +15,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, &'static str> {
             let path = Path::new(arg);
             let commands = [
                 "list", "plan", "run", "show", "compare", "request", "close", "review", "grant",
-                "draft", "pack", "export",
+                "draft", "pack", "export", "import",
             ];
             if path.components().count() > 1
                 || path

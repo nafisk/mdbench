@@ -135,6 +135,33 @@ pub(super) fn list() -> Result<Report> {
             writeln!(text, "Unavailable history entry").unwrap();
             continue;
         };
+        if row.imported {
+            let source = db.imported(row.id);
+            let Ok(Some(saved)) = source else {
+                items.push(json!({"unavailable":true,"number":row.number}));
+                writeln!(text, "{}  Unavailable imported report", row.number).unwrap();
+                continue;
+            };
+            let simulated = saved.document.source.simulated;
+            let mode = match simulated {
+                Some(true) => "simulated",
+                Some(false) => "reported",
+                None => "unknown",
+            };
+            writeln!(
+                text,
+                "{}  {}  {}  {mode}",
+                row.number,
+                row.id,
+                inert(&row.title)
+            )
+            .unwrap();
+            items.push(
+                json!({"id":row.id,"number":row.number,"title":row.title,"started":row.started,
+                "trials":row.trials,"status":"imported","simulated":simulated}),
+            );
+            continue;
+        }
         let status:Option<String>=db.db.query_row(
             "SELECT status FROM current_runs JOIN request_state ON request_state.id=request_id WHERE run_id=?1",
             [row.id.to_string()],|r|r.get(0)).optional()?;
@@ -210,6 +237,49 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
     };
     let db = history()?;
     let id = db.resolve_run(name)?;
+    if let Some(saved) = db.imported(id)? {
+        if set.is_some() {
+            return Err(Problem::invalid(
+                "grade_set",
+                "Only the imported grades are available.",
+            ));
+        }
+        let selected = if let Some((n, r)) = focus {
+            Some(
+                saved
+                    .document
+                    .cases
+                    .get(n - 1)
+                    .and_then(|case| case.trials.get(r - 1))
+                    .ok_or_else(usage)?,
+            )
+        } else {
+            None
+        };
+        let mut text = String::from("Imported · no replay or regrade\n");
+        if let Some(trial) = selected {
+            text.push_str(&serde_json::to_string_pretty(trial).map_err(|_| usage())?);
+        } else {
+            text.push_str(&saved.document.markdown());
+        }
+        for m in &saved.recomputed {
+            write!(
+                text,
+                "\nRecomputed {}  {}",
+                inert(&m.measure.name),
+                json!(m.observation)
+            )
+            .unwrap();
+        }
+        for reason in &saved.reasons {
+            write!(text, "\nNo comparison · {}", inert(reason)).unwrap();
+        }
+        return Ok(Report::complete(
+            json!({"run":id}),
+            json!({"report":saved,"trial":selected,"comparable":saved.comparable(),"replay":false,"regrade":false}),
+            text,
+        ));
+    }
     let view = db.inspect_set(id, focus, set)?;
     let mut text = format!(
         "Simulation · run {} · {}\n{}",
@@ -417,13 +487,33 @@ pub(super) fn compare(args: &[&str]) -> Result<Report> {
     };
     let db = history()?;
     let run = db.resolve_run(name)?;
+    let imported = db.is_import(run)?;
     let against =
         match options.get("--against") {
+            None if imported => {
+                return Err(Problem::invalid(
+                    "baseline",
+                    "Select a local baseline with --against RUN.",
+                ));
+            }
             Some(value) => db.resolve_run(value)?,
             None => db.get(run)?.run.parent.ok_or_else(|| {
                 Problem::invalid("baseline", "Select a baseline with --against RUN.")
             })?,
         };
+    if imported || db.is_import(against)? {
+        let pair = db.compare_reports(
+            run,
+            against,
+            select("--grade-set")?,
+            select("--against-grade-set")?,
+        )?;
+        return Ok(Report::complete(
+            json!({"run":run,"against":against}),
+            json!(pair),
+            pair.text(),
+        ));
+    }
     let result = db.compare(
         run,
         against,

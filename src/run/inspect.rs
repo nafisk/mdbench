@@ -109,7 +109,11 @@ impl Store {
             .parse::<i64>()
             .map_err(|_| Problem::invalid("run", "Choose a run ID or history number."))?;
         let key: String = self.db.query_row(
-            "SELECT run_id FROM history WHERE number=?1",
+            if self.schema()? >= 26 {
+                "SELECT run_id FROM all_history WHERE number=?1"
+            } else {
+                "SELECT run_id FROM history WHERE number=?1"
+            },
             [number],
             |r| r.get(0),
         )?;
@@ -233,6 +237,12 @@ impl Store {
             .is_autocommit()
             .then(|| self.db.unchecked_transaction())
             .transpose()?;
+        if self.is_import(id)? {
+            return Err(Problem::invalid(
+                "imported",
+                "Imported reports have no runnable inputs or private answers. Inspect the saved report with show.",
+            ));
+        }
         let record = self.get(id)?;
         let run = record.run;
         let key = id.to_string();

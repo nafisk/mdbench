@@ -1,0 +1,592 @@
+{
+  "format": "mdbench_report",
+  "schema": 1,
+  "source": {
+    "name": "Editing subset",
+    "adapter": "fixture/v1",
+    "run": "original-34",
+    "revision": "sample-3",
+    "simulated": true
+  },
+  "selection": {
+    "label": "subset",
+    "selected": 12,
+    "total": 86,
+    "filters": {
+      "language": "en",
+      "reference": "https://example.invalid/never-follow"
+    },
+    "excluded": {
+      "test-15": "language"
+    },
+    "repetitions": 1
+  },
+  "status": "partial",
+  "cases": [
+    {
+      "id": "test-01",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 1,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 50,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-02",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 2,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 100,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-03",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 3,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 150,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-04",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 4,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 200,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-05",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 5,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 250,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-06",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 6,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 300,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-07",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 7,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 350,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-08",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 8,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 400,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-09",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 9,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 450,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-10",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "complete",
+              "failure": null,
+              "answer": "withheld"
+            }
+          ],
+          "failure": null,
+          "measurements": [
+            {
+              "measure": {
+                "name": "quality",
+                "unit": "ratio",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 10,
+                  "denominator": 10
+                }
+              }
+            },
+            {
+              "measure": {
+                "name": "latency",
+                "unit": "ms",
+                "rule": null
+              },
+              "observation": {
+                "value": {
+                  "numerator": 500,
+                  "denominator": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test-11",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "failed",
+              "failure": "timeout",
+              "answer": "withheld"
+            }
+          ],
+          "failure": "timeout",
+          "measurements": []
+        }
+      ]
+    },
+    {
+      "id": "test-12",
+      "revision": "r3",
+      "trials": [
+        {
+          "id": "first",
+          "repetition": 1,
+          "attempts": [
+            {
+              "stage": "execution",
+              "id": "attempt-1",
+              "state": "failed",
+              "failure": "verifier error",
+              "answer": "withheld"
+            }
+          ],
+          "failure": "verifier error",
+          "measurements": []
+        }
+      ]
+    }
+  ],
+  "tests": {
+    "observed": 10,
+    "planned": 12
+  },
+  "trials": {
+    "observed": 10,
+    "planned": 12
+  },
+  "reported": [
+    {
+      "measure": {
+        "name": "quality",
+        "unit": "ratio",
+        "rule": null
+      },
+      "observation": {
+        "value": {
+          "numerator": 55,
+          "denominator": 100
+        }
+      }
+    },
+    {
+      "measure": {
+        "name": "latency",
+        "unit": "ms",
+        "rule": null
+      },
+      "observation": {
+        "value": {
+          "numerator": 275,
+          "denominator": 1
+        }
+      }
+    }
+  ],
+  "rounding": {},
+  "omissions": [
+    "Answers withheld by source"
+  ],
+  "limitations": [
+    "No runnable pack or grade evidence"
+  ]
+}

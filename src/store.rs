@@ -43,6 +43,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/023_validation.sql"),
     include_str!("../migrations/024_control_evidence.sql"),
     include_str!("../migrations/025_authored_selections.sql"),
+    include_str!("../migrations/026_reports.sql"),
 ];
 const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;
@@ -125,6 +126,7 @@ impl Record {
 }
 
 pub struct Summary {
+    pub imported: bool,
     pub number: i64,
     pub id: ActivityId,
     pub started: i64,
@@ -521,7 +523,11 @@ impl Store {
             "INSERT INTO evidence VALUES(?1,?2,?3,?4)",
         )?;
         tx.execute(
-            "INSERT INTO history(run_id,started,title,trials) VALUES(?1,?2,?3,?4)",
+            if versions(tx)?.1>=26{
+            "INSERT INTO history(number,run_id,started,title,trials) SELECT number,?1,?2,?3,?4 FROM next_history_number"
+            }else{
+            "INSERT INTO history(run_id,started,title,trials) VALUES(?1,?2,?3,?4)"
+            },
             params![
                 id,
                 run.started,
@@ -578,7 +584,9 @@ impl Store {
 
     /// A broken row does not hide the rest of the local history.
     pub fn history(&self) -> Result<Vec<Result<Summary>>> {
-        let mut stmt=self.db.prepare("SELECT number,run_id,started,title,trials FROM history ORDER BY started DESC,number DESC")?;
+        let mut stmt=self.db.prepare(if self.schema()? >=26 {
+        "SELECT number,run_id,started,title,trials,imported FROM all_history ORDER BY started DESC,number DESC"
+        }else{"SELECT number,run_id,started,title,trials,0 FROM history ORDER BY started DESC,number DESC"})?;
         let mut rows = stmt.query([])?;
         let mut history = Vec::new();
         while let Some(row) = rows.next()? {
@@ -588,6 +596,7 @@ impl Store {
                 let title: String = row.get(3)?;
                 input::check_text(&title).map_err(|_| Error::Corrupt)?;
                 Ok(Summary {
+                    imported: row.get(5)?,
                     number: row.get(0)?,
                     id,
                     started: row.get(2)?,

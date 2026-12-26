@@ -335,3 +335,27 @@ The Markdown view is for reading. Both show simulated status, selection, test an
 coverage, evidence omissions and available controls. Scores are exact fractions.
 Individual retries belong to the same planned trial. Private answers, grading excerpts
 and executable inputs stay local. A public file cannot authorize execution or regrading.
+
+## Inspect a public file offline
+
+```sh
+mdbench import result.json
+mdbench list
+mdbench show 2 --case 1 --trial 1
+mdbench compare 2 --against 1
+mdbench export 2 > copy.json
+```
+
+Use the history numbers printed on your machine. Import accepts the raw export from a
+literal file under the input root. It recognizes `mdbench_report` schema 1, checks the
+size, duplicate keys, sensitive data, stable IDs, membership, trial counts and totals
+before saving. References are inert. Each import gets a fresh local ID while the
+source run ID stays in the document. Imported files cannot start jobs, supply a
+baseline for execution, or regrade answers.
+
+`show --json` keeps supplied totals under `data.report.document.reported` and the
+local calculation under `data.report.recomputed`. Read `data.report.reasons` for
+gaps. Decimal precision is keyed by metric in `rounding` and uses nearest with ties
+away from zero. Unspecified totals are compared exactly. Comparisons depend on the
+disclosed controls. A matching fingerprint checks internal consistency and does
+not authenticate the author. A subset remains a subset even when all its trials ran.

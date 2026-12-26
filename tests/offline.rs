@@ -669,3 +669,96 @@ fn complete_public_rows_reconcile_by_identity_but_conflicts_block_deltas() {
         assert_eq!(bad.recomputed, good.recomputed);
     }
 }
+
+#[test]
+fn subset_round_trips_through_read_only_history() {
+    let h = Home::new();
+    let file = h.0.join("outside.json");
+    fs::write(&file, include_str!("fixtures/reports/subset.json")).unwrap();
+    let saved = h.json(&["import", "outside.json"], "", 0);
+    assert_eq!(saved["ids"]["number"], 1);
+    let raw = h.output(&["export", "1"], "");
+    let doc: Value = serde_json::from_slice(&raw.stdout).unwrap();
+    assert_eq!(doc["selection"]["total"], 86);
+    assert_eq!(doc["selection"]["selected"], 12);
+    assert_eq!(doc["cases"][10]["trials"][0]["failure"], "timeout");
+    assert_eq!(doc["cases"][11]["trials"][0]["failure"], "verifier error");
+    assert_eq!(doc["reported"][1]["measure"]["unit"], "ms");
+    assert_eq!(doc["source"]["simulated"], true);
+    assert_eq!(doc["source"]["run"], "original-34");
+    assert_eq!(doc["omissions"][0], "Answers withheld by source");
+    fs::write(&file, &raw.stdout).unwrap();
+    let second = h.json(&["import", "outside.json", "--format", "mdbench"], "", 0);
+    assert_ne!(saved["ids"]["run"], second["ids"]["run"]);
+    assert_eq!(second["data"], saved["data"]);
+    let show = h.json(&["show", "2"], "", 0);
+    assert_eq!(show["data"]["report"]["document"], doc);
+    assert_eq!(show["data"]["replay"], false);
+    assert_eq!(show["data"]["regrade"], false);
+    assert_eq!(
+        h.json(&["show", "2", "--case", "11"], "", 0)["data"]["trial"]["failure"],
+        "timeout"
+    );
+    assert_eq!(
+        h.json(&["compare", "2", "--against", "1"], "", 0)["data"]["differences"],
+        json!([])
+    );
+    h.json(&["plan", "--from", "2", "--rerun"], "", 2);
+    let list = h.json(&["list"], "", 0);
+    for bad in [
+        "{}",
+        "{\"schema\":1,\"schema\":1}",
+        r#"{"format":"https://example.invalid/"}"#,
+    ] {
+        fs::write(&file, bad).unwrap();
+        h.json(&["import", "outside.json"], "", 2);
+    }
+    h.json(&["import", "https://example.invalid/file"], "", 2);
+    assert_eq!(h.json(&["list"], "", 0), list);
+    let db = rusqlite::Connection::open(h.0.join("history/history.db")).unwrap();
+    db.execute("UPDATE report_snapshots SET body='{}' WHERE number=1", [])
+        .unwrap();
+    assert_eq!(
+        h.json(&["list"], "", 0)["data"]["runs"][1]["unavailable"],
+        true
+    );
+    assert_eq!(h.json(&["show", "2"], "", 0), show);
+    for table in ["stage_attempts", "runs", "active_packs"] {
+        let count: i64 = db
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+}
+
+#[test]
+fn reordered_import_matches_a_local_result_and_conflicting_total_survives_reimport() {
+    let r = Run::new(false, 1048576, "2");
+    let file = r.home.0.join("copy.json");
+    fs::write(&file, include_str!("fixtures/reports/subset.json")).unwrap();
+    r.home.json(&["import", "copy.json"], "", 0);
+    r.home.json(&r.args(), "", 0);
+    let mut doc = r.home.json(&["export", "2"], "", 0)["data"].clone();
+    doc["cases"].as_array_mut().unwrap().reverse();
+    fs::write(&file, doc.to_string()).unwrap();
+    r.home.json(&["import", "copy.json"], "", 0);
+    let pair = r.home.json(&["compare", "3", "--against", "2"], "", 0);
+    assert_eq!(pair["data"]["reasons"], json!([]));
+    assert_eq!(pair["data"]["differences"].as_array().unwrap().len(), 3);
+    assert_eq!(pair["data"]["differences"][0]["change"]["amount"], "0");
+    doc["reported"][0]["observation"]["value"]["numerator"] = json!(317);
+    fs::write(&file, doc.to_string()).unwrap();
+    let conflict = r.home.json(&["import", "copy.json"], "", 0);
+    assert_eq!(conflict["data"]["comparable"], false);
+    fs::write(&file, r.home.output(&["export", "4"], "").stdout).unwrap();
+    assert_eq!(
+        r.home.json(&["import", "copy.json"], "", 0)["data"],
+        conflict["data"]
+    );
+    assert_eq!(
+        r.home.json(&["compare", "5", "--against", "2"], "", 0)["data"]["differences"],
+        json!([])
+    );
+    assert_eq!(r.count("history"), 1);
+    assert_eq!(r.count("stage_attempts"), 2);
+}
