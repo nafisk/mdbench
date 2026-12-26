@@ -107,6 +107,18 @@ impl Store {
         let tx = self.immediate()?;
         let denied = store::Error::UnsafeData;
         let now = ledger::now().map_err(|_| store::Error::UnsafeData)?;
+        if let Some(plan) = self.author_plan(policy.plan)? {
+            let mut expected = self.author_policy(&plan)?;
+            expected.expires = policy.expires;
+            if untrusted_job() || policy != expected || policy.expires <= now {
+                return Err(denied);
+            }
+            let id = ActivityId::new()?;
+            tx.execute("INSERT INTO stage_grants(id,plan,principal,expires,ceiling,execution,judging,partition)
+                VALUES(?1,?2,?3,?4,0,0,0,?5)",params![id.to_string(),policy.plan.to_string(),i64::from(policy.principal),policy.expires,policy.partition.to_string()])?;
+            store::commit_authority(tx)?;
+            return Ok(id);
+        }
         let scope = Scope {
             plan: policy.plan,
             expires_at: policy.expires,

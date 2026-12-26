@@ -291,7 +291,7 @@ fn legacy_recovery_can_check_receipts_but_never_dispatch_the_old_queue() {
     let (mut f, run) = kill_at("saved");
     f.db.db
         .execute_batch(
-            "DROP TRIGGER record_dispatch; DROP TABLE dispatch_log; DROP TABLE comparison_groups; DROP TABLE run_provenance; DROP TABLE revised_grades; DROP TABLE grade_slots; DROP TABLE grade_sets; DROP TABLE judgments; DROP TABLE judgment_limits; DROP TABLE trial_findings; DROP TABLE judge_projections; DROP TABLE verification_summaries; DROP TABLE legacy_owners; DROP TABLE authority_generation; PRAGMA user_version=14;",
+            "DROP TRIGGER interrupt_draft; DROP TABLE author_publications; DROP TABLE author_slots; DROP TABLE draft_attempts; DROP TABLE author_drafts; DROP TABLE author_inputs; DROP TABLE author_plans; DROP TRIGGER record_dispatch; DROP TABLE dispatch_log; DROP TABLE comparison_groups; DROP TABLE run_provenance; DROP TABLE revised_grades; DROP TABLE grade_slots; DROP TABLE grade_sets; DROP TABLE judgments; DROP TABLE judgment_limits; DROP TABLE trial_findings; DROP TABLE judge_projections; DROP TABLE verification_summaries; DROP TABLE legacy_owners; DROP TABLE authority_generation; PRAGMA user_version=14;",
         )
         .unwrap();
     let other = Store::open(&f.dir.join("independent")).unwrap();
