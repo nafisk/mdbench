@@ -1,0 +1,1 @@
+The on-call note suggests that a successful write always drains a line. A captured trace shows a two-byte acknowledgement before a blocked writer. Resuming from the end instead of the acknowledged offset loses data.

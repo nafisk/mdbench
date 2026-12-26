@@ -1,0 +1,8 @@
+--- a/writer.py
++++ b/writer.py
+@@ -9,4 +9,4 @@
+         if quota == 0:
+             return ["blocked", offset]
+-        offset = size
++        offset += min(quota, size - offset)
+     return ["done" if offset == size else "pending", offset]

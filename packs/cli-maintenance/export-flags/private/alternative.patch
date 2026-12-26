@@ -1,0 +1,39 @@
+--- a/export.py
++++ b/export.py
+@@ -1,18 +1,21 @@
+ def parse(args):
+-    selected = None
+-    it = iter(args)
+-    for arg in it:
+-        if arg == "--":
+-            break
+-        if arg == "--format":
+-            value = next(it, None)
+-        elif arg.startswith("--format="):
+-            value = arg[9:]
+-        elif arg in ("--csv", "--json"):
+-            value = arg[2:]
+-        else:
++    modes = set()
++    index = 0
++    while index < len(args) and args[index] != "--":
++        flag, sep, value = args[index].partition("=")
++        index += 1
++        if flag == "--format" and not sep:
++            if index == len(args):
++                return "invalid"
++            value = args[index]
++            index += 1
++        elif flag in {"--csv", "--json"} and not sep:
++            value = flag[2:]
++        elif flag != "--format":
+             return "invalid"
+-        if value not in ("csv", "json"):
++        if value not in {"csv", "json"}:
+             return "invalid"
+-        selected = value
+-    return selected or "json"
++        modes.add(value)
++        if len(modes) > 1:
++            return "conflict"
++    return modes.pop() if modes else "json"

@@ -1,0 +1,14 @@
+--- a/writer.py
++++ b/writer.py
+@@ -1,4 +1,4 @@
+ def drain(job):
+-    size = len(job["payload"].encode("utf-8"))
++    size = len(job["payload"])
+     offset = 0
+     for quota in job["quotas"]:
+@@ -9,4 +9,4 @@
+         if quota == 0:
+             return ["blocked", offset]
+-        offset = size
++        offset += min(quota, size - offset)
+     return ["done" if offset == size else "pending", offset]

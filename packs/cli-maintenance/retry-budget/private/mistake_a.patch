@@ -1,0 +1,9 @@
+--- a/retry.py
++++ b/retry.py
+@@ -4,5 +4,5 @@
+     if job["attempts"] >= job["limit"]:
+         return "exhausted"
+-    if job["cost"] > job["balance"]:
++    if job["cost"] + job["held"] >= job["balance"]:
+         return "budget"
+     if job["delay"] >= job["time_left"]:

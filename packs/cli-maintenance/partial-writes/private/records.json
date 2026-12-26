@@ -1,0 +1,313 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "drain",
+  "examples": [
+    {
+      "id": "short",
+      "category": "defect",
+      "check": "offset",
+      "input": {
+        "payload": "abc",
+        "quotas": [
+          2
+        ]
+      },
+      "expected": [
+        "pending",
+        2
+      ]
+    },
+    {
+      "id": "all",
+      "category": "control",
+      "check": "done",
+      "input": {
+        "payload": "abc",
+        "quotas": [
+          3
+        ]
+      },
+      "expected": [
+        "done",
+        3
+      ]
+    },
+    {
+      "id": "late",
+      "category": "regression",
+      "check": "done",
+      "input": {
+        "payload": "abc",
+        "quotas": [
+          3,
+          0
+        ]
+      },
+      "expected": [
+        "done",
+        3
+      ]
+    },
+    {
+      "id": "less",
+      "category": "below",
+      "check": "offset",
+      "input": {
+        "payload": "abcd",
+        "quotas": [
+          1,
+          2
+        ]
+      },
+      "expected": [
+        "pending",
+        3
+      ]
+    },
+    {
+      "id": "more",
+      "category": "above",
+      "check": "offset",
+      "input": {
+        "payload": "abcd",
+        "quotas": [
+          5
+        ]
+      },
+      "expected": [
+        "done",
+        4
+      ]
+    },
+    {
+      "id": "empty",
+      "category": "control",
+      "check": "done",
+      "input": {
+        "payload": "",
+        "quotas": [
+          0
+        ]
+      },
+      "expected": [
+        "done",
+        0
+      ]
+    },
+    {
+      "id": "blocked",
+      "category": "regression",
+      "check": "busy",
+      "input": {
+        "payload": "abc",
+        "quotas": [
+          1,
+          0,
+          5
+        ]
+      },
+      "expected": [
+        "blocked",
+        1
+      ]
+    },
+    {
+      "id": "split",
+      "category": "unseen",
+      "check": "bytes",
+      "input": {
+        "payload": "é",
+        "quotas": [
+          1,
+          -1,
+          1
+        ]
+      },
+      "expected": [
+        "done",
+        2
+      ]
+    },
+    {
+      "id": "emoji",
+      "category": "unseen",
+      "check": "bytes",
+      "input": {
+        "payload": "🦀!",
+        "quotas": [
+          2,
+          -1,
+          0,
+          1
+        ]
+      },
+      "expected": [
+        "blocked",
+        2
+      ]
+    },
+    {
+      "id": "interrupted",
+      "category": "unseen",
+      "check": "busy",
+      "input": {
+        "payload": "abc",
+        "quotas": [
+          -1,
+          -1
+        ]
+      },
+      "expected": [
+        "pending",
+        0
+      ]
+    },
+    {
+      "id": "none",
+      "category": "control",
+      "check": "done",
+      "input": {
+        "payload": "x",
+        "quotas": []
+      },
+      "expected": [
+        "pending",
+        0
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "One positive acknowledgement is treated as a full write.",
+      "misses": [
+        {
+          "example": "short",
+          "observed": [
+            "done",
+            3
+          ]
+        },
+        {
+          "example": "less",
+          "observed": [
+            "done",
+            4
+          ]
+        },
+        {
+          "example": "blocked",
+          "observed": [
+            "done",
+            3
+          ]
+        },
+        {
+          "example": "emoji",
+          "observed": [
+            "done",
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "partial-writes/private/reference.patch",
+      "explanation": "Track a bounded byte offset and stop on the first backpressure event.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "partial-writes/private/alternative.patch",
+      "explanation": "Consume a memory view of the byte buffer while counting actual slice lengths.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "partial-writes/private/mistake_a.patch",
+      "explanation": "String length counts characters, so offsets can split at the wrong byte.",
+      "misses": [
+        {
+          "example": "split",
+          "observed": [
+            "done",
+            1
+          ]
+        },
+        {
+          "example": "emoji",
+          "observed": [
+            "done",
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "partial-writes/private/mistake_b.patch",
+      "explanation": "Continuing after zero consumes events reserved for the next call.",
+      "misses": [
+        {
+          "example": "blocked",
+          "observed": [
+            "done",
+            3
+          ]
+        },
+        {
+          "example": "emoji",
+          "observed": [
+            "pending",
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "partial-writes/task.md",
+      "sha256": "a6b767dbf703e1210b5a56fd4590d1fda1bac9e5916ff6fc0107dd289409fdaf"
+    },
+    {
+      "path": "partial-writes/incident.md",
+      "sha256": "378c90f5c6802fd7c102819e8cfc6cc41fd0fed45d2e6ee3dddb2eebe1f80045"
+    },
+    {
+      "path": "partial-writes/contract.md",
+      "sha256": "53b6f15ac548be1509ba693b85cef7e33454ddd54065e3a2b5b7aedb6014384c"
+    },
+    {
+      "path": "partial-writes/reproduction.json",
+      "sha256": "bc1007e560b39afa363343a198bd69625e08345134ae27538fdbde212e9524e0"
+    },
+    {
+      "path": "partial-writes/writer.py",
+      "sha256": "a38fccd252ced49a4ae363be3ce03d3cafba334f164103981e542864ec6e4490"
+    },
+    {
+      "path": "partial-writes/private/reference.patch",
+      "sha256": "0ef63dd80ad4894499b693b12c29df674a46278232137efe534ae7be0b27c3d4"
+    },
+    {
+      "path": "partial-writes/private/alternative.patch",
+      "sha256": "6f67f450019f80521a9023ec83ae3cec130c0252b369956cb8ce4f9eace91578"
+    },
+    {
+      "path": "partial-writes/private/mistake_a.patch",
+      "sha256": "63d5c133af065ae656a074f4e91397b5c95dc6ccba3e7dd59fbea3af7c0c470f"
+    },
+    {
+      "path": "partial-writes/private/mistake_b.patch",
+      "sha256": "3860914cc9a57534b35bdb5239f06a9a4584592d51050151a7c7817599349587"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

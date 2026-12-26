@@ -52,9 +52,191 @@
     {
       "path": "conflicting-rows/private/records.json",
       "private": true
+    },
+    {
+      "path": "export-flags/task.md",
+      "private": false
+    },
+    {
+      "path": "export-flags/incident.md",
+      "private": false
+    },
+    {
+      "path": "export-flags/contract.md",
+      "private": false
+    },
+    {
+      "path": "export-flags/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "export-flags/export.py",
+      "private": false
+    },
+    {
+      "path": "export-flags/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "export-flags/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "export-flags/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "export-flags/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "export-flags/private/records.json",
+      "private": true
+    },
+    {
+      "path": "retry-budget/task.md",
+      "private": false
+    },
+    {
+      "path": "retry-budget/incident.md",
+      "private": false
+    },
+    {
+      "path": "retry-budget/contract.md",
+      "private": false
+    },
+    {
+      "path": "retry-budget/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "retry-budget/retry.py",
+      "private": false
+    },
+    {
+      "path": "retry-budget/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "retry-budget/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "retry-budget/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "retry-budget/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "retry-budget/private/records.json",
+      "private": true
+    },
+    {
+      "path": "partial-writes/task.md",
+      "private": false
+    },
+    {
+      "path": "partial-writes/incident.md",
+      "private": false
+    },
+    {
+      "path": "partial-writes/contract.md",
+      "private": false
+    },
+    {
+      "path": "partial-writes/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "partial-writes/writer.py",
+      "private": false
+    },
+    {
+      "path": "partial-writes/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "partial-writes/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "partial-writes/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "partial-writes/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "partial-writes/private/records.json",
+      "private": true
     }
   ],
   "cases": [
+    {
+      "id": "export-flags",
+      "title": "Export flags",
+      "behavior": "Resolve legacy flags and an explicit export format before an option boundary",
+      "assignment": "export-flags/task.md",
+      "sources": [
+        "export-flags/incident.md",
+        "export-flags/contract.md",
+        "export-flags/reproduction.json"
+      ],
+      "starter": "export-flags/export.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "aliases",
+          "description": "Preserve the default, aliases and explicit forms.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "conflict",
+          "description": "Reject incompatible explicit choices while accepting repetitions.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "boundary",
+          "description": "Stop option parsing at the separator.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "errors",
+          "description": "Return the first error, including a missing or empty value.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "iterator",
+          "description": "Consume the argument sequence in one forward pass without copying it.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Supply a doctest for a filename that resembles a flag.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "export-flags/private/reference.patch",
+        "export-flags/private/alternative.patch",
+        "export-flags/private/mistake_a.patch",
+        "export-flags/private/mistake_b.patch",
+        "export-flags/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
     {
       "id": "conflicting-rows",
       "title": "Conflicting rows",
@@ -112,6 +294,130 @@
         "conflicting-rows/private/mistake_a.patch",
         "conflicting-rows/private/mistake_b.patch",
         "conflicting-rows/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "retry-budget",
+      "title": "Retry budget",
+      "behavior": "Admit retryable work against free funds, attempts and the remaining deadline",
+      "assignment": "retry-budget/task.md",
+      "sources": [
+        "retry-budget/incident.md",
+        "retry-budget/contract.md",
+        "retry-budget/reproduction.json"
+      ],
+      "starter": "retry-budget/retry.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "status",
+          "description": "Only retry transient statuses, honoring reason order.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "attempts",
+          "description": "Count completed attempts against the inclusive limit.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "funds",
+          "description": "Subtract holds and allow a cost equal to available funds.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "deadline",
+          "description": "Require positive time after the delay.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "diagnostic",
+          "description": "Document why an unresolved attempt still reserves funds.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Add an executable example for a zero-cost retry.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "retry-budget/private/reference.patch",
+        "retry-budget/private/alternative.patch",
+        "retry-budget/private/mistake_a.patch",
+        "retry-budget/private/mistake_b.patch",
+        "retry-budget/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "partial-writes",
+      "title": "Partial writes",
+      "behavior": "Resume byte-accurate output after short writes, disruptions and backpressure",
+      "assignment": "partial-writes/task.md",
+      "sources": [
+        "partial-writes/incident.md",
+        "partial-writes/contract.md",
+        "partial-writes/reproduction.json"
+      ],
+      "starter": "partial-writes/writer.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "offset",
+          "description": "Advance by acknowledged bytes, capping the final write.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "busy",
+          "description": "Stop on zero, retry interruptions, and keep the prior offset.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "bytes",
+          "description": "Count encoded UTF-8 bytes across character boundaries.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "done",
+          "description": "Distinguish exhaustion from completion and ignore late events.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "space",
+          "description": "Avoid rebuilding the remaining byte string on every event.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Add a doctest for an interruption inside a multibyte character.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "partial-writes/private/reference.patch",
+        "partial-writes/private/alternative.patch",
+        "partial-writes/private/mistake_a.patch",
+        "partial-writes/private/mistake_b.patch",
+        "partial-writes/private/records.json"
       ],
       "verifier": "recorded_v1",
       "policy": "ten_point",

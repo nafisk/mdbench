@@ -1,0 +1,1 @@
+The exporter wrote CSV bytes into a .json target when the scheduler supplied --csv and the caller supplied --format=json. A migration note says the last argument wins. That advice predates the data integrity rule.

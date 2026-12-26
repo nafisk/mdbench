@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "parse",
+  "examples": [
+    {
+      "id": "mixed",
+      "category": "defect",
+      "check": "conflict",
+      "input": [
+        "--csv",
+        "--format=json"
+      ],
+      "expected": "conflict"
+    },
+    {
+      "id": "default",
+      "category": "control",
+      "check": "aliases",
+      "input": [],
+      "expected": "json"
+    },
+    {
+      "id": "alias",
+      "category": "regression",
+      "check": "aliases",
+      "input": [
+        "--csv"
+      ],
+      "expected": "csv"
+    },
+    {
+      "id": "repeat",
+      "category": "control",
+      "check": "conflict",
+      "input": [
+        "--csv",
+        "--format",
+        "csv"
+      ],
+      "expected": "csv"
+    },
+    {
+      "id": "before",
+      "category": "below",
+      "check": "boundary",
+      "input": [
+        "--csv",
+        "--"
+      ],
+      "expected": "csv"
+    },
+    {
+      "id": "after",
+      "category": "above",
+      "check": "boundary",
+      "input": [
+        "--",
+        "--csv"
+      ],
+      "expected": "json"
+    },
+    {
+      "id": "empty",
+      "category": "regression",
+      "check": "errors",
+      "input": [
+        "--format="
+      ],
+      "expected": "invalid"
+    },
+    {
+      "id": "missing",
+      "category": "unseen",
+      "check": "errors",
+      "input": [
+        "--format"
+      ],
+      "expected": "invalid"
+    },
+    {
+      "id": "first",
+      "category": "unseen",
+      "check": "errors",
+      "input": [
+        "--json",
+        "--csv",
+        "--odd"
+      ],
+      "expected": "conflict"
+    },
+    {
+      "id": "tail",
+      "category": "unseen",
+      "check": "boundary",
+      "input": [
+        "--format=csv",
+        "--",
+        "--json"
+      ],
+      "expected": "csv"
+    },
+    {
+      "id": "separator",
+      "category": "unseen",
+      "check": "errors",
+      "input": [
+        "--format",
+        "--",
+        "--csv"
+      ],
+      "expected": "invalid"
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "A later flag silently replaces the earlier choice.",
+      "misses": [
+        {
+          "example": "mixed",
+          "observed": "json"
+        },
+        {
+          "example": "first",
+          "observed": "invalid"
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "export-flags/private/reference.patch",
+      "explanation": "Consume option values from the iterator and reconcile every explicit format.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "export-flags/private/alternative.patch",
+      "explanation": "Scan by position and stop as soon as the set contains two distinct choices.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "export-flags/private/mistake_a.patch",
+      "explanation": "Rejecting repeated flags also rejects equivalent spellings.",
+      "misses": [
+        {
+          "example": "repeat",
+          "observed": "conflict"
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "export-flags/private/mistake_b.patch",
+      "explanation": "Skipping the separator incorrectly interprets filenames as options.",
+      "misses": [
+        {
+          "example": "after",
+          "observed": "csv"
+        },
+        {
+          "example": "tail",
+          "observed": "conflict"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "export-flags/task.md",
+      "sha256": "05c862e71e8c6f7ac3b9de3b75188e2ea76e3efc8d16f489f6cfd9e48e612768"
+    },
+    {
+      "path": "export-flags/incident.md",
+      "sha256": "e82ed26d6e491a338b075c918f872442ccd0bc51d57012886221a7e355b74d41"
+    },
+    {
+      "path": "export-flags/contract.md",
+      "sha256": "a8d4ad896abb8806699261d8bdacda58ce6f671a6e03c6a4e6204dda46e6d44b"
+    },
+    {
+      "path": "export-flags/reproduction.json",
+      "sha256": "cbc1fc5673777c8e4938ffa40e6dcdef947af5bdc88482b9e5e1c029c02627d8"
+    },
+    {
+      "path": "export-flags/export.py",
+      "sha256": "ba18468eabfa1d27aeeb313eef67a769141bb5e2b197072a0a18cbfc4667ca78"
+    },
+    {
+      "path": "export-flags/private/reference.patch",
+      "sha256": "28378d67cf553993f281f157755808830ad771bb3aefb96adbcd6b2fd8b11838"
+    },
+    {
+      "path": "export-flags/private/alternative.patch",
+      "sha256": "b89f609799f424c63b45ba082bf589a8cc705939465822f9e31668cd3856f995"
+    },
+    {
+      "path": "export-flags/private/mistake_a.patch",
+      "sha256": "0f290b17214ceee14c00a9c74d6f9dc3c633a0d1f790fbfc54ce302ab5ef2cf3"
+    },
+    {
+      "path": "export-flags/private/mistake_b.patch",
+      "sha256": "6558340972403ab3555c7c152724fc1128cb95ba65b3296384f827eb023804d8"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

@@ -101,3 +101,66 @@ fn invalid_recorded_evidence_blocks_fixture_activation() {
         assert!(dir.read().recording(id).is_err());
     }
 }
+
+#[test]
+fn altered_public_inputs_and_private_patches_only_invalidate_their_own_case() {
+    let baseline = pack();
+    let dir = Copy::new();
+    for case in &baseline.manifest().cases {
+        for path in [&case.sources[0], &case.private[0]] {
+            let file = dir.0.join(path);
+            let original = fs::read_to_string(&file).unwrap();
+            fs::write(&file, format!("{original}unexpected edit\n")).unwrap();
+            let updated = dir.read();
+            assert_ne!(baseline.revision(), updated.revision());
+            for candidate in &baseline.manifest().cases {
+                let id = &candidate.id;
+                let changed = id == &case.id;
+                assert_eq!(
+                    baseline.case_revision(id) != updated.case_revision(id),
+                    changed,
+                    "{path} -> {id}"
+                );
+                assert_eq!(updated.recording(id).is_err(), changed, "{path} -> {id}");
+            }
+            fs::write(file, original).unwrap();
+        }
+    }
+}
+
+#[test]
+fn every_case_requires_all_categories_and_nine_unique_inputs() {
+    let p = pack();
+    let dir = Copy::new();
+    for case in &p.manifest().cases {
+        let path = format!("{}/private/records.json", case.id);
+        dir.edit(&path, |v| v["examples"].as_array_mut().unwrap().truncate(8));
+        assert!(dir.read().recording(&case.id).is_err());
+        for category in [
+            "defect",
+            "control",
+            "below",
+            "above",
+            "regression",
+            "unseen",
+        ] {
+            dir.edit(&path, |v| {
+                for ex in v["examples"].as_array_mut().unwrap() {
+                    if ex["category"] == category {
+                        ex["category"] = json!(if category == "control" {
+                            "regression"
+                        } else {
+                            "control"
+                        });
+                    }
+                }
+            });
+            assert!(
+                dir.read().recording(&case.id).is_err(),
+                "{} {category}",
+                case.id
+            );
+        }
+        dir.edit(&path, |_| ());
+    }
+}

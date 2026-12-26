@@ -1,0 +1,10 @@
+{
+  "status": 503,
+  "attempts": 1,
+  "limit": 3,
+  "balance": 7,
+  "held": 3,
+  "cost": 5,
+  "delay": 2,
+  "time_left": 10
+}
