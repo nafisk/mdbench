@@ -42,6 +42,7 @@ pub mod store;
 pub mod cli;
 pub mod report;
 
+pub mod judge;
 pub mod run;
 pub mod runtime;
 pub mod scheduler;

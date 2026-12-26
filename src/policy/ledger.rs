@@ -59,6 +59,7 @@ pub enum Error {
     Backoff(i64),
     Receipt,
     MissingAnswer,
+    JudgeLimit,
 }
 type Result<T> = std::result::Result<T, Error>;
 impl From<store::Error> for Error {
@@ -237,6 +238,14 @@ impl Store {
                 )
             }
         };
+        if request.phase == Phase::Judging {
+            let exhausted:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM judgment_limits l WHERE grant_id=?1 AND maximum<=
+                (SELECT count(*) FROM stage_attempts a WHERE a.grant_id=l.grant_id AND stage='judging' AND state!='released'))",
+                [request.grant.to_string()],|r|r.get(0))?;
+            if exhausted {
+                return Err(Error::JudgeLimit);
+            }
+        }
         let maximum = stage.max_cost.ok_or(Error::UnknownTariff)?;
         let run = request.run.to_string();
         let plan = request.plan.to_string();

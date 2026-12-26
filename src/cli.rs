@@ -220,6 +220,7 @@ fn plan(args: &[&str]) -> Result<Report> {
                 setup.source = Some(
                     match value()? {
                         "cli-maintenance" => BUILTIN,
+                        "cli-judged" => crate::judge::SOURCE,
                         name => name,
                     }
                     .to_owned(),
@@ -265,6 +266,7 @@ fn plan(args: &[&str]) -> Result<Report> {
         Some(path) => serde_json::from_str(&read_file(path)?).map_err(|_| {
             Problem::invalid("settings", "Supply a valid stage settings JSON file.")
         })?,
+        None if setup.source.as_deref() == Some(crate::judge::SOURCE) => crate::judge::defaults(),
         None => Settings::default(),
     };
     store::encode(&settings)?;
@@ -277,6 +279,7 @@ fn plan(args: &[&str]) -> Result<Report> {
     let pack = &packs[&draft.source().revision];
     let id = ActivityId::new().map_err(|_| Problem::failed("Could not allocate a draft ID."))?;
     let preview = Preview {
+        capabilities: capabilities(pack),
         parent: parent.map(|run| db.resolve_run(run)).transpose()?,
         ..Preview::default()
     };
@@ -287,9 +290,32 @@ fn plan(args: &[&str]) -> Result<Report> {
 use std::collections::{BTreeMap, BTreeSet};
 type Catalog = (BTreeMap<Digest, Pack>, BTreeMap<Digest, BTreeSet<String>>);
 
+fn capabilities(pack: &Pack) -> crate::plan::Capabilities {
+    let mut caps = crate::plan::Capabilities::recorded();
+    if pack.revision() == crate::judge::revision() {
+        caps.checks.extend([
+            crate::pack::CheckKind::Combined,
+            crate::pack::CheckKind::Judged,
+        ]);
+    }
+    caps
+}
+
 fn catalog(db: &mut Store, setup: &Setup, local: Option<&Root>) -> Result<Catalog> {
     use crate::pack::{Validation, Verifier};
     let mut active = db.installed()?;
+    if setup.source.as_deref() == Some(crate::judge::SOURCE)
+        && !active.iter().any(|p| p.source == crate::judge::SOURCE)
+    {
+        let pack = builtin()?
+            .judged_sample()
+            .map_err(|_| Problem::failed("Check the recorded judge pack."))?;
+        if pack.revision() != crate::judge::revision() {
+            return Err(Problem::failed("Unexpected judge pack revision."));
+        }
+        db.install_pack(&pack)?;
+        active = db.installed()?;
+    }
     if setup.source.as_deref().is_none_or(|s| s == BUILTIN)
         && !active.iter().any(|p| p.source == BUILTIN)
     {
@@ -300,6 +326,9 @@ fn catalog(db: &mut Store, setup: &Setup, local: Option<&Root>) -> Result<Catalo
     let mut packs = BTreeMap::new();
     let mut eligible = BTreeMap::new();
     for entry in active {
+        if setup.source.is_none() && entry.source == crate::judge::SOURCE {
+            continue;
+        }
         if setup.source.as_ref().is_some_and(|s| *s != entry.source) {
             continue;
         }
@@ -314,7 +343,7 @@ fn catalog(db: &mut Store, setup: &Setup, local: Option<&Root>) -> Result<Catalo
             }
         };
         let mut ids = db.auto_eligible(entry.revision)?;
-        let caps = crate::plan::Capabilities::recorded();
+        let caps = capabilities(&pack);
         for case in &pack.manifest().cases {
             if case.validation != Validation::ControlsV1
                 || case.verifier != Verifier::RecordedV1

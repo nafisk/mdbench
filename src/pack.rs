@@ -334,3 +334,31 @@ fn asset_digest(
     cache.insert(path.to_string(), digest);
     Ok(digest)
 }
+
+// This explicit simulation changes two rubric decisions. Pin the resulting
+// release independently so the default deterministic benchmark stays intact.
+impl Pack {
+    pub(crate) fn judged_sample(mut self) -> Result<Self> {
+        if self.revision() != crate::runtime::bundled_revision() {
+            return Err(Error::InvalidCase);
+        }
+        self.manifest.source = crate::judge::SOURCE.into();
+        let case = self
+            .manifest
+            .cases
+            .iter_mut()
+            .find(|c| c.id == "export-flags")
+            .ok_or(Error::InvalidCase)?;
+        for check in &mut case.checks {
+            match check.id.as_str() {
+                "conflict" => check.kind = CheckKind::Combined,
+                "example" => check.kind = CheckKind::Judged,
+                _ => {}
+            }
+        }
+        let text = serde_json::to_string(&self.manifest).map_err(|_| Error::Schema)?;
+        Self::read(&text, None, |name, _| {
+            self.assets.remove(name).ok_or(Error::Dependency)
+        })
+    }
+}

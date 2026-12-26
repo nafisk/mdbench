@@ -21,11 +21,14 @@ enum Step {
     Scored,
     Unscored,
     RetryAt(u64),
+    Grade(ActivityId),
+    JudgeLimit,
 }
 
 fn execute(
     db: &mut Store,
     item: &Work,
+    grading: Option<ActivityId>,
     control: Control<'_>,
     active: &AtomicUsize,
     peak: &AtomicUsize,
@@ -34,7 +37,27 @@ fn execute(
         key: activity()?,
         ..item.request.clone()
     };
+    let grade = |db: &Store, job| {
+        db.deferred_findings(job, item.trial)
+            .map_err(|_| Problem::failed("Cannot verify grading evidence."))
+    };
+    if let Some(job) = grading {
+        let findings = grade(db, job)?.ok_or(store::Error::Missing)?;
+        let used = active.fetch_add(1, Ordering::SeqCst) + 1;
+        peak.fetch_max(used, Ordering::SeqCst);
+        let result = db.judge_saved(&request, findings, control);
+        active.fetch_sub(1, Ordering::SeqCst);
+        return match result {
+            Ok(outcome) if outcome.grade.is_some() => Ok(Step::Scored),
+            Err(runtime::Error::Admission(ledger::Error::JudgeLimit)) => Ok(Step::JudgeLimit),
+            Err(runtime::Error::Stopped(reason)) => Err(Problem::failed(reason)),
+            _ => Ok(Step::Unscored),
+        };
+    }
     if let Some(job) = item.saved {
+        if grade(db, job)?.is_some() {
+            return Ok(Step::Grade(job));
+        }
         let used = active.fetch_add(1, Ordering::SeqCst) + 1;
         peak.fetch_max(used, Ordering::SeqCst);
         let result = db.resume_grade(&request, job, item.trial, control);
@@ -42,6 +65,8 @@ fn execute(
         let result = result.map_err(|_| Problem::failed("Could not grade the saved answer."))?;
         return Ok(if result.grade.is_some() {
             Step::Scored
+        } else if grade(db, job)?.is_some() {
+            Step::Grade(job)
         } else {
             Step::Unscored
         });
@@ -58,6 +83,7 @@ fn execute(
     active.fetch_sub(1, Ordering::SeqCst);
     match result {
         Ok(outcome) if outcome.grade.is_some() => Ok(Step::Scored),
+        Ok(_) if grade(db, reservation.id)?.is_some() => Ok(Step::Grade(reservation.id)),
         Ok(_) => Ok(Step::Unscored),
         Err(runtime::Error::Stopped(reason)) => Err(Problem::failed(reason)),
         Err(_) => {
@@ -102,13 +128,18 @@ impl Store {
         let limits = Limits {
             workers: capacity,
             execution: capacity,
-            judging: 0,
+            judging: if settings.judge.is_some() {
+                capacity
+            } else {
+                0
+            },
             workspaces: capacity,
             providers: [(stage.recipient.clone(), capacity)].into(),
             aggregate: settings.aggregate.clone(),
             available_budget: settings.budget,
         };
         let mut schedule = Scheduler::default();
+        let mut grading = vec![None; work.len()];
         for (position, item) in work.iter().enumerate() {
             schedule.enqueue(Job {
                 position,
@@ -177,12 +208,13 @@ impl Store {
                     Next::Start(position) => {
                         let mut worker = stores.pop().ok_or(store::Error::Corrupt)?;
                         let item = &work[position];
+                        let grade = grading[position];
                         let (active, peak, tx) = (&active, &peak, tx.clone());
                         let spawned = thread::Builder::new().spawn_scoped(scope, move || {
                             // Always signal the coordinator so a failed worker cannot strand the receiver.
                             let result =
                                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                                    execute(&mut worker, item, control, active, peak)
+                                    execute(&mut worker, item, grade, control, active, peak)
                                 }))
                                 .unwrap_or_else(|_| {
                                     Err(Problem::failed("Worker stopped unexpectedly."))
@@ -207,6 +239,21 @@ impl Store {
                         stores.push(worker);
                         match outcome {
                             Ok(Step::Scored) => {}
+                            Ok(Step::JudgeLimit) => {
+                                progress.reason = Some(
+                                    "Judge allowance exhausted. Continue with a renewed grant."
+                                        .into(),
+                                )
+                            }
+                            Ok(Step::Grade(source)) => {
+                                let judge = settings.judge.as_ref().ok_or(store::Error::Corrupt)?;
+                                job.phase = Phase::Judging;
+                                job.provider = judge.recipient.clone();
+                                job.resources = judge.resources.clone();
+                                job.maximum = judge.max_cost.ok_or(ledger::Error::UnknownTariff)?;
+                                grading[index] = Some(source);
+                                schedule.enqueue(job);
+                            }
                             Ok(Step::RetryAt(t)) => {
                                 job.ready_at = t;
                                 schedule.enqueue(job);

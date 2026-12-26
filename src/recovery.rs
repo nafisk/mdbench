@@ -73,6 +73,16 @@ pub(super) fn completion(tx: &Transaction<'_>, key: Digest) -> Result<&'static s
     )?;
     match (planned, scored) {
         (0, _) => Err(store::Error::Corrupt.into()),
+        (_, 0)
+            if tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM request_runs r JOIN stage_attempts a USING(run_id)
+          JOIN trial_findings f ON f.job=a.id WHERE r.request_id=?1)",
+                [key.to_string()],
+                |row| row.get::<_, bool>(0),
+            )? =>
+        {
+            Ok("partial")
+        }
         (_, 0) => Ok("failed"),
         (p, s) if p == s => Ok("complete"),
         _ => Ok("partial"),

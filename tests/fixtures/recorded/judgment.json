@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "ratings": [
+    {
+      "criterion": "conflict",
+      "met": true,
+      "reason": "The guard compares a new value with the existing selection, so repeating a choice is allowed.",
+      "quote": "if selected and value != selected:"
+    },
+    {
+      "criterion": "example",
+      "met": false,
+      "reason": "The patch changes the parser and supplies no doctest for a flag-like filename.",
+      "quote": "+++ b/export.py"
+    }
+  ]
+}

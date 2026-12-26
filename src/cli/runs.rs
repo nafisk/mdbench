@@ -215,6 +215,21 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
             }
             if let Some(grade) = attempt.outcome.as_ref().and_then(|o| o.grade.as_ref()) {
                 for check in &grade.checks {
+                    if let Some(rating) = &check.rating {
+                        write!(
+                            text,
+                            "\n{}  {} points · {}\n  “{}”",
+                            inert(&check.check),
+                            check.points,
+                            inert(&rating.reason),
+                            inert(&rating.quote)
+                        )
+                        .unwrap();
+                        if let Some(reason) = &check.explanation {
+                            write!(text, "\n  {}", inert(reason)).unwrap();
+                        }
+                        continue;
+                    }
                     write!(
                         text,
                         "\n{}  {} points · {} of {} matched{}",
