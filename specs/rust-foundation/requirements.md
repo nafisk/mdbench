@@ -14,11 +14,12 @@ As a skill author, I want to try a file immediately and adjust the breadth of th
 
 - **1.1** WHEN I open the terminal UI, THE SYSTEM SHALL offer one new evaluation action and saved runs newest first. A supplied file or skill directory takes me directly to setup.
 - **1.2** WHEN I choose a source, THE SYSTEM SHALL accept a Markdown file, a directory containing SKILL.md or multiline pasted text. The editable path starts at the previous file or `~/.agents/skills/`, supports completion and can be replaced entirely. Treat paths as data, never shell commands.
-- **1.3** WHEN input is empty, unreadable or outside permitted access, THE SYSTEM SHALL preserve my draft and offer a correction or paste without changing the source or a saved version.
+- **1.3** WHEN a requested skill is empty, unreadable or outside permitted access, THE SYSTEM SHALL preserve the draft, source and saved versions. Offer a correction or paste in the terminal UI. Never interpret invalid input as a request to run without a skill.
 - **1.4** WHEN I start a fresh evaluation without overrides, THE SYSTEM SHALL select Auto and request **10 distinct tests**, with one trial per test. Offer −, + and direct entry during setup and draft review. Keep the count independent of trials per test and worker capacity. Accept the same count through the CLI.
 - **1.5** WHEN I request a positive integer within the source and resource limits, THE SYSTEM SHALL honor it, including counts above 12. For an invalid count or insufficient distinct tasks, show the limit and an actionable choice before spending. Never silently change the count, duplicate tasks or substitute another source.
 - **1.6** WHEN I add, remove or replace tests in a draft, THE SYSTEM SHALL retain unaffected cases and edits, show the new count and allow a custom assignment with setup and optional expectations. Changing a frozen selection creates a new revision.
 - **1.7** WHEN I select a skill, THE SYSTEM SHALL identify the exact Markdown and any included files for review. Use only those reviewed contents. If the source changes, keep the reviewed copy or require approval of the new one before using it.
+- **1.8** WHEN I configure an evaluation or open a replayable run, THE SYSTEM SHALL offer an inline choice to run without a skill or plan a comparison on one frozen suite. Default to the selected skill alone for new evaluations. Show the conditions and trial count before starting. Never start extra runs just to display a comparison.
 
 ## 2. Choose the work independently of the skill
 
@@ -42,6 +43,7 @@ As an author, I want the test to expose a plausible mistake that a competent mod
 - **3.5** WHEN validating a generated test under the initial policy, THE SYSTEM SHALL require the worked reference and a materially different valid solution to satisfy all required checks. For a unique output, accept two valid derivations. Two plausible mistakes must fail for different reasons. Reject ambiguity and shortcuts that reach the target.
 - **3.6** WHEN a draft is ready, THE SYSTEM SHALL require author review before freezing and allow changes during review. Revalidate affected cases after edits. Generating or inspecting a draft shall never launch an evaluation or calibration pilot.
 - **3.7** WHEN validating an authored case, THE SYSTEM SHALL apply the selected policy’s versioned checks and expected outcomes. Record how evidence resolves each check and any conflicts. Allow exact or binary outcomes. Keep unverified cases and cases with unexpected validation results in draft and explain why.
+- **3.8** WHEN I add a custom test without an expected answer, THE SYSTEM SHALL let me supply checks or request suggested checks for review. Keep the test in the draft until its checks are approved and validated. Never silently drop it, count it as zero or freeze it without a scoring rule.
 
 ## 4. Use interchangeable tools
 
@@ -52,8 +54,9 @@ As a maintainer, I want to change the benchmark, agent or grading method without
 - **4.3** WHEN a pack can be graded entirely by deterministic checks, THE SYSTEM SHALL run it without a model judge. Support rubric-based and mixed grading where required. Estimate work from the selected stages, retry policy and trial counts. Enforce user spending limits independently.
 - **4.4** WHEN I import a report, THE SYSTEM SHALL validate it offline without executing code or fetching references. Retain provenance, selection filters, selected and total counts, named metrics and distinct failure reasons when supplied. Mark missing information as unknown. Never present a subset as a full benchmark.
 - **4.5** WHEN a second pack, runner, grader or storage option is introduced, THE SYSTEM SHALL preserve the existing review, history and comparison flow for supported operations. A data-only pack shall require no UI changes or executable extension.
-- **4.6** WHEN running headlessly, THE SYSTEM SHALL never open a UI or prompt. If inputs, review or authorization are missing, stop before the affected action with an actionable nonzero exit. Document exit statuses for complete, partial, cancelled and failed operations. Keep diagnostics out of versioned JSON output.
+- **4.6** WHEN running headlessly, THE SYSTEM SHALL support review, execution, reruns, new versions, no-skill runs, comparisons and evidence inspection without prompts or a UI. In JSON mode, send only versioned JSON to stdout and diagnostics to stderr. Document exit statuses for complete, partial, cancelled and failed operations.
 - **4.7** WHEN preparing a stage, THE SYSTEM SHALL check that the selected tools can deliver the reviewed skill and files, run the required checks in isolation and produce the evidence the grader needs. Block incompatible work before dispatch and name the missing capability. Never silently drop files, checks or required outputs.
+- **4.8** WHEN preparing a headless run, THE SYSTEM SHALL show the inputs, suite, settings and requested permissions for review and provide an identifier for that exact plan. Accept explicit approval tied to the identifier. If required inputs, review or spending and access permissions are missing or stale, exit nonzero with a remedy before the affected action.
 
 ## 5. Run independent trials safely
 
@@ -74,7 +77,7 @@ As an operator, I want every permitted worker busy without one task influencing 
 
 As an author, I want to see the answer, the expectation and the evidence behind each point.
 
-- **6.1** WHEN I open a test, THE SYSTEM SHALL show the assignment and sources under Test and the permitted reference, reasoning and checks under Expected. Explain withheld references. Enable Result only after a valid score exists. If grading fails, keep any saved answer accessible through View output under Test and explain why it is unscored.
+- **6.1** WHEN I open a test, THE SYSTEM SHALL show the assignment and sources under Test and the permitted reference, reasoning and checks under Expected. Explain withheld references. Enable Result only after a valid score exists. For each unscored trial, show the status, failure reason or exhausted limit under Test and offer View output when an answer was saved.
 - **6.2** WHEN a model judge is used, THE SYSTEM SHALL give a fresh judge only the relevant rubric and bounded evidence for that trial. Validate its response against the selected versioned schema. Require one valid rating per applicable criterion, a reason and evidence from that trial. Reject missing, extra, duplicate or unsupported ratings. Compute totals from validated ratings and verified checks. A judge cannot overwrite a deterministic finding or the captured answer.
 - **6.3** WHEN the initial mdBench rubric applies, THE SYSTEM SHALL award two points for each of four required checks met. Only after all four are met can two disclosed improvements earn one point each. The reference and calibration target are 8/10. Show the answer, evidence and reasons for every point awarded or withheld.
 - **6.4** WHEN displaying results under the initial mdBench rubric, THE SYSTEM SHALL average valid trials per test and then scored tests equally, with rounding only for display. Show every score, the average and coverage for both tests and trials. Count genuine zeros. Mark missing scores separately and show no average if none were scored. If grading fails, retain a way to read the answer.
@@ -94,6 +97,7 @@ As a returning user, I want to know whether the change I made helped, including 
 - **7.7** WHEN I plan a comparison, THE SYSTEM SHALL balance or randomize condition order, withhold condition labels from graders and record any unavailable controls. Label comparisons of separately collected results as historical.
 - **7.8** WHEN reporting differences, THE SYSTEM SHALL show distinct case counts separately from valid repetitions. Label single-trial changes as observations. For repeated trials, distinguish variation within a test from differences across tests and explain any uncertainty estimate.
 - **7.9** WHEN importing or exporting results, THE SYSTEM SHALL identify unsupported, restricted or omitted fields and explain which comparisons, reruns or regrades are unavailable. Honor redistribution limits and keep private grading material out of public reports. Reimporting mdBench JSON must preserve disclosed metrics, units, coverage, failure reasons, provenance and limitations.
+- **7.10** WHEN viewing a run, THE SYSTEM SHALL let me choose any compatible saved run as the baseline in place. For a new version, default to its parent if compatible. Identify both runs and explain incompatibilities. Changing the baseline leaves parent links and results intact and launches no new work.
 
 ## 8. Keep benchmarks useful as models improve
 
@@ -121,14 +125,17 @@ As a keyboard user, I want the next action to be obvious and the evidence easy t
 | A fixed pack has eight eligible tasks and the request is ten | Explain the limit and offer eight or a different source. No duplicates, silent fallback or spending. |
 | A task requires a repository patch but the runner returns text only | Identify the missing patch before launching the runner. No model calls for this stage. |
 | A headless run lacks approval for a new data recipient | Return an actionable nonzero status without prompting or sending the input. |
+| I approve a CLI preview and then change one check | The previous approval no longer applies. Show what needs review and stop before dispatch. |
+| I add a custom test without an expected answer | Keep my setup and the other cases. Offer to draft checks. The suite can freeze once I review the checks and they validate. |
 | A result arrives while I am reading the next test’s expected answer | Update the score in the list. Keep the selected test, tab and scroll position. |
 | Four required checks pass without bonuses, then one breaks on a hidden example | The first answer earns 8. The second earns 6 if the other three hold, even if both improvements are present. |
 | Run the calibration pilot on ten cases | 100 planned trials across two conditions and ten distinct cases. Retries do not increase those counts. |
 | Score three tests with 0, 8 and a grading error | Average 4.0 across 2 of 3. The third answer remains readable. |
 | One of five trials earns 10 and the other four time out under the initial rubric | Show 10 with 1 of 5 scored. Withhold the comparison against five complete baseline trials. |
 | Eight workers are ready, two units of budget remain and one is reserved for an unresolved request | At most one new request costing up to one unit can start. |
-| Restart after saving an answer but before grading it | Reopen the answer as unscored. No automatic agent or judge calls. |
+| Restart after saving an answer but before grading it | Result stays disabled for a test with no scores. View output opens the saved answer and shows the interruption without another call. |
 | Edit a file after run 41, then select run 41 again | Rerun uses the old bytes. New version uses the reviewed edit. Both point to run 41. |
+| I create version 2 in run 43 from run 41, then compare it with no-skill run 42 | The comparison shows run 43 against run 42. Run 41 remains the parent. No new trials start. |
 | Reorder an imported report or change its verifier | Reordering preserves matches by ID. Changing the verifier prevents a direct score delta. |
 | A benchmark reports error rate falling from 12% to 9% | Show a change of −3 percentage points. Mark it as an improvement if lower is better. |
 | A saved report covers 12 of 86 tasks and lists a timeout and a verifier error | Reopening the exported JSON shows 12 of 86, both failure reasons and any omitted evidence. The report alone cannot supply a missing runnable pack. |
