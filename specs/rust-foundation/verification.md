@@ -964,3 +964,16 @@ Compared two new evaluations in independent headless and OpenTUI histories. Both
 - `python3 -B tests/parity.py`
 
 **Limitations** The PTYs run locally in monochrome. Small-size checks cover state and resize behavior. Provider traffic and executed patches remain outside this rehearsal.
+
+## T62
+
+Exercise the candidate provider offline · 2026-12-26 · Criteria 4.2, 4.7, 5.1, 5.2, 5.8, 7.3
+
+Exercised the offline Codex adapter with stage-specific author, validation, execution and judge responses. Rejected cross-stage schemas, duplicate fields, ambient instructions, tool requests, redirects, changed models, absent or alias-only revisions, excessive charges and second handoffs. Revoked an actual local grant mid-exchange and verified that no run appeared. The 34 targeted tests, formatting and headless Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib runtime::`
+- `cargo test --locked --offline --no-default-features --test admission --test grants --test judging`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** The instrumented transport is local and cannot issue grants or settle charges. No CLI process, provider, credentials, engine or network was used for the rehearsal. Live selection remains unavailable.
