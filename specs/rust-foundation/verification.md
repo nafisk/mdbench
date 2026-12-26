@@ -871,3 +871,24 @@ Scripts can preview an explicit pilot target and inspect results from the origin
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Promotion remains a human decision on a future revision with a fresh baseline. Recorded trials show counts only. Difficulty is calculated from the stored original pilot and cannot be changed by a later grade set.
+
+## T57
+
+Inspect pilot evidence in the terminal · 2026-12-26 · Criteria 8.2, 8.3, 8.4
+
+The results list now offers a separate pilot preview with Cancel selected. Saved pilots are labeled in history, reopen on their original conditions and report counts with the limits of interpretation. A real terminal session declined without issuing a grant or dispatch, approved ten trial slots for a single case, returned to the original findings and saw the other skill remain unmeasured. 38 Rust test executions, formatting, TUI Clippy and all six keyboard scripts passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --test author_cli pilot_is_explicit`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+- `python3 -B tests/progress.py`
+- `python3 -B tests/comparison.py`
+- `python3 -B tests/authoring.py`
+- `python3 -B tests/imports.py`
+
+**Limitations** P on the results list opens calibration. P inside an individual test retains the prior-answer shortcut. Recorded results cannot justify an independence claim.

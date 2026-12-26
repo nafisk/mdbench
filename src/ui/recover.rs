@@ -15,7 +15,7 @@ use std::fmt::Write;
 
 pub(super) enum Choice {
     Stop,
-    Regrade(Box<Approval>),
+    Launch(Box<Approval>),
     Resume(ActivityId, Digest, Box<Approval>),
     Resolve(ActivityId, Digest),
     Close(ActivityId, Digest),
@@ -85,7 +85,7 @@ impl Choice {
         state.defer(move || {
             let run = match self {
                 Self::Stop => unreachable!(),
-                Self::Regrade(approval) => {
+                Self::Launch(approval) => {
                     let work = approval.accept()?;
                     return Ok(Box::new(move |s| s.launch(work)));
                 }

@@ -379,7 +379,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - Expose pilot plans and findings in scripts. Preserve prior findings and calibration provenance. Require human review before promotion to regression and a fresh baseline for new revisions.
   - **Verify** Check 3/5 versus 4/5, Wilson interval near 38%–96% and zero hits in both. Missing or dependent samples get no interval or flag. Change case, model, environment, skill, grading and pilot policy independently. Each shows unmeasured and retains history.
 
-- [ ] **T57 · Inspect pilot evidence in the terminal**
+- [x] **T57 · Inspect pilot evidence in the terminal** · [Verified](verification.md#t57)
   - **Needs** T42, T56 · **Req** 8.2, 8.3, 8.4
   - **Files** `src/ui/history.rs`, `src/ui/plan.rs`
   - Offer a separate pilot preview and approval. Show observed counts, inconclusive status, interval meaning and matching previous findings.

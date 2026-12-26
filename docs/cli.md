@@ -389,3 +389,8 @@ counts. With ten valid independent observations, the [Wilson interval](https://w
 estimates the hit probability for one condition on one case. It cannot quantify the
 effect of the skill across tests. A human reviews any proposed regression case and
 its new revision requires a fresh baseline.
+
+From a saved results list, press P to see calibration history and preview a pilot.
+Cancel is selected initially. Scroll through the workload and approval, then use
+Tab and Enter to authorize it. The pilot opens on its findings after completion.
+P on a saved pilot reopens the counts. Inside a test, P still opens the prior answer.

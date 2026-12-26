@@ -9,6 +9,7 @@ pub(super) struct Context {
     pub target: Option<ActivityId>,
     pub warning: String,
     pub blocked: bool,
+    pub pilot: bool,
 }
 pub(in crate::ui) struct Member {
     pub id: ActivityId,
@@ -57,6 +58,7 @@ impl Context {
         let conditions = members(db, v);
         let mut ctx = Self {
             conditions,
+            pilot: db.review(v.plan).is_ok_and(|r| r.pilot.is_some()),
             ..Default::default()
         };
         if v.status == "complete" {
@@ -128,8 +130,12 @@ impl Reader {
         id: ActivityId,
         focus: Option<(usize, usize)>,
     ) -> Result<Self> {
-        let grade = db.review(receipt.plan)?.regrade;
+        let plan = db.review(receipt.plan)?;
+        let grade = plan.regrade;
         let mut r = Self::load(db, id, focus, grade.as_ref().map(|g| g.id))?;
+        if plan.pilot.is_some() && receipt.status == "complete" {
+            r.overlay = Some(Overlay::new("Pilot findings", db.pilot_history(id)?.text()));
+        }
         if grade.is_some() && receipt.status != "complete" && receipt.status != "active" {
             r.overlay = Some(Overlay::new(
                 "Regrade incomplete",
@@ -175,7 +181,9 @@ impl Reader {
         } else {
             "[C Compare]".into()
         };
-        let label = if v.run.simulated {
+        let label = if self.context.pilot && v.run.simulated {
+            "Pilot · simulated"
+        } else if v.run.simulated {
             "Simulation"
         } else {
             "Saved"
