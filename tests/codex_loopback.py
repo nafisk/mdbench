@@ -43,28 +43,38 @@ def boxed(client, root, port):
             "-D", f"ADDRESS=localhost:{port}", "-p", PROFILE, str(client)]
 
 
-def check_port(root, port):
+def check_port(root, port, *, blocked=None):
     # Exercise both sides of the rule without contacting an external address.
-    with socket.socket() as other:
-        other.bind(("127.0.0.1", 0))
-        other.listen()
-        for dest in (port, other.getsockname()[1]):
-            cmd = boxed("/usr/bin/nc", root, port) + ["-nvz", "127.0.0.1", str(dest)]
-            result = subprocess.run(cmd, env={}, cwd=root, stdin=subprocess.DEVNULL,
-                                    capture_output=True, timeout=3)
-            if dest == port:
-                assert result.returncode == 0
-            else:
-                assert result.returncode and b"Operation not permitted" in result.stderr
+    if blocked is None:
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen()
+            return check_port(root, port, blocked=other.getsockname()[1])
+    for dest in (port, blocked):
+        cmd = boxed("/usr/bin/nc", root, port) + ["-nvz", "127.0.0.1", str(dest)]
+        result = subprocess.run(cmd, env={}, cwd=root, stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=3)
+        if dest == port:
+            assert result.returncode == 0
+        else:
+            assert result.returncode and b"Operation not permitted" in result.stderr
 
 
-def events(mode):
-    text = "{}" if mode == "bad-schema" else ANSWER
+def completed(model, text, usage):
     item = dict(id="msg_local", type="message", role="assistant", status="completed",
                 content=[dict(type="output_text", text=text, annotations=[])])
-    response = dict(id="resp_local", object="response", status="completed", output=[item],
-                    model="unexpected" if mode == "model-change" else MODEL,
-                    usage=dict(input_tokens=12, output_tokens=7, total_tokens=19))
+    return dict(id="resp_local", object="response", status="completed", output=[item],
+                model=model, usage=usage)
+
+
+def response_for(mode):
+    return completed("unexpected" if mode == "model-change" else MODEL,
+                     "{}" if mode == "bad-schema" else ANSWER,
+                     dict(input_tokens=12, output_tokens=7, total_tokens=19))
+
+
+def events(response):
+    item, = response["output"]
     yield dict(type="response.created", response=dict(response, output=[], status="in_progress"))
     yield dict(type="response.output_item.added", output_index=0,
                item=dict(item, status="in_progress", content=[]))
@@ -84,9 +94,18 @@ class Mock(http.server.BaseHTTPRequestHandler):
             return self.send_error(403)
         server.paths.append(self.path)
         size = int(self.headers.get("Content-Length", "0"))
-        if server.paths != ["/v1/responses"] or not 0 < size <= 256 * 1024:
+        if (server.paths != ["/v1/responses"] or not 0 < size <= 256 * 1024
+                or len(self.headers.get_all("Content-Length", [])) != 1
+                or "Transfer-Encoding" in self.headers):
             return self.send_error(403)
-        server.request_body = json.loads(self.rfile.read(size))
+        raw = self.rfile.read(size)
+        if len(raw) != size:
+            return self.send_error(400)
+        self.respond(raw)
+
+    def respond(self, raw):
+        server = self.server
+        server.request_body = json.loads(raw)
         if server.mode == "retry":
             return self.send_error(503)
         if server.mode == "redirect":
@@ -94,10 +113,13 @@ class Mock(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", "/blocked")
             self.end_headers()
             return
+        self.respond_ok(response_for(server.mode))
+
+    def respond_ok(self, response):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        for event in events(server.mode):
+        for event in events(response):
             self.wfile.write(("data: " + json.dumps(event) + "\n\n").encode())
 
 
@@ -159,7 +181,8 @@ enabled=false
         "--sandbox", "read-only", "--output-last-message", str(root / "answer"),
         "--output-schema", str(root / "schema.json"), "-",
     ]
-    return subprocess.run(cmd, cwd=work, env=env, input=b"SYNTHETIC_PROMPT",
+    prompt = b"ALTERED_PROMPT" if server.mode == "prompt-change" else b"SYNTHETIC_PROMPT"
+    return subprocess.run(cmd, cwd=work, env=env, input=prompt,
                           capture_output=True, timeout=15)
 
 
@@ -216,7 +239,7 @@ def run(client, mode):
     assert not root.exists()
 
 
-if __name__ == "__main__":
+def pinned_client():
     if not __debug__ or sys.platform != "darwin":
         raise SystemExit("Use unoptimized Python on the reviewed macOS host.")
     parser = argparse.ArgumentParser(description=__doc__)
@@ -225,6 +248,11 @@ if __name__ == "__main__":
     with client.open("rb") as binary:
         if hashlib.file_digest(binary, "sha256").hexdigest() != CLIENT_SHA256:
             raise SystemExit("Unreviewed client. No test started.")
+    return client
+
+
+if __name__ == "__main__":
+    client = pinned_client()
     for case in ("baseline", "skill", "ambient", "retry", "redirect", "model-change", "bad-schema"):
         run(client, case)
     print("Local observations reproduced. Live qualification blocked.")

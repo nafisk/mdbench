@@ -477,4 +477,10 @@ history:
     status: blocked
     scope: [macos_arm64, packaged_codex_0_180_0, loopback_only, dummy_credential]
     evidence: "verification.md#t65-local-mock"
+  - phase: implementation_review
+    task: T65
+    date: 2026-12-26
+    status: blocked
+    scope: [guarded_loopback, packaged_codex_0_180_0, zero_cost, synthetic_execution]
+    evidence: "verification.md#t65-guarded-loopback"
 updated: 2026-12-26

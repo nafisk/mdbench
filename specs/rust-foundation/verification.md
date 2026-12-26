@@ -1213,3 +1213,28 @@ Every request advertised `message_user` despite disabling shell, app, plugin, su
 - `cargo test --locked --offline --no-default-features --lib -- policy:: runtime::codex` passed 16 tests.
 - `cargo test --locked --offline --no-default-features --test admission --test grants --test review --test headless --test judging` passed 29 tests, including refusal to use a stored grant for a provider.
 - `cargo fmt --all -- --check`, `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings` and the offline OpenTUI build passed.
+
+### T65 guarded loopback
+
+2026-12-26 · Criteria 4.2, 4.7, 5.1, 5.2, 5.8, 7.3
+
+The operator approved a trusted transport and a repeat of the local mock checks. Both [operator commands](../../docs/verification.md#guarded-loopback-transport) used the same pinned Codex 0.180.0 binary on macOS arm64. The unguarded diagnostic reproduced the seven original behaviors. The new execution-only transport then exercised the packaged client through an isolated gateway and a separate instrumented upstream mock. The sandbox admitted the gateway port and denied direct access to the upstream port. Each case used distinct dummy credentials, private temporary files and a fresh client. No live provider, existing credential or paid call was involved.
+
+All 13 guarded cases produced the expected outcome.
+
+| Cases | Upstream observation | Client result |
+| --- | --- | --- |
+| Baseline and skill | One POST each. Exact approved inputs, with the conditional instruction only in the skill case. No tool definitions, workspace details or client metadata. | Both received a validated answer. Each receipt bound the attempt, review, fixture model and synthetic usage of 12 input and 7 output tokens. |
+| Ambient skill, changed assignment, revoked scope | Zero POSTs | No answer |
+| HTTP 503 and 307 | One POST each. No retry or redirected request. | No answer |
+| Changed model, invalid answer schema, function call, incomplete result, 129 output tokens | One POST each. The configured output limit was 128 tokens. | No answer |
+| Revocation after dispatch | One POST. The lease was withdrawn before accepting the reply. | No answer |
+
+All listeners closed and the test workspaces were removed. The raw CLI still advertised a tool. The gateway removed its definition and withheld every unverified response from the client. The transport reuses the existing review and answer checks. It accepts only an explicit zero-cost, zero-retry fixture and cannot enable a live grant. The checks establish synthetic delivery. Model use, a billable ceiling, production cancellation, a Linux provider profile, authenticated billing and a separately approved bounded real pair remain unverified. T65 stays open.
+
+- `python3 -IB tests/codex_loopback.py --client "$CODEX_NATIVE_BINARY"` reproduced all seven direct checks.
+- `MDBENCH_TEST_CODEX="$CODEX_NATIVE_BINARY" MDBENCH_TEST_PYTHON="$(command -v python3)" cargo test --locked --offline --no-default-features --test codex_transport -- --ignored --exact guarded_packaged_client --nocapture` passed all 13 guarded checks.
+- `cargo test --locked --offline --no-default-features --lib runtime::codex::transport` passed three offline tests covering scope, instruction and budget drift, duplicate keys, size limits, malformed output, usage arithmetic and extra tool calls.
+- `cargo test --locked --offline --no-default-features` passed 237 tests. The guarded test ran separately, and the three opt-in host and restricted CI rehearsals were outside this scope.
+- With the pinned OpenTUI library, `cargo test --locked --offline --features tui --bin mdbench --test cli --test journey --test offline` passed 39 tests. `python3 -B tests/terminal.py` exercised the separate terminal restoration and panic checks.
+- `cargo fmt --all -- --check`, `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings` and the offline OpenTUI build passed.

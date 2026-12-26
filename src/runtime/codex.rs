@@ -1,5 +1,7 @@
 //! Offline contract for the proposed tool-free client. This module has no
 //! network, process, credential or grant-issuance path.
+pub mod transport;
+
 use crate::{
     draft::Custom,
     evidence::structured,
@@ -189,13 +191,7 @@ pub enum Block {
     Schema,
 }
 
-/// Check each proposed handoff before consuming its response. This only
-/// validates a rehearsal. No returned value can be used to settle a charge.
-pub fn rehearse<'a>(
-    review: &Review<'_>,
-    events: impl IntoIterator<Item = Event<'a>>,
-    mut active_scope: impl FnMut() -> Option<Digest>,
-) -> Result<(), Block> {
+fn preflight(review: &Review<'_>) -> Result<(u64, Manifest, Digest), Block> {
     let stage = review.stage;
     let cap = stage.max_cost.ok_or(Block::Budget)?;
     if cap > review.reserved || !stage.resources.valid() {
@@ -215,6 +211,29 @@ pub fn rehearse<'a>(
     }
     let expected = review.manifest()?;
     let scope = review.scope()?;
+    Ok((cap, expected, scope))
+}
+
+fn check_body(review: &Review<'_>, body: &str) -> Result<(), Block> {
+    let stage = review.stage;
+    if body.len() > input::FILE_LIMIT
+        || body.len() as u64 > stage.resources.output_bytes
+        || !conforms(&review.input, body)
+    {
+        return Err(Block::Schema);
+    }
+    Ok(())
+}
+
+/// Check each proposed handoff before consuming its response. This only
+/// validates a rehearsal. No returned value can be used to settle a charge.
+pub fn rehearse<'a>(
+    review: &Review<'_>,
+    events: impl IntoIterator<Item = Event<'a>>,
+    mut active_scope: impl FnMut() -> Option<Digest>,
+) -> Result<(), Block> {
+    let (cap, expected, scope) = preflight(review)?;
+    let stage = review.stage;
     if active_scope() != Some(scope) {
         return Err(Block::Authority);
     }
@@ -280,12 +299,7 @@ pub fn rehearse<'a>(
     if charge > maximum {
         return Err(Block::Budget);
     }
-    if body.len() > input::FILE_LIMIT
-        || body.len() as u64 > stage.resources.output_bytes
-        || !conforms(&review.input, body)
-    {
-        return Err(Block::Schema);
-    }
+    check_body(review, body)?;
     if next()?.is_some() {
         return Err(Block::Sequence);
     }
