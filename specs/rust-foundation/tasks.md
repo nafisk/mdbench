@@ -61,7 +61,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
   - Capture a Markdown file, a directory’s SKILL.md or multiline stdin plus explicitly reviewed files. Check permitted roots and stable file handles. Reject secrets and unsafe paths before retention. Keep no skill explicit. Share this guard with pack, draft, plan and report ingestion before any write or diagnostic.
   - **Verify** Swap a symlink mid-read, supply a pipe, conflicting paths, an empty file and a synthetic credential. Retain no unsafe bytes and preserve the prior draft. Edit the original after review and confirm the captured copy stays unchanged.
 
-- [ ] **T08 · Load a data-only pack**
+- [x] **T08 · Load a data-only pack** · [Verified](verification.md#t08)
   - **Needs** T03, T06, T07 · **Req** 2.2, 2.4, 2.5, 4.5, 4.7, 5.2, 7.6, 8.1
   - **Files** `src/pack.rs`, `tests/fixtures/packs`, `Cargo.toml`, `Cargo.lock`
   - Read bounded data manifests. Key releases by source and digest. Bind case identity to assignment, transitive assets, starter, environment and immutable image, checks, private references, verifier, metrics and policy. Record terms, upstream IDs and regression, challenge or external track. Guard all captured fields and assets including private references.

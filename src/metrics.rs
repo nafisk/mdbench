@@ -1,4 +1,5 @@
 //! Native values keep their reported scale. 8/10 points and 2/3 trials are independent.
+use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, num::NonZeroU64};
 
 /// Structural equality preserves the original denominator, even for zero.
@@ -47,7 +48,8 @@ impl Coverage {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Direction {
     Higher,
     Lower,
@@ -65,7 +67,8 @@ impl Direction {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Policy {
     TenPoint,
     Exact,
@@ -73,7 +76,8 @@ pub enum Policy {
     Native(Vec<Measure>),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct Measure {
     pub name: String,
     pub unit: Option<String>,
@@ -81,7 +85,8 @@ pub struct Measure {
     pub rule: Option<Rule>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct Rule {
     pub direction: Direction,
     /// What the denominator counts, such as attempts or eligible tokens.
@@ -91,7 +96,8 @@ pub struct Rule {
     pub coverage: CoverageRule,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Aggregation {
     Sum,
     Mean,
@@ -100,7 +106,8 @@ pub enum Aggregation {
     Other(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum MissingRule {
     Exclude,
     Zero,
@@ -108,7 +115,8 @@ pub enum MissingRule {
     Other(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum CoverageRule {
     Complete,
     Observed,

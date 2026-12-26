@@ -30,5 +30,6 @@ pub fn parse(args: &[OsString]) -> Result<Command, &'static str> {
 pub mod identity;
 pub mod input;
 pub mod metrics;
+pub mod pack;
 pub mod results;
 pub mod score;

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "source": "example/restore",
+  "release": "preview",
+  "terms": {"license": "Synthetic test data", "cache": true, "redistribute": false},
+  "track": "challenge",
+  "assets": [
+    {"path": "assignment.md", "private": false, "includes": ["common.md"]},
+    {"path": "common.md", "private": false, "includes": ["terms.md"]},
+    {"path": "terms.md", "private": false},
+    {"path": "events.csv", "private": false},
+    {"path": "starter.txt", "private": false},
+    {"path": "environment.md", "private": false},
+    {"path": "reference.txt", "private": true},
+    {"path": "control.md", "private": false},
+    {"path": "offline.md", "private": false}
+  ],
+  "cases": [
+    {
+      "id": "restore", "title": "Restore a record", "behavior": "reconcile revisions",
+      "assignment": "assignment.md", "sources": ["events.csv"], "starter": "starter.txt",
+      "deliverable": "patch", "environment": "environment.md",
+      "image": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "checks": [{"id": "latest", "kind": "fixture", "description": "Keep the latest record."}],
+      "private": ["reference.txt"], "verifier": "recorded_v1",
+      "policy": {"native": [
+        {"name": "duration", "unit": "ms", "rule": {"direction": "lower", "denominator": "trial", "aggregation": "mean", "missing": "exclude", "coverage": "complete"}}
+      ]},
+      "validation": "custom_v1"
+    },
+    {
+      "id": "control", "title": "Count lines", "behavior": "preserve line order",
+      "assignment": "control.md", "sources": [], "deliverable": "text", "environment": "offline.md",
+      "checks": [{"id": "count", "kind": "exact", "description": "Report the count."}],
+      "private": [], "verifier": "recorded_v1", "policy": "binary", "validation": "external_v1"
+    }
+  ]
+}
