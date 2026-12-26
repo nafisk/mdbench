@@ -385,7 +385,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - Offer a separate pilot preview and approval. Show observed counts, inconclusive status, interval meaning and matching previous findings.
   - **Verify** Decline a pilot without dispatch. Review a recorded pilot, switch skill snapshots and confirm prior findings never label a different version.
 
-- [ ] **T58 · Read saved BenchFlow reports**
+- [x] **T58 · Read saved BenchFlow reports** · [Verified](verification.md#t58)
   - **Needs** T53 · **Req** 4.4, 4.5, 6.5, 7.4, 7.9, 8.1
   - **Files** `src/import.rs`, `tests/fixtures/reports`
   - Add the verified versioned BenchFlow reader with permitted, sourced fixtures. Exercise the SkillsBench offer-letter task pinned in design §5. Preserve missing revisions as unknown. Reject text-only replay of its document deliverable.

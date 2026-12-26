@@ -44,7 +44,7 @@ mdbench close RUN
 mdbench review PLAN_ID [--json]
 mdbench run PLAN_ID --approve PLAN_ID --grant GRANT_ID --request KEY
 mdbench list
-mdbench import FILE [--format mdbench]
+mdbench import FILE [--format mdbench|benchflow-selected-v1.1|benchflow-c40f5ef8]
 mdbench export RUN [--grade-set ID] [--format json|markdown]
 mdbench show RUN [--grade-set ID] [--case N [--trial N]]
 mdbench compare RUN [--against BASE] [--grade-set ID] [--against-grade-set ID]
@@ -698,8 +698,17 @@ pub fn run(args: &[OsString]) -> Result<Report> {
             Some(&manage::directory(path)?),
         ),
         ["run", args @ ..] => runs::run(args),
-        ["import", path] | ["import", path, "--format", "mdbench"] => {
-            let checked = crate::import::read(&read_file(path)?)?;
+        ["import", path, flags @ ..] => {
+            let checked = match flags {
+                [] | ["--format", "mdbench"] => crate::import::read(&read_file(path)?)?,
+                ["--format", "benchflow-selected-v1.1"] => {
+                    crate::import::benchflow::selected(&read_file(path)?)?
+                }
+                ["--format", "benchflow-c40f5ef8"] => {
+                    crate::import::benchflow::trial(&read_file(path)?)?
+                }
+                _ => return Err(usage()),
+            };
             let (id, number) = history()?.save_import(&checked)?;
             let mut text =
                 format!("Imported #{number} · {id}\nRead only · rerun and regrade unavailable");

@@ -892,3 +892,19 @@ The results list now offers a separate pilot preview with Cancel selected. Saved
 - `python3 -B tests/imports.py`
 
 **Limitations** P on the results list opens calibration. P inside an individual test retains the prior-answer shortcut. Recorded results cannot justify an independence claim.
+
+## T58
+
+Read saved BenchFlow reports · 2026-12-26 · Criteria 4.4, 4.5, 6.5, 7.4, 7.9, 8.1
+
+Verified two BenchFlow profiles against the attributed SkillsBench selected rows and raw trial. Preserved three offer-letter trial IDs, exact decimals, unknown task revision, opaque extra reward, incompatible reported total and DOCX-only restriction through the public record. Rejected duplicates, mixed groups and future versions. All 29 focused checks passed across headless and OpenTUI builds.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib import::`
+- `cargo test --locked --offline --no-default-features --test reports --test offline`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo test --locked --offline --features tui --bin mdbench ui::reader::`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+
+**Limitations** Only the documented dataset selection and pinned raw schema are supported. No pack, replay, or assumption about omitted source revisions.
