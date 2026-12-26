@@ -32,5 +32,6 @@ pub mod identity;
 pub mod input;
 pub mod metrics;
 pub mod pack;
+pub mod plan;
 pub mod results;
 pub mod score;

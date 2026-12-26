@@ -176,3 +176,16 @@ Implemented local Auto resolution and explicit source selection with pin, eligib
 - `cargo test --offline --locked --test draft`
 
 **Limitations** Selection consumes an explicit local eligibility decision. Unchecked custom content remains a draft. Generation is offered without invoking a provider.
+
+## T14
+
+Prepare an immutable suite candidate · 2026-12-26 · Criteria 1.6, 1.8, 2.2, 2.4, 3.6, 3.8, 4.2, 4.7, 6.5
+
+Prepared read-only suite proposals bound to case revisions, public and private assets, replay mode, selection provenance, scoring policy and exact validation records. All 51 Rust tests passed. Ten cases yield 20 slots in two conditions with one suite ID, unchanged by a skill replacement. Checked missing validation and stale validation after edits, unsupported artifacts, environment, tools, checks and evidence, split-policy advice, overflow and independent authoring and calibration provenance.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test plan`
+
+**Limitations** The preview takes capability and validation records from the local caller. It neither grants execution authority nor starts work. Only simulated controls were exercised.

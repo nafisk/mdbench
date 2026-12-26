@@ -97,7 +97,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
   - Resolve Auto by compatibility and behavior coverage or offer generation. Respect explicit source, seed, splits and limits. Default to ten distinct cases, one trial and skill alone. Add, remove, replace or edit by stable ID. Preserve unchecked custom items. Label full releases, subsets and modified variants with source links and track.
   - **Verify** Use a 13-case fixture for 10 → 8 → 13 with retained edits. Check zero, invalid input, a fixed eight-case pack and an indivisible split. No substitution, duplicate, unapproved removal or change in worker count. Verify all three labels before trial one.
 
-- [ ] **T14 · Prepare an immutable suite candidate**
+- [x] **T14 · Prepare an immutable suite candidate** · [Verified](verification.md#t14)
   - **Needs** T13 · **Req** 1.6, 1.8, 2.2, 2.4, 3.6, 3.8, 4.2, 4.7, 6.5
   - **Files** `src/plan.rs`, `src/draft.rs`
   - Bind revisions, public and private inputs, selection provenance including calibration or skill-informed generation, validation, metric and simulation policy. Resolve tool, environment and evidence capabilities. Separate incompatible policies. Preview does not freeze or launch.

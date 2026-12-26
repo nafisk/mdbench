@@ -60,7 +60,7 @@ pub struct Source {
     pub total: usize,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Custom {
     pub assignment: String,
     pub setup: String,
