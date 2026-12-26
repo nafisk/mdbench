@@ -96,8 +96,10 @@ impl Store {
         }
         let manifest = self.grading_manifest(review)?;
         let pack = if reverify {
-            Some(self.pinned_pack(review.candidate.source().revision,None).map_err(|_|Problem::invalid(
-                "verifier_assets","Restore the pinned starter, environment and verifier assets or omit --reverify."))?)
+            Some(
+                self.pinned_pack(review.candidate.source().revision, None)
+                    .map_err(crate::plan::review::Error::verifier_assets)?,
+            )
         } else {
             None
         };

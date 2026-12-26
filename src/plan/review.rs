@@ -17,8 +17,18 @@ pub enum Error {
     Store(store::Error),
     Blocked(Block),
     Denied(Denial),
+    VerifierAssets,
     Stale,
 }
+impl Error {
+    pub(crate) fn verifier_assets(err: store::Error) -> Self {
+        match err {
+            store::Error::Corrupt | store::Error::Missing => Self::VerifierAssets,
+            other => Self::Store(other),
+        }
+    }
+}
+
 impl From<store::Error> for Error {
     fn from(e: store::Error) -> Self {
         Self::Store(e)
@@ -447,7 +457,12 @@ impl Store {
                     return Err(Error::Stale);
                 }
                 if !judge_only {
-                    self.pinned_case(source, &member.id, local)?;
+                    let files = self.pinned_case(source, &member.id, local);
+                    if review.regrade.is_some() {
+                        files.map_err(Error::verifier_assets)?;
+                    } else {
+                        files?;
+                    }
                 }
             }
         }

@@ -464,12 +464,22 @@ fn comparisons_follow_the_judgments_actual_limits() {
 fn damaged_environment_refuses_reverification_without_new_work() {
     let (home, db) = original("1");
     let again = [REGRADE, &["--reverify"]].concat();
-    home.json(&again, "", 0);
+    let plan = home.json(&again, "", 0);
+    let id = plan["ids"]["plan"].as_str().unwrap();
+    let g = grant(&home, id, 1);
     let count = || {
-        db.query_row("SELECT count(*) FROM stage_attempts", [], |r| {
-            r.get::<_, i64>(0)
+        [
+            "stage_attempts",
+            "grade_sets",
+            "revised_grades",
+            "judgments",
+        ]
+        .map(|table| {
+            db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap()
         })
-        .unwrap()
     };
     let before = count();
     db.execute_batch("DROP TRIGGER immutable_asset").unwrap();
@@ -483,7 +493,24 @@ fn damaged_environment_refuses_reverification_without_new_work() {
     );
     let denied = home.json(&again, "", 2);
     assert!(denied["errors"].to_string().contains("environment"));
+    let blocked = home.json(
+        &[
+            "run",
+            id,
+            "--approve",
+            id,
+            "--grant",
+            &g,
+            "--request",
+            "stale-environment",
+        ],
+        "",
+        2,
+    );
+    assert_eq!(blocked["errors"][0]["code"], "verifier_assets");
+    assert_eq!(blocked["errors"], denied["errors"]);
     assert_eq!(count(), before);
+    home.json(REGRADE, "", 0);
     assert_eq!(
         home.json(&["show", "1"], "", 0)["data"]["cases"][0]["trials"][0]["score"],
         9

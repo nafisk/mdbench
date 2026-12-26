@@ -1170,3 +1170,23 @@ HP's inert process confirmed UID/GID 65534, seccomp filtering, no capabilities o
 - `python3 -B tests/oci_probe_test.py` passed all eight command and failure tests.
 - `cargo test --locked --offline --no-default-features --test isolation --test plan --test pack_reader --test review` passed 19 tests.
 - `cargo fmt --all -- --check` and `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings` passed.
+
+### T64 isolated controls
+
+2026-12-26 · Criteria 3.3, 3.7, 4.7, 5.7, 6.6
+
+Used the [operator transport](../../docs/verification.md#isolated-patch-controls) on HP Server with the T63 image and a trusted Rust coordinator on macOS. The staged probe and worker matched the checkout by SHA-256. Only the applied source, entry and a single input reached each fresh container. The Mac retained answer keys, comparison logic and grade data. Six jobs could run concurrently. No provider, credential, installation or new service was involved.
+
+All ten starters missed their target. For each case the reference and an independently patched alternative met every example. Two distinct mistakes failed different checks. The 114 inputs included 37 unseen variations. Across the five controls per case, 511 outputs met their example and 59 reproduced the intended wrong value (27 starter, 17 first mistake, 15 second mistake). The initial run checked the failure patterns. The stricter second run also checked every miss and its exact value. Both runs repeated all 55 conflicting-row observations in new containers and produced the same per-case and aggregate digests. The aggregate was `3e2539daa1795240cb8dddca5620aa71494295798701da77ab7ff46f6c3a72a7`.
+
+On HP, synthetic jobs that exceeded 16 KiB, raised an exception or slept beyond the deadline all stopped without a result. An absent socket blocked startup. After checking ownership and removing only the temporary image reference, the absent image also blocked startup without a pull. Docker's full container and image ID inventories matched their starting values. Verified removal of the private staging directory and closed the SSH connection.
+
+The CLI now identifies stale verifier assets if a recorded regrade loses its environment after approval. A regression test verifies refusal at preview and admission with no change to attempt, grade-set, revised-grade or judgment counts. The original score remains available and a judge-only regrade can still use saved evidence.
+
+- Run `MDBENCH_TEST_WORKER=/absolute/path/to/operator-transport cargo test --locked --offline --no-default-features --lib verify::qualification::isolated_controls -- --ignored --exact --nocapture` with the approved setup above. The final pass took 144 seconds including the repeated case.
+- `python3 -B tests/oci_probe_test.py` and `python3 -B tests/oci_worker_test.py` passed eleven tests.
+- `cargo test --locked --offline --no-default-features` passed 234 tests. The isolated check ran separately. The two earlier restricted CI rehearsals were outside this run.
+- `cargo fmt --all -- --check` and `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings` passed.
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test journey --test offline` passed 39 tests with the pinned OpenTUI library. All seven [terminal scripts](../../docs/verification.md) passed, including panic restoration and parity across 20 answers, 120 checks and two averages.
+
+**Scope** This qualifies the ten fixed maintenance controls and their isolated recheck path. The three authoring extensions and arbitrary solutions are outside this proof. Before admitting measured user grades, support optional diagnostic lines and verify structural improvements. The app still uses recorded responses and the operator test cannot import measured grades. T65 requires separate authorization for provider testing and a bounded real pair.

@@ -167,6 +167,67 @@ mount, the environment is restricted and no host Docker socket is present.
 It confers no persistent capability on the CLI. Repeat the probe in the
 same session as any approved offline checks.
 
+## Isolated patch controls
+
+The [operator test](../src/verify/qualification.rs) is opt-in. It checks the
+pinned ten-case maintenance pack. No job can select a worker through the
+application. Run only from a trusted checkout and a reviewed operator account.
+
+1. On the approved Linux host, stage just [oci_probe.py](../tests/oci_probe.py)
+   and [oci_worker.py](../tests/oci_worker.py) together in a fresh private
+   directory. Verify both copies against the checkout. Record the initial
+   container and image inventory. Use the approved local image from the
+   previous section.
+2. Set up a trusted, absolute executable outside the checkout for the
+   coordinator. It must relay stdin and stdout unchanged to the approved
+   host, forward no credentials and stop on connection loss. The remote
+   command in the private directory is the following, using the operator's
+   pinned engine identity and socket.
+
+   ```sh
+   umask 077
+   export TMPDIR="$PWD"
+   exec /usr/bin/python3 -B oci_worker.py --engine /usr/bin/docker \
+     --socket "$SOCKET" --engine-id "$ENGINE_ID" \
+     --image sha256:7daf79ce858583aa9d034191ef659bb8389b0a6e0782515dd4e91604360de332
+   ```
+
+3. Run from the coordinator checkout, keeping expected values on this host.
+
+   ```sh
+   MDBENCH_TEST_WORKER=/absolute/path/to/operator-transport \
+     cargo test --locked --offline --no-default-features --lib \
+     verify::qualification::isolated_controls -- --ignored --exact --nocapture
+   ```
+
+4. Compare the host inventories. Inspect any ownership uncertainty using
+   the full ID and the probe checks above. Remove only the staging files
+   and image introduced for this session once no job uses them.
+
+The worker probes the profile on startup. It accepts up to six independent
+requests at once. Each fresh container receives one read-only file with
+source, entry point and one JSON input. No answer key, later input, score
+or repository is mounted. Container logging is disabled and the supervisor
+rejects stderr, truncated or missing data, nonzero exit, OOM, stdout over
+16 KiB and execution beyond ten seconds. It validates cleanup before returning
+the batch. Run `python3 -B tests/oci_worker_test.py` to check the transport
+without Docker.
+
+The coordinator applies each patch to the frozen starter and checks the
+returned JSON value, including the exact expected error from each negative
+control. It repeats all five conflicting-row controls with fresh containers.
+The summary digest covers the pack, image, case, role, starter, patch, result,
+per-input response hashes and failed checks. The operator and channel are
+trusted. This digest is for comparing rehearsals and cannot grant access.
+
+This verifies the fixed controls, including the hidden inputs. It does not
+grade arbitrary solutions, extra authoring cases or structural improvements.
+In particular, optional diagnostic lines on a conflict require a separate
+comparison rule before scoring such a solution. Saved CLI runs still use
+recorded grades. A recorded regrade with `--reverify` needs the pinned
+environment at both preview and admission. A judge-only regrade can use
+authenticated saved evidence.
+
 ## Live provider qualification remains open
 
 A provider setting can be saved for review. The CLI marks an unsupported
@@ -176,7 +237,7 @@ can be approved. The nonzero amounts in ledger tests are synthetic.
 
 The [offline checks](#provider-contract) leave the packaged client, effective
 instruction inventory, tool denial, transport controls and real usage
-accounting unverified. First qualify the host and verifier. A separate
+accounting unverified. The offline host checks cover fixed controls only. A separate
 authorization is needed for credentials and instrumented endpoints. After
 those probes, a separately approved bounded pair would still need receipts
 for resolved model, instruction delivery, observed use or unknown, actual

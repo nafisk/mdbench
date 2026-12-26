@@ -205,3 +205,6 @@ pub(crate) fn apply(
         checks: decisions,
     })
 }
+
+#[cfg(test)]
+mod qualification;
