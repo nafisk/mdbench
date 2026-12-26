@@ -105,3 +105,20 @@ The table above traces all 19 examples across both builds. Most interactive
 scripts run at 80×24. Below the minimum size the intended behavior is a
 resize notice and preserved state. These checks do not qualify live patches,
 model calls or CI.
+
+## Provider contract
+
+`cargo test --locked --offline --no-default-features --lib runtime::codex`
+runs the [offline adapter](../src/runtime/codex.rs) against a scripted
+transport. Authoring, validation, answer generation and judging accept
+different final schemas. The transport exposes a separate endpoint, requested
+model, resolved revision, instruction manifest and cost ceiling for each
+attempt. The test injects extra events and revokes a local grant between
+request and response. Starter instruction files remain ordinary input data.
+
+The [Codex non-interactive guide](https://developers.openai.com/codex/noninteractive/)
+documents structured events, final-answer capture, output schemas and
+ephemeral sessions. The rehearsal does not launch that CLI or establish
+control over its configuration, effective tools, model identity or billing.
+Its events are an internal test protocol. They cannot authorize a run or
+settle a real charge.
