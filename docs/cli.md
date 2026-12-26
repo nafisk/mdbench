@@ -321,3 +321,17 @@ Extension takes a new total. Repair restores that slot’s recorded assignment. 
 Find saved draft IDs with `mdbench draft list`. After interruption inspect `mdbench request show KEY`. If the original coordinator is gone and slots remain claimed, preview `mdbench plan --reconcile-draft "$DRAFT"`. Approve the local receipt check with `mdbench run "$CHECK" --approve "$CHECK" --request inspect-1`. It cannot issue work. Then `mdbench plan --continue-draft "$DRAFT"` proposes only missing slots or pending checks.
 
 In the terminal, select a skill, open the test list and press **G** to create a saved draft. Use **E** to edit a test and **P** to propose or review checks. **V** validates pending tests. **R** opens the evaluation review once all rows are ready. **Ctrl+C** during a stage saves progress. Open the draft on Main and press **K** to continue, or **Z** to check an interrupted worker. **?** shows the remaining actions.
+
+## Export a saved result
+
+```sh
+mdbench export 1 > result.json
+mdbench export 1 --grade-set original --format markdown > result.md
+```
+
+Choose a grade set ID to export a regrade. The JSON file uses `mdbench_report` schema 1.
+With the global `--json` flag this document is under `data` inside the command response.
+The Markdown view is for reading. Both show simulated status, selection, test and trial
+coverage, evidence omissions and available controls. Scores are exact fractions.
+Individual retries belong to the same planned trial. Private answers, grading excerpts
+and executable inputs stay local. A public file cannot authorize execution or regrading.

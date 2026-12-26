@@ -343,7 +343,7 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
 
 Design §§5, 7–8. Keep native metrics and calibration separate from ordinary evaluation.
 
-- [ ] **T51 · Preserve native rewards and export safe results**
+- [x] **T51 · Preserve native rewards and export safe results** · [Verified](verification.md#t51)
   - **Needs** T21, T34 · **Req** 6.5, 7.6, 7.9
   - **Files** `src/report.rs`, `src/cli.rs`, `src/store.rs`
   - Export versioned JSON and readable Markdown with provenance, coverage, comparison controls and limitations. Use only public projections, mark omissions, retain native metrics and distinguish simulated data from measured work.

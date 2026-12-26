@@ -540,3 +540,108 @@ fn read_history_and_public_sources_in_a_real_terminal_without_another_launch() {
     assert!(status.success());
     assert_eq!(run.count("stage_attempts"), before);
 }
+
+#[test]
+fn public_files_exclude_private_bodies_and_disclose_capture_failures() {
+    for (limit, status) in [(1048576, 0), (400, 4)] {
+        let r = Run::new(false, limit, "1");
+        r.home.json(&r.args(), "", status);
+        r.db().execute("DELETE FROM active_packs", []).unwrap();
+        let raw = r.home.output(&["export", "1"], "");
+        let d: Value = serde_json::from_slice(&raw.stdout).unwrap();
+        assert_eq!(
+            r.home
+                .json(&["export", "1", "--grade-set", "original"], "", 0)["data"],
+            d
+        );
+        assert_eq!(d["source"]["simulated"], true);
+        assert_eq!(d["selection"]["selected"], 1);
+        assert!(d["fingerprint"].is_string());
+        let t = &d["cases"][0]["trials"][0];
+        assert_eq!(t["attempts"][0]["answer"], "withheld");
+        if limit == 400 {
+            assert_eq!(t["failure"], "Verifier output limit exceeded");
+            assert_eq!(t["attempts"][0]["verification"], "truncated");
+            assert!(d["reported"][0]["observation"]["missing"].is_string());
+        } else {
+            assert_eq!(
+                d["reported"][0]["observation"]["value"],
+                json!({"numerator":9,"denominator":1})
+            );
+        }
+        let md = r.home.output(&["export", "1", "--format", "markdown"], "");
+        assert!(md.status.success());
+        let md = String::from_utf8(md.stdout).unwrap();
+        assert!(md.contains("Simulated") && md.contains("withheld"));
+        for body in [md, d.to_string()] {
+            for token in [
+                "--- a/export.py",
+                "hidden-marker",
+                "private/",
+                "\"explanations\"",
+                "\"grade\"",
+                "\"checks\"",
+            ] {
+                assert!(!body.contains(token), "{token}");
+            }
+        }
+        assert_eq!(r.count("stage_attempts"), 1);
+    }
+}
+
+#[test]
+fn native_records_keep_separate_measures_without_manufacturing_trials() {
+    use mdbench::{
+        identity::{ActivityId, Digest},
+        metrics::*,
+        store::{Record, Run, Store},
+    };
+    let home = Home::new();
+    let mut db = Store::open(&home.0.join("history")).unwrap();
+    let observations = [
+        ("latency", Observation::Value(Fraction::new(71, 2).unwrap())),
+        ("accuracy", Observation::Missing("timeout".into())),
+        ("reward", Observation::Missing("verifier error".into())),
+    ];
+    let metrics = observations
+        .into_iter()
+        .map(|(name, observation)| Measurement {
+            measure: Measure {
+                name: name.into(),
+                unit: (name == "latency").then(|| "ms".into()),
+                rule: None,
+            },
+            observation,
+            sample_count: None,
+            coverage: Coverage::new(1, 3),
+        })
+        .collect::<Vec<_>>();
+    let run = Run {
+        id: ActivityId::new().unwrap(),
+        parent: None,
+        started: 1,
+        title: "![image](https://example.invalid/)".into(),
+        version: "1".into(),
+        suite: Digest::text("suite"),
+        skill: None,
+        settings: Digest::text("settings"),
+        trials: 3,
+        simulated: false,
+    };
+    db.save(&Record::new(run, metrics.clone())).unwrap();
+    let data = &home.json(&["export", "1"], "", 0)["data"];
+    assert_eq!(data["reported"], json!(metrics));
+    assert_eq!(data["cases"], json!([]));
+    assert!(data["fingerprint"].is_null());
+    let md = String::from_utf8(
+        home.output(&["export", "1", "--format", "markdown"], "")
+            .stdout,
+    )
+    .unwrap();
+    assert!(md.contains("timeout") && md.contains("verifier error") && md.contains("71/2"));
+    assert!(
+        md.lines()
+            .filter(|l| l.contains("!["))
+            .all(|l| l.starts_with("    "))
+    );
+}

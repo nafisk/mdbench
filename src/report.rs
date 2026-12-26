@@ -1,4 +1,5 @@
 //! A single response for terminals and scripts. Errors never interpolate user input.
+pub mod export;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::io::{self, Write};
