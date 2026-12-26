@@ -180,3 +180,142 @@ fn extension_repair_and_proposals_pin_the_same_instructions_independently_of_the
         revised.policy
     );
 }
+
+#[test]
+fn writing_uses_independent_sessions_and_accepts_two_derivations() {
+    use crate::{
+        identity::ActivityId,
+        judge::Rating,
+        validate::writing::{self, Brief, Example, Issue, Observation, Projection},
+    };
+    let (assignment, rationale) = brief();
+    let brief = Brief {
+        assignment,
+        rationale,
+        quantity: "Twenty intact crates from the signed ledger".into(),
+        omit: "Employee names".into(),
+    };
+    let rows: [[String; 3]; 4] =
+        serde_json::from_str(include_str!("../../tests/fixtures/writing/depot.json")).unwrap();
+    let mut examples = rows.map(|[answer, derivation, cause]| Example {
+        answer,
+        derivation,
+        expected_misses: (!cause.is_empty()).then_some(cause).into_iter().collect(),
+    });
+    let author = Digest::text("writer");
+    let judge = Digest::text("independent");
+    let replay = |p: &Projection<'_>| {
+        assert_eq!(p.anchors.len(), 8);
+        let ratings = p
+            .anchors
+            .keys()
+            .map(|key| {
+                let met = match key.as_str() {
+                    "authority" => !p.answer.contains("21 crates"),
+                    "omission" => !p.answer.contains("Jo says"),
+                    "quantity" => !p.derivation.contains("four damaged"),
+                    _ => true,
+                };
+                Rating {
+                    criterion: key.clone(),
+                    met,
+                    reason: format!("Compared with {}", p.anchors[key]),
+                    quote: p.answer.into(),
+                }
+            })
+            .collect();
+        Some(Observation {
+            session: ActivityId::new().unwrap(),
+            input: p.digest().unwrap(),
+            ratings,
+        })
+    };
+    let receipt = writing::recorded(&brief, &examples, author, judge, replay).unwrap();
+    assert!(receipt.simulated);
+    assert_eq!(receipt.observations.len(), 4);
+    let result = |data: &[Example; 4]| writing::recorded(&brief, data, author, judge, replay).err();
+    assert_eq!(
+        writing::recorded(&brief, &examples, author, author, replay).err(),
+        Some(Issue::Author)
+    );
+    let session = ActivityId::new().unwrap();
+    assert_eq!(
+        writing::recorded(&brief, &examples, author, judge, |p| {
+            let mut r = replay(p)?;
+            r.session = session;
+            Some(r)
+        })
+        .err(),
+        Some(Issue::Reused)
+    );
+    assert_eq!(
+        writing::recorded(&brief, &examples, author, judge, |p| {
+            let mut r = replay(p)?;
+            r.ratings.pop();
+            Some(r)
+        })
+        .err(),
+        Some(Issue::Incomplete)
+    );
+    let original = examples[1].derivation.clone();
+    examples[1].derivation = "There were four damaged crates.".into();
+    assert_eq!(result(&examples), Some(Issue::Disagreement));
+    examples[1].derivation = examples[0].derivation.clone();
+    assert_eq!(result(&examples), Some(Issue::Conflict));
+    examples[1].derivation = original;
+    examples[3].expected_misses = examples[2].expected_misses.clone();
+    assert_eq!(result(&examples), Some(Issue::Conflict));
+    examples[2].answer = examples[0].answer.clone();
+    assert_eq!(result(&examples), Some(Issue::Conflict));
+}
+
+#[test]
+fn custom_criteria_bind_reviewed_pairs_and_do_not_fill_the_scorecard() {
+    use crate::{draft::Custom, metrics::Policy, validate::custom::*};
+    let mut item = Custom {
+        assignment: "Write an SMS".into(),
+        setup: "Send overflow to East without naming the sender.".into(),
+        checks: vec![],
+        improvements: vec![],
+        expected: None,
+    };
+    let mut pairs = [
+        Pair {
+            decision: "Destination".into(),
+            check: Check::Contains("East".into()),
+            accepted: "Send to East".into(),
+            counterexample: "Send to West".into(),
+        },
+        Pair {
+            decision: "Privacy".into(),
+            check: Check::Omits("Jo".into()),
+            accepted: "Dispatch confirmed".into(),
+            counterexample: "Jo confirmed".into(),
+        },
+    ];
+    assert_eq!(preview(&item, &[], &Policy::Binary), Err(Issue::Missing));
+    item.checks = pairs.iter().map(|p| p.decision.clone()).collect();
+    assert_eq!(
+        preview(&item, &pairs, &Policy::TenPoint),
+        Err(Issue::SeparateSuite)
+    );
+    assert_eq!(
+        preview(&item, &pairs[..1], &Policy::Binary),
+        Err(Issue::Missing)
+    );
+    let review = preview(&item, &pairs, &Policy::Binary).unwrap();
+    assert!(approve(&item, &pairs, &Policy::Binary, review).is_ok());
+    pairs[0].counterexample = "No destination".into();
+    assert_eq!(
+        approve(&item, &pairs, &Policy::Binary, review),
+        Err(Issue::Review)
+    );
+    pairs[0].counterexample = "Send to East".into();
+    assert_eq!(
+        preview(&item, &pairs, &Policy::Binary),
+        Err(Issue::Conflict)
+    );
+    assert!(serde_json::from_str::<Check>(r#"{"script":"external"}"#).is_err());
+    assert_eq!(item.checks.len(), 2);
+    assert!(item.improvements.is_empty());
+}

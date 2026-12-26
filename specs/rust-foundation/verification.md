@@ -742,3 +742,16 @@ Applied each control patch to the unchanged starter and evaluated the recorded t
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** This verifies recorded observations only. Existing validation plans remain readable. Earlier lookup-only approvals need new checks before use.
+
+## T48
+
+Validate writing and user-defined checks · 2026-12-26 · Criteria 3.4, 3.5, 3.7, 3.8, 4.3, 5.8
+
+Added separate policies for writing controls and reviewed custom decisions. Writing requires independent, fresh recorded responses with source-grounded ratings and two different failure sets. The depot fixture accepts two sound derivations and rejects a broken alternative, reused session, ambiguous example and missing decision. Custom checks bind both examples to review, reject script declarations and require compatible scoring. Declining a proposal keeps the edited case. Accepting changes only the reviewed check fields and still requires validation. Library, judging and plan tests, formatting and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --no-default-features --test judging --test plan`
+
+**Limitations** Writing validation checks a trusted offline playback adapter. It does not call a live judge or grant a custom case a recorded execution. The initial generated playback collection remains code only.

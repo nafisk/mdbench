@@ -92,3 +92,6 @@ impl Input {
 }
 
 pub(crate) mod code;
+
+pub mod custom;
+pub mod writing;

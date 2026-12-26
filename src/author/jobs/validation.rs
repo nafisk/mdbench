@@ -121,3 +121,63 @@ impl Store {
         Ok(agreed)
     }
 }
+
+impl Store {
+    /// Apply only reviewed check fields. Neither accepting nor dismissing a
+    /// suggestion runs a check or replaces the assignment being edited.
+    pub fn review_proposal(
+        &self,
+        id: ActivityId,
+        revision: i64,
+        position: u32,
+        accept: bool,
+    ) -> Result<()> {
+        let tx = self.immediate()?;
+        let draft = self.author_draft(id)?;
+        if draft.revision != revision {
+            return Err(denied());
+        }
+        let slot = draft
+            .slots
+            .into_iter()
+            .find(|s| s.task.position == position && s.claim.is_none())
+            .ok_or_else(denied)?;
+        let proposed = slot.proposal.ok_or_else(denied)?;
+        let mut item = slot.item.ok_or_else(denied)?;
+        if accept {
+            let original = self.author_plan(draft.original)?.ok_or_else(denied)?;
+            let pack = self.pinned_pack(original.source, None)?;
+            if proposed != recorded::case(&pack, &slot.task.case, &mut BTreeSet::new())?
+                || proposed.assignment != item.assignment
+                || proposed.setup != item.setup
+                || proposed.expected != item.expected
+            {
+                return Err(Problem::invalid(
+                    "proposal",
+                    "The supplied examples do not cover the edited assignment. Review its checks separately.",
+                ));
+            }
+            item.checks = proposed.checks;
+            item.improvements = proposed.improvements;
+        }
+        let digest = pin(&item)?.to_string();
+        if tx.execute(
+            "UPDATE author_slots SET proposal=NULL,version=version+1,item=?1,digest=?2,
+                validation=CASE WHEN digest=?2 THEN validation END
+                WHERE draft=?3 AND position=?4 AND version=?5 AND claim IS NULL",
+            params![
+                store::encode(&item)?,
+                digest,
+                id.to_string(),
+                position,
+                slot.task.version
+            ],
+        )? != 1
+        {
+            return Err(denied());
+        }
+        self.bump_author(id)?;
+        store::commit_authority(tx)?;
+        Ok(())
+    }
+}
