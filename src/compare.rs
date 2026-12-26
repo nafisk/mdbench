@@ -106,7 +106,7 @@ impl Controls {
                 == doc.selection.filters.get("selection")
     }
 
-    fn differences(&self, other: &Self) -> Vec<String> {
+    pub(crate) fn differences(&self, other: &Self) -> Vec<String> {
         let keys = self.0.keys().chain(other.0.keys()).collect::<BTreeSet<_>>();
         if keys.is_empty() {
             return vec!["Missing comparison controls".into()];

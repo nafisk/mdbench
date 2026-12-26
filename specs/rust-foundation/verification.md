@@ -812,3 +812,15 @@ Validated public files before retention. Exact trial arithmetic handles sums, me
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Unknown aggregations, unsupported arithmetic and ambiguous coverage stay inspection-only. The public format supports up to 64 distinct numeric metrics. Imported evidence cannot establish independent sampling.
+
+## T53
+
+Read outside results in place · 2026-12-26 · Criteria 4.4, 7.5, 7.9, 7.10
+
+Added local mdbench_report v1 import and immutable snapshots in a separate table, with shared history numbers. Reopened a 12-of-86 subset and round-tripped both metrics, source IDs, simulation labels, omissions, timeout and verifier errors. Reordered compatible files compared by case ID. A conflicting total survived another export and import with deltas disabled. Invalid inputs left history unchanged and a damaged neighbor stayed isolated. Fixed history allocation for pre-migration databases. All 199 headless tests passed, plus two targeted reruns, formatting and Clippy.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** The example is synthetic. Import reads a bounded public file under the input root and grants no replay or regrade permission. The comparison is historical and does not authenticate external claims.

@@ -51,7 +51,7 @@ pub struct Source {
     pub grading_policy: Option<Digest>,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Selection {
     pub label: Option<Label>,
@@ -118,6 +118,15 @@ impl Store {
             .is_autocommit()
             .then(|| self.db.unchecked_transaction())
             .transpose()?;
+        if let Some(saved) = self.imported(id)? {
+            if set.is_some() {
+                return Err(Problem::invalid(
+                    "grade_set",
+                    "An imported report has only the disclosed grades.",
+                ));
+            }
+            return Ok(saved.document);
+        }
         let record = self.get(id)?;
         let run = record.run;
         let mut doc=Document{

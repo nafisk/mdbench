@@ -1,4 +1,5 @@
 //! Inert report readers. A parsed claim is distinct from an independently checked value.
+mod saved;
 use crate::{
     draft::Label,
     evidence::structured,
@@ -11,6 +12,7 @@ use crate::{
     store,
 };
 use num_rational::BigRational;
+pub use saved::{Difference, ReportComparison};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -195,7 +197,7 @@ fn reconcile(doc: Document) -> Result<Inspection> {
     }
     let mut recomputed = vec![];
     for (name, measure) in definitions {
-        let Some(actual) = aggregate(&doc, measure, &mut reasons) else {
+        let Some(actual) = aggregate(&doc.cases, measure, &mut reasons) else {
             reasons.insert(format!("Cannot reconcile {name}"));
             continue;
         };
@@ -250,7 +252,7 @@ fn observation(
 }
 
 fn aggregate(
-    doc: &Document,
+    cases: &[crate::report::export::Case],
     measure: &Measure,
     reasons: &mut BTreeSet<String>,
 ) -> Option<Measurement> {
@@ -271,7 +273,7 @@ fn aggregate(
     let mut samples = 0_u64;
     let mut planned = 0;
     let mut observed = 0;
-    for case in &doc.cases {
+    for case in cases {
         let mut values = Vec::new();
         for trial in &case.trials {
             planned += 1;

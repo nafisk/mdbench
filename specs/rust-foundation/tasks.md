@@ -355,7 +355,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - Validate bounded offline data and reconcile membership, exclusions, trial keys, denominators and declared rounding. Separate reported and recomputed aggregates. Preserve unknown metrics with no inferred polarity. Never fetch or execute references. Apply the shared safe input guard before retention.
   - **Verify** Exercise reordered trials and retries, duplicate keys, missing IDs and contradictory totals. Keep conflicting totals readable with reasons but bar deltas, completion certification and calibration.
 
-- [ ] **T53 · Read outside results in place**
+- [x] **T53 · Read outside results in place** · [Verified](verification.md#t53)
   - **Needs** T52 · **Req** 4.4, 7.5, 7.9, 7.10
   - **Files** `src/cli.rs`, `src/import.rs`, `src/store.rs`
   - Expose offline `import` for mdBench JSON. Dispatch by format and version. Keep each additional reader independent. Explain unavailable evidence, comparisons, regrades and reruns.

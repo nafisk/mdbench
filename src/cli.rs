@@ -42,6 +42,7 @@ mdbench close RUN
 mdbench review PLAN_ID [--json]
 mdbench run PLAN_ID --approve PLAN_ID --grant GRANT_ID --request KEY
 mdbench list
+mdbench import FILE [--format mdbench]
 mdbench export RUN [--grade-set ID] [--format json|markdown]
 mdbench show RUN [--grade-set ID] [--case N [--trial N]]
 mdbench compare RUN [--against BASE] [--grade-set ID] [--against-grade-set ID]
@@ -682,6 +683,23 @@ pub fn run(args: &[OsString]) -> Result<Report> {
             Some(&manage::directory(path)?),
         ),
         ["run", args @ ..] => runs::run(args),
+        ["import", path] | ["import", path, "--format", "mdbench"] => {
+            let checked = crate::import::read(&read_file(path)?)?;
+            let (id, number) = history()?.save_import(&checked)?;
+            let mut text =
+                format!("Imported #{number} · {id}\nRead only · rerun and regrade unavailable");
+            if checked.document.source.simulated == Some(true) {
+                text.push_str("\nSimulated");
+            }
+            for reason in &checked.reasons {
+                write!(text, "\nNo comparison · {}", inert(reason)).unwrap();
+            }
+            Ok(Report::complete(
+                json!({"run":id,"number":number}),
+                json!({"report":checked,"replay":false,"regrade":false,"comparable":checked.comparable()}),
+                text,
+            ))
+        }
         ["export", name, rest @ ..] => {
             let (set, format) = match rest {
                 ["--grade-set", "original", flags @ ..] => (None, flags),
