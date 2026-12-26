@@ -131,6 +131,14 @@ fn two_continuations_cannot_repeat_saved_work_or_take_over_the_same_slot() {
         let (f, run) = kill_at(point);
         let state = f.db.reconcile(run).unwrap();
         assert_eq!(state.remaining.len(), 1);
+        if point == "saved" {
+            for focus in [None, Some((1, 1))] {
+                let summary = f.db.inspect(run, focus).unwrap();
+                let trial = &summary.cases[0].trials[0];
+                assert_eq!(trial.reason, Some("Answer saved, grading incomplete"));
+                assert_eq!(trial.attempts[0].output.is_some(), focus.is_some());
+            }
+        }
         let approval = state.approval().unwrap();
         assert_eq!(state.remaining[0].grade_only.is_some(), point == "saved");
         let mut a = Store::open(&f.dir).unwrap();

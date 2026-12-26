@@ -23,6 +23,7 @@ pub struct AttemptView {
     pub state: String,
     pub outcome: Option<Outcome>,
     pub output: Option<View>,
+    pub answer_saved: bool,
 }
 #[derive(Serialize)]
 pub struct TestView {
@@ -110,6 +111,7 @@ impl Store {
                 None
             };
             attempts.push(AttemptView {
+                answer_saved: answer.is_some(),
                 job,
                 state,
                 outcome,
@@ -120,13 +122,17 @@ impl Store {
     }
 
     pub fn inspect(&self, id: ActivityId, focus: Option<(usize, usize)>) -> Result<RunView> {
+        let _snapshot = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
         let run = self.get(id)?.run;
-        let _snapshot = self.db.unchecked_transaction()?;
         let key = id.to_string();
         let (number, plan, status, reason): (i64, String, String, Option<String>) =
             self.db.query_row(
                 "SELECT h.number,q.plan,q.status,q.reason FROM current_runs l
-             JOIN history h USING(run_id) JOIN requests q ON q.id=l.request_id WHERE l.run_id=?1",
+             JOIN history h USING(run_id) JOIN request_state q ON q.id=l.request_id WHERE l.run_id=?1",
                 [&key],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )?;
@@ -190,8 +196,11 @@ impl Store {
                             }
                             _ => "Required grading evidence unavailable",
                         },
-                        None if last.is_some_and(|a| a.output.is_some()) => {
+                        None if last.is_some_and(|a| a.answer_saved) => {
                             "Answer saved, grading incomplete"
+                        }
+                        None if last.is_some_and(|a| a.state == "unresolved") => {
+                            "Delivery unconfirmed"
                         }
                         None if last.is_some() => "Attempt incomplete",
                         None => "Pending",

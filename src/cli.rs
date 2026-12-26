@@ -24,6 +24,9 @@ const BUILTIN: &str = "mdbench/cli-maintenance";
 pub const HELP: &str = "mdbench [SKILL.md | DIRECTORY]
 mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
+mdbench plan --continue RUN | --reconcile RUN
+mdbench plan --from RUN --skill FILE_OR_DIRECTORY [--tests N]
+mdbench close RUN
 mdbench review PLAN_ID [--json]
 mdbench run PLAN_ID --approve PLAN_ID --grant GRANT_ID --request KEY
 mdbench list
@@ -183,6 +186,7 @@ fn select_error(err: draft::Error) -> Problem {
 
 fn plan(args: &[&str]) -> Result<Report> {
     let mut setup = Setup::default();
+    let mut parent = None;
     let mut skill = None;
     let mut settings = None;
     let mut local = None;
@@ -198,6 +202,7 @@ fn plan(args: &[&str]) -> Result<Report> {
                 .ok_or_else(usage)
         };
         match flag {
+            "--from" => parent = Some(value()?),
             "--skill" => skill = Some(value()?),
             "--settings" => settings = Some(value()?),
             "--pack-root" => local = Some(manage::directory(value()?)?),
@@ -264,7 +269,11 @@ fn plan(args: &[&str]) -> Result<Report> {
     .map_err(select_error)?;
     let pack = &packs[&draft.source().revision];
     let id = ActivityId::new().map_err(|_| Problem::failed("Could not allocate a draft ID."))?;
-    let plan = db.save_plan(id, &draft, pack, &skill, &Preview::default(), settings)?;
+    let preview = Preview {
+        parent: parent.map(|run| db.resolve_run(run)).transpose()?,
+        ..Preview::default()
+    };
+    let plan = db.save_plan(id, &draft, pack, &skill, &preview, settings)?;
     show_plan(&db, plan, false, local.as_ref())
 }
 
@@ -348,6 +357,9 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
         estimate.judge_attempts,
         estimate.budget
     );
+    if let Some(parent) = review.parent {
+        write!(text, "\nLinked to run {parent}").unwrap();
+    }
     let mut cases = vec![];
     let inputs: Vec<_> = files
         .iter()
@@ -465,8 +477,11 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         }
     }
     match args.as_slice() {
+        ["plan", "--continue", run] => runs::plan_recovery(run, false),
+        ["plan", "--reconcile", run] => runs::plan_recovery(run, true),
+        ["close", run] => runs::close(run),
         ["plan", rest @ ..] => plan(rest),
-        ["review", id] => show_plan(&history()?, id.parse().map_err(|_| usage())?, true, None),
+        ["review", id] => runs::review(id),
         ["review", id, "--pack-root", path] => show_plan(
             &history()?,
             id.parse().map_err(|_| usage())?,

@@ -35,6 +35,8 @@ type Result<T> = std::result::Result<T, Error>;
 #[serde(deny_unknown_fields)]
 pub struct Review {
     pub schema: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<ActivityId>,
     pub draft: ActivityId,
     pub draft_digest: Digest,
     pub candidate: Candidate,
@@ -108,7 +110,11 @@ impl Store {
         let files = snapshot_files(&candidate, skill);
         let body = store::encode(draft)?;
         let draft_digest = Digest::document(body.as_bytes());
+        if let Some(parent) = options.parent {
+            self.get(parent)?;
+        }
         let review = Review {
+            parent: options.parent,
             schema: 2,
             input_root: match skill {
                 Skill::Reviewed(snapshot) if !files.is_empty() => snapshot.input_root,

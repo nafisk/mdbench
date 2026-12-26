@@ -357,3 +357,109 @@ fn interrupt_checkpoints_completed_work_and_replay_never_restarts() {
     );
     assert_eq!(count, run.count("stage_attempts"));
 }
+
+fn stopped_fixture() -> Run {
+    let run = Run::with_workers(false, 1048576, "3", Some("1"));
+    run.db().execute_batch("CREATE TRIGGER stop_first AFTER INSERT ON trial_grades BEGIN
+           UPDATE requests SET status='cancelled',reason='Stopped by user.' WHERE status='active'; END;").unwrap();
+    let original = run.home.json(&run.args(), "", 130);
+    assert_eq!(run.count("trial_grades"), 1);
+    assert_eq!(original, run.home.json(&run.args(), "", 130));
+    run.db().execute_batch("DROP TRIGGER stop_first").unwrap();
+    run
+}
+
+#[test]
+fn reconciliation_is_read_only_for_execution_and_resume_needs_a_new_key() {
+    let run = stopped_fixture();
+    let plan = run.home.json(&["plan", "--reconcile", "1"], "", 0);
+    let query = plan["ids"]["plan"].as_str().unwrap();
+    let args = ["run", query, "--approve", query, "--request", "check"];
+    let checked = run.home.json(&args, "", 0);
+    assert_eq!(checked["data"]["dispatched"], false);
+    assert_eq!(checked, run.home.json(&args, "", 0));
+    assert_eq!(checked, run.home.json(&["request", "show", "check"], "", 0));
+    let next = run.home.json(&["plan", "--continue", "1"], "", 0);
+    let resume = next["ids"]["plan"].as_str().unwrap();
+    let reviewed = run.home.json(&["review", resume], "", 0);
+    assert_eq!(
+        reviewed["data"]["progress"]["remaining"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let mut args = [
+        "run",
+        resume,
+        "--approve",
+        resume,
+        "--grant",
+        &run.grant,
+        "--request",
+        "request-42",
+    ];
+    run.home.json(&args, "", 2);
+    assert_eq!(run.count("stage_attempts"), 1);
+    args[7] = "resume";
+    let result = run.home.json(&args, "", 0);
+    assert_eq!(result["ids"]["runs"][0], next["ids"]["run"]);
+    assert_eq!(result, run.home.json(&args, "", 0));
+    assert_eq!(
+        run.home.json(&run.args(), "", 130)["data"]["receipt"]["status"],
+        "cancelled"
+    );
+    assert_eq!(run.count("trial_grades"), 3);
+    assert_eq!(run.count("stage_attempts"), 3);
+    assert_eq!(run.count("runs"), 1);
+}
+
+#[test]
+fn close_preserves_grades_and_refuses_previously_prepared_continuation() {
+    let run = stopped_fixture();
+    let before = run.home.json(&["show", "1"], "", 0);
+    let next = run.home.json(&["plan", "--continue", "1"], "", 0);
+    let resume = next["ids"]["plan"].as_str().unwrap();
+    let closed = run.home.json(&["close", "1"], "", 0);
+    assert_eq!(closed["data"]["progress"]["status"], "closed");
+    run.home.json(&["plan", "--continue", "1"], "", 2);
+    run.home.json(
+        &[
+            "run",
+            resume,
+            "--approve",
+            resume,
+            "--grant",
+            &run.grant,
+            "--request",
+            "resume",
+        ],
+        "",
+        2,
+    );
+    let after = run.home.json(&["show", "1"], "", 0);
+    assert_eq!(after["data"]["status"], "closed");
+    assert_eq!(after["data"]["cases"], before["data"]["cases"]);
+    assert_eq!(run.count("stage_attempts"), 1);
+    assert_eq!(run.home.json(&run.args(), "", 130)["status"], "cancelled");
+}
+
+#[test]
+fn repeating_finalized_work_links_the_new_run_and_changed_plans_bind_the_parent() {
+    let run = Run::new(false, 1048576, "1");
+    let first = run.home.json(&run.args(), "", 0);
+    let mut args = run.args();
+    args[7] = "intentional";
+    let second = run.home.json(&args, "", 0);
+    assert_ne!(first["ids"]["runs"], second["ids"]["runs"]);
+    assert_eq!(
+        second["data"]["results"][0]["run"]["parent"],
+        first["ids"]["runs"][0]
+    );
+    let plan = run.home.json(
+        &["plan", "--from", "1", "--skill", "-", "--tests", "2"],
+        "changed",
+        0,
+    );
+    assert_eq!(plan["data"]["review"]["parent"], first["ids"]["runs"][0]);
+}

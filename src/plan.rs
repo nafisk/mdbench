@@ -71,6 +71,7 @@ impl Capabilities {
 }
 
 pub struct Preview {
+    pub parent: Option<crate::identity::ActivityId>,
     pub capabilities: Capabilities,
     pub policy: Policy,
     /// Historical selection evidence, independent of today's evaluation skill.
@@ -82,6 +83,7 @@ pub struct Preview {
 impl Default for Preview {
     fn default() -> Self {
         Self {
+            parent: None,
             capabilities: Capabilities::recorded(),
             policy: Policy::TenPoint,
             authoring: None,

@@ -21,14 +21,14 @@ fn parse<T: std::str::FromStr>(text: &str) -> Result<T> {
     text.parse().map_err(|_| store::Error::Corrupt.into())
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, serde::Deserialize, Debug)]
 pub struct Pending {
     pub job: ActivityId,
     pub client_request: ActivityId,
     pub maximum: u64,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, serde::Deserialize, Debug)]
 pub struct Recovery {
     pub run: ActivityId,
     pub plan: Digest,
@@ -38,7 +38,7 @@ pub struct Recovery {
     pub remaining: Vec<Remaining>,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, serde::Deserialize, Debug)]
 pub struct Remaining {
     pub trial: ActivityId,
     pub run: ActivityId,
@@ -154,7 +154,7 @@ impl Store {
 
     fn remaining(&self, run: ActivityId) -> Result<Recovery> {
         let (plan,previous,status):(String,String,String)=self.db.query_row(
-            "SELECT plan,id,status FROM current_runs l JOIN requests r ON r.id=l.request_id WHERE run_id=?1 AND principal=?2",
+            "SELECT plan,id,status FROM current_runs l JOIN request_state r ON r.id=l.request_id WHERE run_id=?1 AND principal=?2",
             params![run.to_string(),principal()],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
         let mut active=self.db.prepare("SELECT a.id,a.request_key,a.maximum FROM stage_attempts a
             JOIN current_runs l USING(run_id) WHERE l.request_id=?1 AND a.state IN ('sent','unresolved') ORDER BY a.id")?;
@@ -224,6 +224,12 @@ impl Store {
         let tx = self.immediate()?;
         let view = self.remaining(run)?;
         let _lock = self.abandoned_lock(view.previous, view.plan)?;
+        let updated = self.check_delivery(&tx, view)?;
+        tx.commit()?;
+        Ok(updated)
+    }
+
+    fn check_delivery(&self, tx: &Transaction<'_>, view: Recovery) -> Result<Recovery> {
         let owner: String = tx.query_row(
             "SELECT owner FROM requests WHERE id=?1",
             [view.previous.to_string()],
@@ -236,7 +242,8 @@ impl Store {
         if foreign {
             return Err(blocked());
         }
-        interrupt_owner(&tx, &owner, "Coordinator interrupted.", false)?;
+        interrupt_owner(tx, &owner, "Coordinator interrupted.", false)?;
+        stop::release_unfinished(tx, &owner)?;
         for item in &view.pending {
             if item.maximum != 0 {
                 continue;
@@ -253,7 +260,7 @@ impl Store {
                 };
                 if self.required(scope, parse(&answer)?, Kind::Patch).is_ok() {
                     settle(
-                        &tx,
+                        tx,
                         Settlement {
                             job: item.job,
                             owner: parse(&owner)?,
@@ -266,13 +273,11 @@ impl Store {
             }
         }
         if view.status == "active" {
-            let status = completion(&tx, view.previous)?;
+            let status = completion(tx, view.previous)?;
             tx.execute("UPDATE requests SET status=?2,reason=CASE WHEN ?2='complete' THEN NULL ELSE reason END WHERE id=?1",
                params![view.previous.to_string(),status])?;
         }
-        let updated = self.remaining(run)?;
-        tx.commit()?;
-        Ok(updated)
+        self.remaining(view.run)
     }
 
     pub fn continue_run(
@@ -362,6 +367,9 @@ impl Store {
         self.finish_work(key, &work, control)
     }
 }
+
+#[path = "recovery/operations.rs"]
+mod operations;
 
 #[cfg(test)]
 #[path = "recovery/tests.rs"]

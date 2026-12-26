@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     report::{self, Status},
-    run::{Launch, Receipt},
+    run::{Launch, Receipt, recovery::Recovery},
 };
 use serde_json::Value;
 
@@ -21,18 +21,50 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
         }
     }
     let arg = |name: &str| options.get(name).copied().ok_or_else(usage);
-    let launch = Launch {
-        plan: plan.parse().map_err(|_| usage())?,
-        approval: arg("--approve")?.parse().map_err(|_| usage())?,
-        grant: arg("--grant")?.parse().map_err(|_| usage())?,
-        key: arg("--request")?,
-    };
     let mut db = history()?;
+    let id: Digest = plan.parse().map_err(|_| usage())?;
+    let approval: Digest = arg("--approve")?.parse().map_err(|_| usage())?;
+    let key = arg("--request")?;
+    if id != approval {
+        return Err(Problem::invalid(
+            "approval",
+            "Approve the exact reviewed plan ID.",
+        ));
+    }
+    let operation = db.recovery_plan(id)?;
+    if matches!(operation, Some((true, _))) {
+        if options.contains_key("--grant") {
+            return Err(usage());
+        }
+        return receipt_report(&db, db.check_receipts(id, key)?, true);
+    }
+    let launch = Launch {
+        plan: operation.as_ref().map_or(id, |(_, view)| view.plan),
+        approval,
+        grant: arg("--grant")?.parse().map_err(|_| usage())?,
+        key,
+    };
     let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let handler = signal_hook::flag::register(signal_hook::consts::SIGINT, flag.clone())
-        .map_err(|_| Problem::failed("Cannot register interrupt handler."))?;
-    let result = db.launch_until(&launch, &flag);
-    signal_hook::low_level::unregister(handler);
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    let mut handlers = vec![];
+    for signal in [SIGINT, SIGHUP, SIGTERM] {
+        match signal_hook::flag::register(signal, flag.clone()) {
+            Ok(id) => handlers.push(id),
+            Err(_) => {
+                for handler in handlers {
+                    signal_hook::low_level::unregister(handler);
+                }
+                return Err(Problem::failed("Cannot register interrupt handler."));
+            }
+        }
+    }
+    let result = match operation {
+        Some((false, view)) => db.continue_run(view.run, &launch, &flag),
+        _ => db.launch_until(&launch, &flag),
+    };
+    for handler in handlers {
+        signal_hook::low_level::unregister(handler);
+    }
     let receipt = result?;
     receipt_report(&db, receipt, true)
 }
@@ -49,6 +81,14 @@ pub(super) fn request(key: &str) -> Result<Report> {
 }
 
 fn receipt_report(db: &Store, receipt: Receipt, replay_status: bool) -> Result<Report> {
+    let _snapshot = db.db.unchecked_transaction()?;
+    let receipt = db.receipt(receipt.request)?;
+    if let Some(view) = db.delivery_report(receipt.request)? {
+        let mut report = recovery_report(None, true, &view)?;
+        report.ids["request"] = json!(receipt.request);
+        report.data["receipt"] = json!(receipt);
+        return Ok(report);
+    }
     let mut text = format!("Simulation · {}", receipt.status);
     let mut results = vec![];
     for id in &receipt.runs {
@@ -88,7 +128,7 @@ pub(super) fn list() -> Result<Report> {
             continue;
         };
         let status:Option<String>=db.db.query_row(
-            "SELECT status FROM current_runs JOIN requests ON requests.id=request_id WHERE run_id=?1",
+            "SELECT status FROM current_runs JOIN request_state ON request_state.id=request_id WHERE run_id=?1",
             [row.id.to_string()],|r|r.get(0)).optional()?;
         writeln!(
             text,
@@ -195,9 +235,98 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
     }
     let mut data = serde_json::to_value(&view).map_err(|_| store::Error::Corrupt)?;
     data["notices"] = Value::Array(notices);
+    if view.status != "complete" {
+        let progress = db.recovery(id)?;
+        let amount = outstanding(&progress)?;
+        write!(
+            text,
+            "\n{} outstanding · {} units reserved\n{}",
+            progress.pending.len(),
+            amount,
+            progress.remedy()
+        )
+        .unwrap();
+        data["pending"] = json!(progress.pending);
+        data["reserved"] = json!(amount);
+        data["remedy"] = json!(progress.remedy());
+    }
     Ok(Report::complete(
         json!({"run":id,"plan":view.plan}),
         data,
         text,
     ))
+}
+
+fn outstanding(view: &Recovery) -> Result<u64> {
+    view.pending.iter().try_fold(0u64, |total, item| {
+        total
+            .checked_add(item.maximum)
+            .ok_or(store::Error::Corrupt.into())
+    })
+}
+
+fn recovery_report(id: Option<Digest>, check: bool, view: &Recovery) -> Result<Report> {
+    let amount = outstanding(view)?;
+    let action = match (id, check) {
+        (Some(_), true) => "Check saved receipts",
+        (Some(_), false) => "Continue evaluation",
+        _ => "Saved progress",
+    };
+    let grade = view
+        .remaining
+        .iter()
+        .filter(|r| r.grade_only.is_some())
+        .count();
+    let mut text = format!(
+        "{action} · {}\n{} to run · {grade} to grade · {} outstanding · {amount} units reserved",
+        view.status,
+        view.remaining.len() - grade,
+        view.pending.len()
+    );
+    if let Some(id) = id {
+        write!(text, "\nPlan {id}").unwrap();
+        if check {
+            text.push_str("\nLocal status check only. No dispatch.");
+        } else {
+            write!(text, "\nUse a valid grant for {}", view.plan).unwrap();
+        }
+    } else {
+        write!(text, "\n{}", view.remedy()).unwrap();
+    }
+    for item in &view.pending {
+        write!(
+            text,
+            "\nRequest {} · {} reserved",
+            item.client_request, item.maximum
+        )
+        .unwrap();
+    }
+    Ok(Report::complete(
+        json!({"plan":id,"run":view.run,"source_plan":view.plan}),
+        json!({"progress":view,"action":action,"reserved":amount,"remedy":view.remedy(),"dispatched":false}),
+        text,
+    ))
+}
+
+pub(super) fn plan_recovery(name: &str, check: bool) -> Result<Report> {
+    let db = history()?;
+    let (id, view) = db.plan_recovery(db.resolve_run(name)?, check)?;
+    recovery_report(Some(id), check, &view)
+}
+
+pub(super) fn review(id: &str) -> Result<Report> {
+    let db = history()?;
+    let id = id.parse().map_err(|_| usage())?;
+    if let Some((check, view)) = db.recovery_plan(id)? {
+        let mut report = recovery_report(Some(id), check, &view)?;
+        report.data["review"] = json!(db.review(view.plan)?);
+        return Ok(report);
+    }
+    show_plan(&db, id, true, None)
+}
+
+pub(super) fn close(name: &str) -> Result<Report> {
+    let db = history()?;
+    let view = db.close_run(db.resolve_run(name)?)?;
+    recovery_report(None, false, &view)
 }

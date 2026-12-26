@@ -439,3 +439,17 @@ All 126 tests passed. Killed child coordinators before commit, after handoff com
 - `cargo test --locked --offline --test offline`
 
 **Limitations** The process kills use the local recorded adapter. No remote runtime, billing service or container cleanup was exercised. A missing or replaced lock and a history from another partition fail closed.
+
+## T29
+
+Expose continuation and reconciliation · 2026-12-26 · Criteria 4.6, 4.8, 5.10, 7.1
+
+All 129 tests passed. The CLI checked saved receipts without dispatch, reused the cancelled request with exit 130, and continued only the two missing slots with a fresh key. Closing preserved the accepted grade and blocked even a previously prepared continuation. Fresh executions link to the previous run or the explicitly selected parent. Summary and detail now agree when a saved answer awaits grading. Status and results use one read snapshot.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib run::recovery`
+- `cargo test --locked --offline --test offline -- reconciliation close_preserves repeating_finalized`
+
+**Limitations** Reconciliation is limited to local receipts. It cannot query a live provider. Unknown deliveries remain reserved even after closing a run.
