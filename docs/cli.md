@@ -359,3 +359,8 @@ gaps. Decimal precision is keyed by metric in `rounding` and uses nearest with t
 away from zero. Unspecified totals are compared exactly. Comparisons depend on the
 disclosed controls. A matching fingerprint checks internal consistency and does
 not authenticate the author. A subset remains a subset even when all its trials ran.
+
+Open an imported entry from Main to inspect its test rows and reported totals.
+Enter opens a test or metric. I shows omissions, source, filters and reasons a
+comparison is unavailable. C lists historical baselines. Enter on a disabled
+baseline explains which controls or measurements are missing.

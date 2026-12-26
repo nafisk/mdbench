@@ -1,6 +1,7 @@
 //! Read-only case browser. The store supplies scores and authorized artifacts.
 pub(super) mod choices;
 pub(super) mod context;
+mod imported;
 use super::frame::{Frame, Overlay, scroll};
 use choices::{Pick, Picker};
 use context::Context;
@@ -26,6 +27,7 @@ enum Tab {
 
 pub(super) enum Card {
     Run(Box<RunView>, Option<Box<Pack>>),
+    Imported(ActivityId, Box<mdbench::import::Inspection>),
     Native {
         id: ActivityId,
         measures: Vec<Measurement>,
@@ -35,6 +37,9 @@ pub(super) enum Card {
 
 impl Card {
     pub fn load(db: &Store, id: ActivityId, focus: Option<(usize, usize)>) -> report::Result<Self> {
+        if let Some(saved) = db.imported(id)? {
+            return Ok(Self::Imported(id, Box::new(saved)));
+        }
         let record = db.get(id)?;
         if !record.measurements.is_empty() {
             return Ok(Self::Native {
@@ -60,6 +65,7 @@ impl Card {
 
     fn count(&self) -> usize {
         match self {
+            Self::Imported(_, s) => s.document.cases.len() + s.document.reported.len(),
             Self::Run(v, _) => v.cases.len(),
             Self::Native { measures: m, .. } => m.len(),
         }
@@ -84,6 +90,7 @@ impl Card {
                 };
                 (&c.title, c.average.clone().unwrap_or_else(|| state.into()))
             }
+            Self::Imported(_, s) => imported::label(s, index),
             Self::Native { measures: m, .. } => (&m[index].measure.name, metric(&m[index])),
         }
     }
@@ -123,7 +130,7 @@ fn metric_detail(m: &Measurement) -> String {
         write!(body,"\nDenominator  {}\nDirection  {:?}\nAggregate  {:?}\nMissing  {:?}\nCoverage rule  {:?}",
             inert(&r.denominator),r.direction,r.aggregation,r.missing,r.coverage).unwrap();
     } else {
-        body.push_str("\nScoring rules not supplied.");
+        body.push_str("\nDirection  Unknown\nScoring rules not supplied.");
     }
     body
 }
@@ -370,6 +377,22 @@ impl Reader {
             return self.menu(key, height);
         }
         let count = self.card.count();
+        if let Card::Imported(_, saved) = &self.card {
+            match key {
+                Char('i' | 'r' | 'v' | 'g' | 'o') => {
+                    self.overlay = Some(imported::details(saved));
+                    return Action::Stay;
+                }
+                Char('?') => {
+                    self.overlay = Some(Overlay::new(
+                        "Imported report",
+                        "Up/Down  Select test or total\nEnter  Inspect\nI  Source and omissions\nC  Compare\nM  Main",
+                    ));
+                    return Action::Stay;
+                }
+                _ => {}
+            }
+        }
         if key == Char('?') {
             let help = if self.tab.is_none() {
                 "Up/Down  Select\nEnter  Inspect\nC  Compare or plan a fresh pair\nG  Grades and regrading\nR  Review rerun\nV  New version\nM  Main\nTab then Left/Right  Conditions\n!  Notices\nK  Continue saved work\nZ  Resolve receipts\nX  Close partial run\nEsc  Back or stop"
@@ -441,6 +464,7 @@ impl Reader {
             self.row = self.row.min(count - 1);
             if key == Enter {
                 match &self.card {
+                    Card::Imported(_, s) => self.overlay = Some(imported::inspect(s, self.row)),
                     Card::Native { measures: m, .. } => {
                         self.overlay =
                             Some(Overlay::new("Native metric", metric_detail(&m[self.row])))
@@ -652,6 +676,7 @@ impl Reader {
             Card::Run(v, _) => {
                 self.heading(f, v);
             }
+            Card::Imported(_, s) => imported::heading(f, s),
             Card::Native { simulated, .. } => {
                 f.pair(
                     "Native metrics",
@@ -705,6 +730,13 @@ impl Reader {
                 &self.average(v),
                 false,
             );
+        } else if let Card::Imported(_, s) = &self.card {
+            let d = &s.document;
+            f.pair(
+                &format!("{} tests · {} totals", d.cases.len(), d.reported.len()),
+                "Read only",
+                false,
+            );
         } else if n == 0 {
             f.line("No reported measurements.");
         }
@@ -721,6 +753,7 @@ impl Reader {
             }
             Card::Run(..) if self.context.blocked => "Enter Inspect   ! Notices   M Main",
             Card::Run(..) => "R Rerun  V Version  G Grades  M Main",
+            Card::Imported(..) => "Enter Open  I Info  C Compare  M Main",
             _ => "Enter Inspect    ? Help    Esc Back",
         });
     }

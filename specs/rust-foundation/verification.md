@@ -824,3 +824,24 @@ Added local mdbench_report v1 import and immutable snapshots in a separate table
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** The example is synthetic. Import reads a bounded public file under the input root and grants no replay or regrade permission. The comparison is historical and does not authenticate external claims.
+
+## T54
+
+Inspect imported metrics in the reader · 2026-12-26 · Criteria 4.4, 6.5, 7.5, 7.9, 7.10
+
+Imported history opens without a pack. The terminal lists individual cases and reported totals, exposes recomputation and omissions on demand, and uses the same historical comparison checks as the CLI. A real pseudoterminal inspected both native measures, timeout and verifier error in a 12/86 subset, opened the blocked baseline reason and confirmed zero packs, grants, requests, runs or attempts. Checked the 40×16 layout and fixed the unknown-direction text wrapping. 130 Rust test executions and six terminal scripts passed including the separate panic restoration check.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib --test cli`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+- `python3 -B tests/progress.py`
+- `python3 -B tests/comparison.py`
+- `python3 -B tests/authoring.py`
+- `python3 -B tests/imports.py`
+
+**Limitations** Public comparisons show historical differences. Missing or incompatible controls disable changes. Terminal checks ran on the pinned Apple Silicon renderer.
