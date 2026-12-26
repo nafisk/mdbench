@@ -1019,3 +1019,35 @@ Added a preview-only explanation for unsupported profiles. Tested a changed clie
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Blocked by T63–T64 and separate authorization for runtime, provider and credential use. There is no verified live transport, approval for a bounded real pair, model receipt or billing evidence. No live call was attempted.
+
+## T66
+
+Qualify restricted CI separately · 2026-12-26 · Criteria 4.6, 4.8, 5.1, 5.8
+
+Exercised a fixed, restricted macOS producer and trusted local test launcher on macOS 27.2.1 arm64. The producer could not write policy, ledger, WAL or authority files. A bounded in-scope request dispatched once and replay returned the same IDs. Independent installations and a copied database plus authority marker could not reuse the grant. CLI access to the database is disabled for detected CI jobs. The five opt-in CI tests passed, including the restricted-process test. Final regression passed 227 headless and 242 OpenTUI Rust tests, all seven terminal scripts, both mocked OCI checks, formatting and Clippy. The panic test ran through the terminal harness. The headless executable has no OpenTUI linkage.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --quiet`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `cargo build --locked --offline --no-default-features`
+- `export MDBENCH_HEADLESS="$PWD/target/debug/mdbench-headless"`
+- `cp target/debug/mdbench "$MDBENCH_HEADLESS"`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --quiet`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+- `python3 -B tests/progress.py`
+- `python3 -B tests/comparison.py`
+- `python3 -B tests/authoring.py`
+- `python3 -B tests/imports.py`
+- `python3 -B tests/parity.py`
+- `python3 -B tests/oci_probe_test.py`
+- `cargo test --locked --offline --no-default-features --test ci -- --include-ignored`
+- `cargo test --locked --offline --no-default-features --test manage --test grants --test admission`
+- `cargo test --locked --offline --no-default-features --lib recovery::`
+- `shasum -a 256 tests/fixtures/restricted.sb`
+- `otool -L target/debug/mdbench-headless`
+
+**Limitations** Blocked for general CI. The checked profile and scope are in docs/verification.md. Separate local installations do not establish physical-host identity. No second host or enforced cross-host allowance partition was available. The launcher remains test-only and unverified environments stay disabled.

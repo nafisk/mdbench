@@ -193,3 +193,23 @@ impl Scope {
         Ok(())
     }
 }
+
+/// The restricted side may request only the one plan selected by the operator.
+/// This parser confers no authority, accepts no paths or grant IDs and does
+/// not infer process separation from environment variables.
+pub fn check_job_request(bytes: &[u8], approved: Digest) -> Result<(), Denial> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct JobRequest {
+        schema: u8,
+        plan: Digest,
+    }
+    if bytes.len() > 256 || bytes.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
+        return Err(Denial::InvalidScope);
+    }
+    let job: JobRequest = serde_json::from_slice(bytes).map_err(|_| Denial::InvalidScope)?;
+    if job.schema != 1 || job.plan != approved {
+        return Err(Denial::InvalidScope);
+    }
+    Ok(())
+}

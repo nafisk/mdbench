@@ -105,7 +105,9 @@ mdbench grant apply --file "${MDBENCH_HOME:-$HOME/.mdbench}/operator/local.json"
 mdbench grant revoke "$GRANT_ID" --json
 ```
 
-The template binds the full plan, reviewed root fingerprints, user ID and local history partition. The offline profile permits the reviewed local stages with a zero spending ceiling. Only a judged plan can request the recorded judge. Replacing the database with a copy, changing account or moving to another host invalidates that partition. Revocation releases reservations that have yet to reach handoff. Grant provisioning and execution in detected CI environments are disabled. The local policy assumes an operator-controlled account and storage. Keep untrusted processes out of that account.
+The template binds the full plan, reviewed root fingerprints, user ID and local history partition. The offline profile permits the reviewed local stages with a zero spending ceiling. Only a judged plan can request the recorded judge. Copying the database to a new file or switching accounts prevents grant reuse. Revocation releases reservations before handoff. The installation identifier and local file identity cannot establish a unique physical host. Do not clone allowances or share a budget across machines.
+
+Detected CI jobs are refused direct access to local history, including grant management. A process can change its own environment. Keep policy, history and grant authority outside the job’s OS permissions. The [restricted process rehearsal](verification.md#restricted-process-rehearsal) checks a local fixture. This release has no qualified CI launcher.
 
 ## Save and inspect a simulated run
 
