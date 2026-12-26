@@ -15,7 +15,11 @@ use std::{
 };
 
 const APPLICATION: i32 = 0x4d44424e;
-const SCHEMA: i32 = 1;
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001_initial.sql"),
+    include_str!("../migrations/002_registry.sql"),
+];
+const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -167,33 +171,35 @@ impl Store {
                 read_only: true,
             });
         }
-        if (application, version) != (APPLICATION, SCHEMA) && (application, version) != (0, 0) {
+        if (application, version) != (0, 0) && (application != APPLICATION || version < 1) {
             return Err(Error::Unsupported);
         }
         if rusqlite::version_number() < 3_037_000 {
             return Err(Error::Unsupported);
         }
-        if version == 0 {
-            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            match versions(&tx)? {
-                (0, 0) => {
-                    let objects: i64 =
-                        tx.query_row("SELECT count(*) FROM sqlite_schema", [], |row| row.get(0))?;
-                    if objects != 0 {
-                        return Err(Error::Unsupported);
-                    }
-                    tx.execute_batch(include_str!("../migrations/001_initial.sql"))?;
-                    tx.pragma_update(None, "application_id", APPLICATION)?;
-                    tx.pragma_update(None, "user_version", SCHEMA)?;
-                }
-                (APPLICATION, SCHEMA) => {}
-                _ => return Err(Error::Unsupported),
-            }
-            tx.commit()?;
+        integrity(&db)?;
+        if version > 0 && version < SCHEMA {
+            backup(&db, dir, version)?;
         }
-        let integrity: String = db.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
-        if integrity != "ok" {
-            return Err(Error::Corrupt);
+        if version < SCHEMA {
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let (owner, current) = versions(&tx)?;
+            if current == 0 {
+                let objects: i64 =
+                    tx.query_row("SELECT count(*) FROM sqlite_schema", [], |r| r.get(0))?;
+                if owner != 0 || objects != 0 {
+                    return Err(Error::Unsupported);
+                }
+                tx.pragma_update(None, "application_id", APPLICATION)?;
+            } else if owner != APPLICATION || !(1..=SCHEMA).contains(&current) {
+                return Err(Error::Unsupported);
+            }
+            for migration in &MIGRATIONS[current as usize..] {
+                tx.execute_batch(migration)?;
+            }
+            tx.pragma_update(None, "user_version", SCHEMA)?;
+            integrity(&tx)?;
+            tx.commit()?;
         }
         let mode: String = db.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
         if mode != "wal" {
@@ -219,6 +225,43 @@ impl Store {
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?)
     }
+}
+
+fn integrity(db: &Connection) -> Result<()> {
+    let status: String = db.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+    if status != "ok" {
+        return Err(Error::Corrupt);
+    }
+    Ok(())
+}
+
+fn backup(db: &Connection, dir: &Path, version: i32) -> Result<()> {
+    let path = dir.join(format!("before-v{version}-{}.db", ActivityId::new()?));
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)?;
+    {
+        use rusqlite::backup::{Backup, StepResult};
+        let mut target = Connection::open_with_flags(
+            &path,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )?;
+        let copy = Backup::new(db, &mut target)?;
+        if !matches!(copy.step(-1)?, StepResult::Done) {
+            return Err(Error::Busy);
+        }
+    }
+    private(&path, false)?;
+    let saved = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
+    if versions(&saved)? != (APPLICATION, version) {
+        return Err(Error::Corrupt);
+    }
+    integrity(&saved)
 }
 
 fn configure(db: &Connection) -> Result<()> {

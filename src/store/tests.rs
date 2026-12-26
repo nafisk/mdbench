@@ -227,3 +227,49 @@ fn a_reader_keeps_its_snapshot_while_a_second_process_commits() {
     store.db.execute_batch("COMMIT").unwrap();
     assert_eq!(store.history().unwrap().len(), 1);
 }
+
+#[test]
+fn migrating_v1_preserves_history_and_verifies_a_private_backup() {
+    let home = Home::new();
+    fs::DirBuilder::new().mode(0o700).create(&home.0).unwrap();
+    let path = home.0.join("history.db");
+    fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(&path)
+        .unwrap();
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(MIGRATIONS[0]).unwrap();
+    db.pragma_update(None, "application_id", APPLICATION)
+        .unwrap();
+    db.pragma_update(None, "user_version", 1).unwrap();
+    let mut old = Store {
+        db,
+        read_only: false,
+    };
+    let original = record();
+    old.save(&original).unwrap();
+    drop(old);
+    let current = home.open();
+    assert_eq!(versions(&current.db).unwrap(), (APPLICATION, SCHEMA));
+    assert!(current.get(original.run.id).unwrap() == original);
+    let copy = fs::read_dir(&home.0)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|path| {
+            path.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("before-v1-")
+        })
+        .unwrap();
+    private(&copy, false).unwrap();
+    let read = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert_eq!(versions(&read).unwrap(), (APPLICATION, 1));
+    let saved = Store {
+        db: read,
+        read_only: true,
+    };
+    assert!(saved.get(original.run.id).unwrap() == original);
+}

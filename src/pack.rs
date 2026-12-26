@@ -1,5 +1,6 @@
 //! The manifest describes data and names installed capabilities. Loading grants no authority.
 pub mod controls;
+pub mod registry;
 mod schema;
 use crate::{
     identity::Digest,
@@ -82,7 +83,19 @@ impl Pack {
 
     pub fn load(root: &Root, pin: Option<Digest>) -> Result<Self> {
         let text = root.read("pack.json", FILE_LIMIT)?;
-        let manifest: Manifest = serde_json::from_str(&text).map_err(|_| Error::Schema)?;
+        Self::read(&text, pin, |name, limit| Ok(root.read(name, limit)?))
+    }
+
+    fn read(
+        text: &str,
+        pin: Option<Digest>,
+        mut read: impl FnMut(&str, usize) -> Result<String>,
+    ) -> Result<Self> {
+        input::check_text(text)?;
+        if text.len() > FILE_LIMIT {
+            return Err(Error::Limit);
+        }
+        let manifest: Manifest = serde_json::from_str(text).map_err(|_| Error::Schema)?;
         if manifest.schema != 1 {
             return Err(Error::Version);
         }
@@ -113,7 +126,11 @@ impl Pack {
         let mut assets = BTreeMap::new();
         let mut remaining = PACK_LIMIT - text.len();
         for asset in &manifest.assets {
-            let body = root.read(&asset.path, FILE_LIMIT.min(remaining))?;
+            let body = read(&asset.path, FILE_LIMIT.min(remaining))?;
+            if body.len() > FILE_LIMIT.min(remaining) {
+                return Err(Error::Limit);
+            }
+            input::check_text(&body)?;
             remaining -= body.len();
             assets.insert(asset.path.clone(), body);
         }
@@ -169,6 +186,19 @@ impl Pack {
                 }
             }
             release.insert("splits".into(), screened(&manifest.splits)?);
+        }
+        if !manifest.lineage.is_empty() {
+            let mut linked = BTreeSet::new();
+            for link in &manifest.lineage {
+                if !linked.insert(&link.case)
+                    || link.changes.trim().is_empty()
+                    || !cases.contains_key(&link.case)
+                    || cases[&link.case] == link.parent
+                {
+                    return Err(Error::Dependency);
+                }
+            }
+            release.insert("lineage".into(), screened(&manifest.lineage)?);
         }
         let revision = Digest::record("pack/v1", &release);
         if pin.is_some_and(|expected| expected != revision) {
