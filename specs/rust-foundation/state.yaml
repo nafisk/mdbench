@@ -4,7 +4,7 @@ approved:
   requirements: true
   design: true
   tasks: true
-current_task: T64
+current_task: T65
 history:
   - phase: requirements_review
     status: revised
@@ -471,4 +471,10 @@ history:
     status: verified
     scope: [offline, cli_maintenance, isolated_controls, recheck, recorded_regrade]
     evidence: "verification.md#t64-isolated-controls"
+  - phase: implementation_review
+    task: T65
+    date: 2026-12-26
+    status: blocked
+    scope: [macos_arm64, packaged_codex_0_180_0, loopback_only, dummy_credential]
+    evidence: "verification.md#t65-local-mock"
 updated: 2026-12-26
