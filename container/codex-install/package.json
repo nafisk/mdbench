@@ -1,7 +1,0 @@
-{
-  "name": "mdbench-evaluation-image",
-  "private": true,
-  "dependencies": {
-    "@openai/codex": "0.144.3"
-  }
-}
