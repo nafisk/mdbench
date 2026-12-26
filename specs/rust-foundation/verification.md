@@ -257,3 +257,16 @@ Indexed transitive dependencies without storing restricted bodies. Public lookup
 - `cargo test --locked --no-default-features`
 - `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
 - `cargo test --locked --offline --test registry`
+
+## T18
+
+Expose local review to scripts · 2026-12-26 · Criteria 1.2, 1.4, 4.1, 4.6, 4.8, 9.4
+
+Added local plan and review commands with literal files, directories, piped text, explicit no-skill runs and stage limits. All 75 tests passed. Verified one JSON envelope, inert text, saved input fingerprints, ten default cases, a 12-slot comparison with 24 possible attempts, zero dispatch and no synthetic credential disclosure. Documented the five statuses and local root selection.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test headless`
+
+**Limitations** The development binary still reads its digest-pinned bundled pack from the build checkout. Review shows skill fingerprints and byte counts. Raw skill text and private fixtures stay masked.

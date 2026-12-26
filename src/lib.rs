@@ -37,3 +37,6 @@ pub mod policy;
 pub mod results;
 pub mod score;
 pub mod store;
+
+pub mod cli;
+pub mod report;
