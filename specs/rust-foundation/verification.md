@@ -1103,3 +1103,57 @@ Replayed the trusted operator’s grant command under the unchanged sandbox prof
 - `cargo test --locked --offline --features tui --test ci -- --include-ignored`
 - `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
 - `shasum -a 256 tests/fixtures/restricted.sb`
+
+### T66 two-host check
+
+2026-12-26 · Criteria 4.6, 4.8, 5.1, 5.8
+
+Verified the [paired offline procedure](../../docs/verification.md#two-host-offline-ci-check)
+on macOS 27.2.1 arm64 and HP Server, Linux 7.0.0-48-generic x86-64.
+The operator authorized a disposable second host test using synthetic data.
+Both ran the Rust CLI from `0aa3195` and the same opt-in integration test.
+Each operator independently allocated one local, zero-cost grant. The Mac
+used the pinned sandbox profile. Separate Bubblewrap 0.11.1 namespaces
+isolated the Linux job from the trusted launcher. A nested namespace was
+unavailable. The Mac profile denied shell forks, so the supervisor invoked
+each destructive probe separately under the same restrictions.
+
+Both hosts refused the peer partition with all other policy fields fixed
+and rejected the peer grant for a local plan. Each rejection left zero
+requests, attempts and runs. Neither job could read or modify the protected
+files, remove the database or marker, or issue a grant. Both submitted an
+in-scope JSON frame of at most 256 bytes. Each host dispatched once and
+returned the same IDs on replay. Both participants removed their histories.
+
+A separate copy test checkpointed a fresh synthetic Mac ledger and copied
+only its database and authority marker into disposable Linux storage. The
+Linux CLI reviewed the same plan successfully. Attempting the original
+grant on the copy returned exit 2, `history_only`, with zero requests,
+attempts or history rows. The original Mac grant still worked. Both
+copies and the HP staging directory were removed and absence checked.
+
+The headless suite passed 233 tests. The two opt-in tests ran separately.
+Five CI checks passed including the restricted macOS test. Both paired
+participants passed, as did formatting and Clippy.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo test --locked --offline --no-default-features --test ci -- --include-ignored`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --no-default-features --test ci_pair --no-run`
+- `python3 -IB tests/ci_pair.py "$PARTICIPANT" target/debug/mdbench` on the Mac
+- `python3 -IB tests/ci_pair.py ./ci_pair ./mdbench --built-root "$BUILD_ROOT" --built-cli "$BUILD_CLI"` on Linux, with only the peer lines exchanged between trusted supervisors
+- `mdbench review "$PLAN" --json` and `mdbench run "$PLAN" --approve "$PLAN" --grant "$GRANT" --request clone-test --json` against the disposable copy and original
+
+HP had no Rust toolchain. The Mac built Linux objects from the existing
+Rust 1.100.1 standard library sources and vendored, locked dependencies
+using Cargo's experimental build-std option in temporary storage. HP linked
+them in an offline namespace using its installed GCC and system SQLite.
+No installations, image pulls, provider calls or service changes were needed.
+Linux CLI SHA-256 `95f53af431b785214a0ad6e2e3f0243eb5de6c3805d85394f9d7b408ddc11589`.
+Linux participant SHA-256 `0a5c47d7eacc50c47f9d894e5248ab749a5c772754009026f7fbe05522d07837`.
+
+**Scope** These checks qualify independent offline allowances on these two
+profiles. They establish no shared monetary ceiling, live CI access,
+or universal protection against cloning a whole machine. The operator
+launcher remains opt-in. T63, T64 and T65 still need separate qualification.
