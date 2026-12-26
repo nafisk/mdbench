@@ -25,6 +25,11 @@ fn node(kind: &str, count: usize) -> Sha256 {
 }
 
 impl Digest {
+    /// SHA-256 of an already canonical, versioned document.
+    pub fn document(bytes: &[u8]) -> Self {
+        Self(Sha256::digest(bytes).into())
+    }
+
     fn scalar(kind: &str, bytes: &[u8]) -> Self {
         Self(
             node(kind, bytes.len())

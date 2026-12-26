@@ -119,7 +119,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Install, update, list and remove local packs atomically. Retain only fingerprints for assets that cannot be cached. Keep earlier pins, track forks and require explicit `replaces` links. Apply retirement and quarantine to Auto, including affected descendants.
   - **Verify** Remove one of two packs. Inspect storage for forbidden bytes. Change an uncached asset and block only its use. Reuse a tag or name and confirm it never replaces the pin. Exclude a leaking fork and allow a reviewed successor. Inject a synthetic credential through a starter. Verify rejection and absence from storage, WAL and diagnostics.
 
-- [ ] **T17 · Bind human review to a plan**
+- [x] **T17 · Bind human review to a plan** · [Verified](verification.md#t17)
   - **Needs** T14, T15, T16 · **Req** 4.2, 4.3, 4.8, 5.1, 5.2, 7.6
   - **Files** `src/plan.rs`, `src/policy.rs`
   - Persist a canonical plan and SHA-256 review ID. Bind draft revision, pins, settings, limits, permissions and future projections by producer, recipient, model, fields, redaction and bytes. Estimate stage work including retries independently of the spending cap.
