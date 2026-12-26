@@ -303,7 +303,7 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
   - Run authorized recorded authoring through the shared job ledger. Reserve stable slots before batches, save items independently, track validation and reject late writes to revised items. Include check proposals in authoring scope.
   - **Verify** Interrupt after six of ten saved with four validated. Reopen six, request only the missing four and retain two waiting for checks. An unresolved batch remains reserved. No evaluation starts.
 
-- [ ] **T45 · Budget and isolate validation controls**
+- [x] **T45 · Budget and isolate validation controls** · [Verified](verification.md#t45)
   - **Needs** T29, T44 · **Req** 3.1, 3.5, 3.6, 3.7, 4.3, 5.1, 5.8
   - **Files** `src/validate.rs`, `src/policy.rs`, `src/scheduler.rs`
   - Preview validation counts, cost and recipients separately. Claim each draft, slot, control, digest, policy and stage once. Exclude candidate skill bytes and candidate sessions. Record expected versus observed outcomes.

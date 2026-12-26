@@ -212,3 +212,106 @@ fn quarantine_interrupts_draft_owner_and_does_not_change_saved_slots() {
     );
     assert!(db.history().unwrap().is_empty());
 }
+
+#[test]
+fn validation_has_its_own_scope_budget_inputs_and_control_keys() {
+    let (_home, mut db, pack, plan) = fixture(1);
+    let launch = grant(&mut db, &plan, "create");
+    let stop = AtomicBool::new(false);
+    db.run_author(&launch, &stop).unwrap();
+    let id = db.plan_validation(plan.draft).unwrap();
+    let check = db.author_plan(id).unwrap().unwrap();
+    let preview = check.validation.as_ref().unwrap();
+    assert_eq!(
+        (
+            preview.controls,
+            preview.executions,
+            preview.model_calls,
+            preview.ceiling
+        ),
+        (5, 0, 0, 0)
+    );
+    assert_eq!(preview.recipients, ["local"]);
+    let inputs = crate::validate::controls(&pack, &check.tasks[0], true).unwrap();
+    for input in inputs {
+        let text = store::encode(&input).unwrap();
+        assert!(
+            text.len() < 512
+                && !text.contains("unshared candidate")
+                && !text.contains("session")
+                && !text.contains(&plan.skill.to_string())
+        );
+    }
+    let mut wrong = db.author_policy(&check).unwrap();
+    wrong.expires = ledger::now().unwrap() + 100;
+    wrong.stages = vec!["execution".into()];
+    assert!(db.apply_grant(wrong).is_err());
+    let mut request = grant(&mut db, &check, "validate");
+    let own = request.grant;
+    request.grant = launch.grant;
+    assert!(db.run_author(&request, &stop).is_err());
+    request.grant = own;
+    db.db
+        .execute(
+            "UPDATE stage_grants SET execution=1 WHERE id=?1",
+            [own.to_string()],
+        )
+        .unwrap();
+    assert!(db.run_author(&request, &stop).is_err());
+    db.db
+        .execute(
+            "UPDATE stage_grants SET execution=0 WHERE id=?1",
+            [own.to_string()],
+        )
+        .unwrap();
+    for _ in 0..2 {
+        assert_eq!(db.run_author(&request, &stop).unwrap().status, "complete")
+    }
+    let counts: (i64, i64, i64) = db
+        .db
+        .query_row(
+            "SELECT count(*),count(DISTINCT control),sum(expected=observed) FROM draft_controls",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(counts, (5, 5, 5));
+    assert!(
+        db.author_draft(plan.draft).unwrap().slots[0]
+            .validation
+            .is_some()
+    );
+    assert!(db.plan_validation(plan.draft).is_err());
+    assert!(db.history().unwrap().is_empty());
+}
+
+#[test]
+fn missing_evidence_stays_in_draft_and_repeated_checks_reuse_the_same_claims() {
+    let (_home, mut db, _, p) = fixture(2);
+    let stop = AtomicBool::new(false);
+    let create = grant(&mut db, &p, "create");
+    db.run_author(&create, &stop).unwrap();
+    let d = db.author_draft(p.draft).unwrap();
+    let mut changed = d.slots[1].item.clone().unwrap();
+    changed.assignment.push_str(" Keep archived plans.");
+    db.edit_author_slot(d.id, d.revision, 2, &changed).unwrap();
+    for key in ["first", "again"] {
+        let id = db.plan_validation(p.draft).unwrap();
+        let check = db.author_plan(id).unwrap().unwrap();
+        let launch = grant(&mut db, &check, key);
+        assert_eq!(db.run_author(&launch, &stop).unwrap().status, "partial");
+        let saved = db.author_draft(p.draft).unwrap();
+        assert!(saved.slots[0].validation.is_some() && saved.slots[1].validation.is_none());
+    }
+    assert_eq!(
+        db.db
+            .query_row(
+                "SELECT count(*) FROM draft_controls WHERE position=2 AND observed='unverified'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+        5
+    );
+    assert!(db.history().unwrap().is_empty());
+}

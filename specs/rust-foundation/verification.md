@@ -705,3 +705,15 @@ Added recoverable slots and a recorded authoring adapter. The existing review, g
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** The initial offline author uses the ten pinned CLI recordings. Recovery tests seed prior validation metadata independently of the control validator. Receipt reconciliation is local only.
+
+## T45
+
+Budget and isolate validation controls · 2026-12-26 · Criteria 3.1, 3.5, 3.6, 3.7, 4.3, 5.1, 5.8
+
+Added a separately scoped validation preview and a durable key per draft, position, control, subject, policy and stage. The recorded validator receives bounded references without a skill or session. It saves expected and observed outcomes separately and publishes only matching evidence. Tests cover execution-grant denial, duplicate submissions, reuse across new requests, distinct control IDs and an edited case with unavailable evidence. The full headless test suite, formatting and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** A recorded control is a local lookup with no execution, model call or spend. Its claim and observation commit together. The preview counts five control lookups per selected code case as an upper bound, including cached observations.

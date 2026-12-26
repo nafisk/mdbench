@@ -7,7 +7,7 @@ pub(super) struct Batch {
 }
 
 impl Store {
-    fn authorize_draft(&self, id: Digest, grant: ActivityId) -> Result<()> {
+    pub(super) fn authorize_draft(&self, id: Digest, grant: ActivityId) -> Result<()> {
         if grant::untrusted_job() || !self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM stage_grants WHERE id=?1 AND plan=?2 AND principal=?3
                AND partition=?4 AND expires>?5 AND ceiling=0 AND execution=0 AND judging=0 AND revoked=0)",
@@ -68,8 +68,8 @@ impl Store {
         )?;
         let lock = self.register_owner(&tx, launch.plan, &key, owner)?;
         tx.execute(
-            "INSERT INTO draft_attempts VALUES(?1,?2,'authoring','reserved',0,NULL)",
-            params![key, draft],
+            "INSERT INTO draft_attempts VALUES(?1,?2,?3,'reserved',0,NULL)",
+            params![key, draft, plan.stage()],
         )?;
         for task in &plan.tasks {
             if !self.case_notices(task.origin)?.is_empty() {
@@ -130,7 +130,7 @@ impl Store {
             item=CASE WHEN ?5 THEN item ELSE ?6 END, digest=CASE WHEN ?5 THEN digest ELSE ?7 END,
             proposal=CASE WHEN ?5 THEN ?6 END, validation=CASE WHEN ?5 THEN validation END
             WHERE draft=?1 AND position=?2 AND version=?3 AND claim=?4
-            AND EXISTS(SELECT 1 FROM draft_attempts WHERE request_id=?4 AND state='sent')",
+            AND EXISTS(SELECT 1 FROM draft_attempts WHERE request_id=?4 AND state='sent' AND stage='authoring')",
             params![
                 b.plan.draft.to_string(),
                 task.position,
@@ -178,6 +178,7 @@ impl Store {
             let pack = self.pinned_pack(b.plan.source, None)?;
             self.handoff_draft(&b)?;
             let mut seen = BTreeSet::new();
+            let mut complete = true;
             for task in &b.plan.tasks {
                 if stop.load(Ordering::Acquire) {
                     return Ok("cancelled");
@@ -186,9 +187,13 @@ impl Store {
                     return Err(denied());
                 }
                 let item = recorded::case(&pack, &task.case, &mut seen)?;
-                self.publish_item(&b, task, &item)?;
+                if let Some(preview) = &b.plan.validation {
+                    complete &= self.validate_slot(&b, task, &pack, pin(&item)?, preview.policy)?;
+                } else {
+                    self.publish_item(&b, task, &item)?;
+                }
             }
-            Ok("complete")
+            Ok(if complete { "complete" } else { "partial" })
         })();
         match result {
             Ok(status) => self.finish_batch(&b, status),
