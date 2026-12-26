@@ -103,6 +103,10 @@ impl From<review::Error> for Problem {
     fn from(e: review::Error) -> Self {
         match e {
             review::Error::Store(e) => e.into(),
+            review::Error::VerifierAssets => Self::invalid(
+                "verifier_assets",
+                "Restore the pinned starter, environment and verifier assets or omit --reverify.",
+            ),
             review::Error::Stale => Self::invalid(
                 "stale",
                 "The draft or case status changed. Review a new plan.",

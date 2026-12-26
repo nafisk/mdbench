@@ -85,6 +85,8 @@ def check_isolation(record, program=PROBE):
             "Unexpected device, mount or access")
     require(host["CapDrop"] == ["ALL"] and host["SecurityOpt"] in (
         ["no-new-privileges"], ["no-new-privileges=true"]), "Missing security controls")
+    if program != PROBE:
+        require(host["LogConfig"]["Type"] == "none", "Unexpected persistent logging")
     require(host["RestartPolicy"]["Name"] == "no" and host["AutoRemove"] is False,
             "Unexpected restart or removal policy")
     require(host["Tmpfs"] == {"/tmp": TMPFS}, "Unexpected temporary storage")
@@ -98,6 +100,7 @@ def create_args(image, marker, name, label, program=PROBE):
     require(marker.is_absolute() and "," not in str(marker), "Ambiguous bind source")
     return [
         "create", "--pull=never", "--name", name, "--label", label, "--network=none",
+        *(["--log-driver=none"] if program != PROBE else []),
         "--no-healthcheck", "--cgroupns=private",
         "--user=65534:65534", "--read-only", "--cap-drop=ALL",
         "--security-opt=no-new-privileges", "--pids-limit=16", "--cpus=0.5",
@@ -124,11 +127,13 @@ def container(engine, socket, engine_id, image, program, payload=None):
         name = "mdbench-probe-" + nonce
         create = create_args(image, marker, name, "mdbench.probe=" + nonce, program)
 
+        command = [engine, "--host", "unix://" + str(socket)]
+        options = dict(cwd=root, env={"HOME": str(root), "DOCKER_CONFIG": str(root)},
+                       stdin=subprocess.DEVNULL)
+
         def docker(*args):
             return subprocess.run(
-                [engine, "--host", "unix://" + str(socket), *args],
-                env={"HOME": str(root), "DOCKER_CONFIG": str(root)}, cwd=root,
-                stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                [*command, *args], **options, capture_output=True, text=True,
                 check=True, timeout=10,
             ).stdout.strip()
 
@@ -183,7 +188,7 @@ def container(engine, socket, engine_id, image, program, payload=None):
             require(checked()["State"]["Status"] == "created", "Unexpected initial state")
             (root / "receipt.json").write_text(json.dumps(
                 dict(engine=engine_id, image=image, cid=cid, name=name, marker=str(marker))))
-            yield cid, docker, checked, root
+            yield cid, docker, checked, ([*command, "start", "--attach", cid], options)
         finally:
             if owned:
                 inspect_owned()

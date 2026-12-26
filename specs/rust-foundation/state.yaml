@@ -4,7 +4,7 @@ approved:
   requirements: true
   design: true
   tasks: true
-current_task: T63
+current_task: T64
 history:
   - phase: requirements_review
     status: revised
@@ -465,4 +465,10 @@ history:
     status: verified
     scope: [offline, linux_amd64, rootless_docker_29_1_3, python_3_11_18_alpine]
     evidence: "verification.md#t63-host-qualification"
+  - phase: implementation_review
+    task: T64
+    date: 2026-12-26
+    status: verified
+    scope: [offline, cli_maintenance, isolated_controls, recheck, recorded_regrade]
+    evidence: "verification.md#t64-isolated-controls"
 updated: 2026-12-26
