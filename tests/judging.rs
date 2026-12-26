@@ -395,3 +395,67 @@ fn a_terminal_judge_error_is_visible_and_cannot_be_retried_for_points() {
     assert_eq!(trial["reason"], "Judge returned an invalid rating");
     home.json(&["plan", "--continue", "1"], "", 2);
 }
+
+#[test]
+fn comparisons_follow_the_judgments_actual_limits() {
+    let (h, _) = original("1");
+    let review = h.json(REGRADE, "", 0);
+    let plan = review["ids"]["plan"].as_str().unwrap();
+    let key = review["ids"]["grade_set"].as_str().unwrap();
+    let g = grant(&h, plan, 0);
+    h.json(
+        &[
+            "run",
+            plan,
+            "--approve",
+            plan,
+            "--grant",
+            &g,
+            "--request",
+            "empty",
+        ],
+        "",
+        3,
+    );
+    let mut settings = review["data"]["review"]["settings"].clone();
+    settings["judge"]["retries"] = json!(2);
+    fs::write(h.0.join("grading.json"), settings.to_string()).unwrap();
+    let updated = h.json(REGRADE, "", 0);
+    let new_id = updated["ids"]["plan"].as_str().unwrap();
+    let g = grant(&h, new_id, 1);
+    h.json(
+        &[
+            "run",
+            new_id,
+            "--approve",
+            new_id,
+            "--grant",
+            &g,
+            "--request",
+            "finish",
+        ],
+        "",
+        0,
+    );
+    let result = h.json(
+        &[
+            "compare",
+            "1",
+            "--against",
+            "1",
+            "--grade-set",
+            key,
+            "--against-grade-set",
+            key,
+        ],
+        "",
+        0,
+    );
+    let controls: mdbench::compare::Controls =
+        serde_json::from_value(updated["data"]["review"]["comparison"].clone()).unwrap();
+    assert_eq!(
+        result["data"]["candidate"]["controls"],
+        json!(controls.fingerprint().unwrap())
+    );
+    assert_eq!(result["data"]["delta"]["amount"], "0.0");
+}

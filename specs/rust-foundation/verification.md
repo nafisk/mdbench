@@ -547,3 +547,14 @@ All 157 tests passed. Moved identical Markdown retained its skill ID. Editing it
 - `cargo test --locked --offline --test replay`
 
 **Limitations** The name warning recognizes simple top-level name fields in Markdown front matter. Older runs show unknown application metadata. A recorded answer cannot establish skill use.
+
+### T35 follow-up
+
+2026-12-26 · Criteria 1.7, 1.8, 2.6, 7.1, 7.2, 7.3
+
+All 159 tests passed. A case retired after the grant invalidates new launches until its notice is reviewed. A failed v19 history upgrade leaves the scores and comparisons readable with unknown application metadata. Regrades finished with a different retry allowance use the actual judging controls and withhold comparisons across mixed controls.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test replay --test judging`

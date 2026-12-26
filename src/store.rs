@@ -299,6 +299,10 @@ impl Store {
         })
     }
 
+    pub(crate) fn schema(&self) -> Result<i32> {
+        versions(&self.db).map(|(_, version)| version)
+    }
+
     pub fn read_only(&self) -> bool {
         self.read_only
     }

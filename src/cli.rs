@@ -89,7 +89,10 @@ impl From<review::Error> for Problem {
     fn from(e: review::Error) -> Self {
         match e {
             review::Error::Store(e) => e.into(),
-            review::Error::Stale => Self::invalid("stale", "The draft changed. Review a new plan."),
+            review::Error::Stale => Self::invalid(
+                "stale",
+                "The draft or case status changed. Review a new plan.",
+            ),
             review::Error::Denied(_) => Self::invalid(
                 "settings",
                 "Check the requested stages, recipients and resource limits.",
