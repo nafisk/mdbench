@@ -4,7 +4,7 @@ use super::{
     frame::Confirm,
     history::History,
     plan::{self, Approval},
-    reader::Card,
+    reader::Reader,
 };
 use mdbench::{
     cli,
@@ -15,6 +15,7 @@ use std::fmt::Write;
 
 pub(super) enum Choice {
     Stop,
+    Regrade(Box<Approval>),
     Resume(ActivityId, Digest, Box<Approval>),
     Resolve(ActivityId, Digest),
     Close(ActivityId, Digest),
@@ -84,6 +85,10 @@ impl Choice {
         state.defer(move || {
             let run = match self {
                 Self::Stop => unreachable!(),
+                Self::Regrade(approval) => {
+                    let work = approval.accept()?;
+                    return Ok(Box::new(move |s| s.launch(work)));
+                }
                 Self::Resume(run, id, approval) => {
                     let mut work = approval.accept()?;
                     work.resume = Some((run, id));
@@ -98,7 +103,7 @@ impl Choice {
                     run
                 }
             };
-            let card = Card::load(&cli::history()?, run, None)?;
+            let card = Reader::load(&cli::history()?, run, None, None)?;
             let history = History::load();
             Ok(Box::new(move |s| {
                 s.history = history;

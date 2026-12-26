@@ -45,6 +45,20 @@ Z reviews outstanding requests before checking local receipts. It never sends
 a second attempt. X closes the group with partial results. A stopped trial
 with no usable answer or safe retry can remain unscored after continuation.
 
+### Compare saved work
+
+C picks a baseline or prepares a new paired run. Only the new run requires
+approval. A compatible parent is selected when you reopen a version. Deltas
+are candidate minus baseline. P inside a test opens the prior answer. Tab on
+the list and Left or Right switch conditions in a planned group. Use [ and ]
+inside a test to change repetitions.
+
+G shows original grades, saved revisions and their coverage. On an eligible
+judged simulation, Regrade offers the other recorded judge. Review the
+judge-only request before approving it. R prepares a rerun with saved bytes.
+V chooses replacement instructions for the same tests. M returns to Main.
+Use ! to inspect a case notice or missing assets.
+
 ## Script contract
 
 With `--json`, stdout contains one JSON object with `version` equal to 1, `status`, `ids`, `data`, `warnings` and `errors`. Each error has a stable code and a remedy. Diagnostics go to stderr. A broken stdout stream can prevent delivery of the envelope.

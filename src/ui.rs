@@ -260,17 +260,14 @@ impl Screen {
                     self.feed = Default::default();
                 }
                 Action::Version => self.version(),
+                Action::Pick(choice) => self.pick(choice),
                 Action::Recover(run, key) => self.defer(move || {
                     let prompt = recover::Choice::prompt(run, key)?;
                     Ok(Box::new(move |s| s.confirm = Some(prompt)))
                 }),
-                Action::Load(n, t) => {
-                    if let Card::Run(v, _) = &reader.card {
-                        self.feed.request(events::Selection::Run(
-                            v.run.id,
-                            v.grade_set,
-                            Some((n, t)),
-                        ));
+                Action::Load => {
+                    if let Some(selection) = reader.selection() {
+                        self.feed.request(selection);
                     }
                 }
             }
@@ -289,7 +286,7 @@ impl Screen {
             KeyCode::Enter => {
                 if let Some(id) = self.history.current().map(|row| row.id) {
                     self.defer(move || {
-                        let card = Card::load(&mdbench::cli::history()?, id, None)?;
+                        let card = Reader::load(&mdbench::cli::history()?, id, None, None)?;
                         Ok(Box::new(move |s| s.present(card)))
                     });
                 } else {

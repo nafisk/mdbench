@@ -175,13 +175,18 @@ impl Store {
         Ok(slots)
     }
 
-    pub fn plan_regrade(
+    /// Repeat the same evidence and policy checks for preview and admission.
+    pub fn preview_regrade(
         &self,
         run: ActivityId,
         settings: Settings,
         reverify: bool,
-    ) -> Result<Digest> {
-        let tx = self.admission()?;
+    ) -> Result<Review> {
+        let _snapshot = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
         let view = self.inspect(run, None)?;
         let source = view.plan;
         let mut review = self.review(source)?;
@@ -233,6 +238,17 @@ impl Store {
         review.files.clear();
         let draft = self.draft(review.draft, Some(review.candidate.draft_revision()))?;
         review.comparison = Some(crate::compare::Controls::freeze(&review, &draft)?);
+        Ok(review)
+    }
+
+    pub fn plan_regrade(
+        &self,
+        run: ActivityId,
+        settings: Settings,
+        reverify: bool,
+    ) -> Result<Digest> {
+        let tx = self.admission()?;
+        let review = self.preview_regrade(run, settings, reverify)?;
         let plan = review.id()?;
         tx.execute(
             "INSERT INTO review_plans VALUES(?1,?2,?3,?4) ON CONFLICT DO NOTHING",

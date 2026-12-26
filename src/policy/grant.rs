@@ -218,7 +218,11 @@ impl Store {
         let denied = store::Error::UnsafeData;
         let review = self.review(plan).map_err(|_| store::Error::Corrupt)?;
         if untrusted_job()
-            || review.regrade.is_some()
+            || review.regrade.as_ref().is_some_and(|g| {
+                g.reverify
+                    || review.estimate.execution_attempts != 0
+                    || review.settings.judge.is_none()
+            })
             || review.settings.budget != 0
             || !crate::runtime::supports(&review)
         {
@@ -252,12 +256,12 @@ impl Store {
         let prior:Option<(String,i64)>=self.db.query_row(
             "SELECT g.id,g.expires FROM stage_grants g LEFT JOIN judgment_limits j ON j.grant_id=g.id
              WHERE g.plan=?1 AND g.principal=?2 AND g.partition=?3 AND g.expires>?4
-             AND g.ceiling=0 AND g.revoked=0 AND g.execution=1 AND g.judging=?5
+             AND g.ceiling=0 AND g.revoked=0 AND g.execution=?7 AND g.judging=?5
              AND (?5=0 OR j.maximum>=?6+(SELECT count(*) FROM stage_attempts a
                 WHERE a.grant_id=g.id AND a.stage='judging' AND a.state!='released'))
              ORDER BY g.expires DESC,g.id LIMIT 1",
              params![plan.to_string(),i64::from(policy.principal),policy.partition.to_string(),now,
-                policy.max_judgments.is_some(),policy.max_judgments.unwrap_or(0)],
+                policy.max_judgments.is_some(),policy.max_judgments.unwrap_or(0),review.regrade.is_none()],
              |row|Ok((row.get(0)?,row.get(1)?))).optional()?;
         let existing = if let Some((id, expires)) = prior {
             policy.expires = expires;

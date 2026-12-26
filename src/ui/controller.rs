@@ -27,25 +27,24 @@ impl Screen {
         }
     }
 
-    pub fn present(&mut self, card: Card) {
-        if let (Some(reader), Card::Run(view, _)) = (&mut self.reader, &card)
+    pub fn present(&mut self, mut next: Reader) {
+        if let (Some(reader), Card::Run(view, _)) = (&mut self.reader, &next.card)
             && let Card::Run(old, _) = &reader.card
             && old.run.id == view.run.id
             && old.grade_set == view.grade_set
         {
-            if let Card::Run(view, _) = card {
-                reader.refresh(view);
-            }
+            reader.update_from(next);
             reader.running = self.active.is_some();
             if let Some(focus) = reader.selection() {
                 self.feed.request(focus);
             }
             return;
         }
-        let mut reader = Reader::new(card);
-        reader.row = self.review.take().map_or(0, |r| r.row);
-        reader.running = self.active.is_some();
-        self.reader = Some(reader);
+        if let Some(review) = self.review.take() {
+            next.row = review.row;
+        }
+        next.running = self.active.is_some();
+        self.reader = Some(next);
         self.choosing = false;
         self.version = None;
     }
@@ -108,7 +107,7 @@ impl Screen {
                     Some(Selection::Run(other, _, focus)) if other == id => focus,
                     _ => None,
                 };
-                Card::load(&cli::history()?, id, focus)
+                Reader::from_receipt(&cli::history()?, &receipt, id, focus)
             });
             Ok(Box::new(move |s| {
                 s.history = history;
@@ -138,9 +137,9 @@ impl Screen {
         }
         match self.feed.poll() {
             Some(Ok(Update::Open(card))) => self.present(*card),
-            Some(Ok(Update::Refresh(view))) => {
+            Some(Ok(Update::Refresh(view, group))) => {
                 if let Some(r) = &mut self.reader {
-                    r.refresh(view);
+                    r.progress(view, group);
                 }
             }
             Some(Err(e)) if self.active.is_none() => self.error(e),

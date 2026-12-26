@@ -73,6 +73,34 @@ fn parse<T: std::str::FromStr>(s: String) -> store::Result<T> {
 }
 
 impl Store {
+    pub fn grade_sets(&self, run: ActivityId) -> Result<Vec<Digest>> {
+        if self.schema()? < 19 {
+            return Ok(vec![]);
+        }
+        self.db
+            .prepare("SELECT id FROM grade_sets WHERE run_id=?1 ORDER BY rowid")?
+            .query_map([run.to_string()], |row| row.get::<_, String>(0))?
+            .map(|r| parse(r?).map_err(Into::into))
+            .collect()
+    }
+
+    /// Only siblings frozen by the same planned launch are conditions.
+    pub fn conditions(&self, run: ActivityId) -> Result<Vec<ActivityId>> {
+        if self.schema()? < 21 {
+            return Ok(vec![]);
+        }
+        self.db
+            .prepare(
+                "SELECT l.run_id FROM launch_runs mine
+            JOIN comparison_groups g ON mine.request_id=g.request_id
+            JOIN launch_runs l ON l.request_id=g.request_id
+            WHERE mine.run_id=?1 ORDER BY l.position",
+            )?
+            .query_map([run.to_string()], |row| row.get::<_, String>(0))?
+            .map(|r| parse(r?).map_err(Into::into))
+            .collect()
+    }
+
     pub fn resolve_run(&self, name: &str) -> Result<ActivityId> {
         if let Ok(id) = name.parse() {
             return Ok(id);

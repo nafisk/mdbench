@@ -281,7 +281,7 @@ Design §§1–3. Connect the approved screens to the same operations used by sc
   - Move store reads and dispatch off the UI thread. Coalesce progress in a bounded channel and refresh snapshots on gaps. Preserve focus and expose output, attempts, Stop, Continue and Resolve. Confirm status queries and allow closing a partial run.
   - **Verify** Flood progress during a write lock while reading Expected. Preserve row, tab and scroll. Inspect attempts and saved output with Result disabled. Test Esc stop or continue, Ctrl+C, safe resume, Resolve and closing partial work.
 
-- [ ] **T42 · Finish the comparison loop**
+- [x] **T42 · Finish the comparison loop** · [Verified](verification.md#t42)
   - **Needs** T33, T34, T35, T36, T41 · **Req** 1.8, 2.6, 6.6, 7.2, 7.5, 7.10, 9.1
   - **Files** `src/ui/history.rs`, `src/ui/reader.rs`
   - Wire comparison and grade pickers, condition and trial navigation, prior answers, rerun, new version and Main. Show incompatible baselines with reasons. Distinguish local reading from fresh work. G offers regrade when evidence permits. Warn on retirement and block quarantined replay.

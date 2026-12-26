@@ -67,7 +67,7 @@ def exercise(command, action, marker, history=None, workflow=None):
                     assert b"\x1b[?1049h" in initial and termios.tcgetattr(slave) != saved
                     if workflow:
                         workflow(master, proc, Path(d), env)
-                    if history:
+                    if history and not workflow:
                         for key, text in [
                             (b"\r", b"Simulation"), (b"\r", b"Result"),
                             (b"o", b"Saved answer"), (b"\x1b", b"Result"),

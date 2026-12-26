@@ -212,14 +212,11 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
     } else {
         "\nWithout skill"
     });
-    let sets = if db.schema()? < 19 {
-        vec![]
-    } else {
-        db.db
-            .prepare("SELECT id FROM grade_sets WHERE run_id=?1 ORDER BY rowid")?
-            .query_map([id.to_string()], |r| r.get::<_, String>(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
-    };
+    let sets: Vec<_> = db
+        .grade_sets(id)?
+        .into_iter()
+        .map(|d| d.to_string())
+        .collect();
     if let Some(set) = set {
         write!(text, "\nGrade set {set}").unwrap();
     } else if !sets.is_empty() {

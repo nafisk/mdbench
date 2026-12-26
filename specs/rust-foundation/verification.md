@@ -661,3 +661,23 @@ Moved store operations off widget callbacks and added a bounded reader that coal
 - `python3 -B tests/progress.py`
 
 **Limitations** Progress uses complete local snapshots, so intermediate states can be skipped. A delivery with no provably usable answer or safe retry can remain unscored after continuation.
+
+## T42
+
+Finish the comparison loop · 2026-12-26 · Criteria 1.8, 2.6, 6.6, 7.2, 7.5, 7.10, 9.1
+
+Added local baseline and grade pickers, prior answers, condition switching, replay and new versions. History shows case notices and preserves original grades. A judge-only plan now uses the same evidence checks for eligibility and launch, with zero execution allowance. Headless and focused terminal tests and Clippy passed. PTY exercises created #43 from #41, chose #42 without another request, reopened #43 with its parent, switched conditions under a write lock, and selected both original and revised grades with one execution. Replay tests cover retirement and quarantine.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+- `python3 -B tests/progress.py`
+- `python3 -B tests/comparison.py`
+
+**Limitations** The available alternative judge uses recorded simulation evidence. External report browsing and native import reconciliation have their own tasks.

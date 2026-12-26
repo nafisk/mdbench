@@ -40,6 +40,25 @@ pub(super) fn settings(s: &Settings) -> String {
 fn disclosure(r: &Review, scope: &Consent) -> String {
     let policy = scope.scope();
     let c = &r.candidate;
+    if let Some(g) = &r.regrade {
+        let judge = r
+            .settings
+            .judge
+            .as_ref()
+            .expect("verified judge-only profile");
+        return format!(
+            "Grade saved answers only\nLocal simulation · $0\nNo new executions or network calls\n\nRun {}\nOne condition · {} tests × {} trials\nUp to {} judgments\nRecipient  {}\nJudge  {}\nData  Saved patch and public checks\nPolicy  {}\nOriginal grades stay available.\n\nExpires at Unix time {}\nPlan  {}",
+            g.run,
+            c.members().len(),
+            c.repetitions(),
+            r.estimate.judge_attempts,
+            judge.recipient,
+            judge.model,
+            g.policy,
+            policy.expires,
+            policy.plan
+        );
+    }
     let mut text = format!(
         "Approval for this exact plan\nLocal simulation only · $0\nNo network or external model\n\n{} · {}\n{} tests × {} conditions × {} trials\n{} trials total\n{} execution and {} judge attempts max\n\nRecipients  {}\nData  Public tasks and starter files\n",
         c.source().name,
@@ -71,6 +90,7 @@ fn disclosure(r: &Review, scope: &Consent) -> String {
 pub(super) struct Approval {
     pub dialog: Confirm,
     consent: Consent,
+    warning: bool,
     plan: Digest,
 }
 
@@ -87,6 +107,7 @@ impl Approval {
         Ok(Self {
             dialog,
             consent,
+            warning: !r.retirements.is_empty(),
             plan,
         })
     }
@@ -96,7 +117,7 @@ impl Approval {
     }
 
     pub fn covered(&self) -> bool {
-        self.consent.existing().is_some()
+        !self.warning && self.consent.existing().is_some()
     }
 
     pub fn accept(self) -> Result<Approved> {

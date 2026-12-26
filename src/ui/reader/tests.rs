@@ -176,6 +176,7 @@ fn native_metrics_preserve_units_and_keep_controls_outside_supplied_text() {
         &app,
         Screen {
             reader: Some(Reader::new(Card::Native {
+                id: ActivityId::new().unwrap(),
                 measures: m,
                 simulated: true,
             })),
