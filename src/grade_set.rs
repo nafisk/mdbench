@@ -226,6 +226,7 @@ impl Store {
             ));
         }
         let id = set_id(run, policy, &slots)?;
+        review.pilot = None;
         review.regrade = Some(Regrade {
             source,
             run,

@@ -58,6 +58,9 @@ impl Controls {
         ] {
             controls.insert(name.into(), Some(id));
         }
+        if let Some(pilot) = &review.pilot {
+            controls.insert("pilot policy".into(), Some(digest(pilot)?));
+        }
         let recorded = crate::runtime::supports(review);
         for (name, value) in [
             ("resolved runtime", "recorded-v1"),
@@ -464,6 +467,8 @@ pub struct Schedule {
 
 #[derive(Serialize)]
 pub struct Slot {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub requested_seed: Option<Digest>,
     pub run: ActivityId,
     pub trial: ActivityId,
     pub case: String,
@@ -482,6 +487,7 @@ impl Store {
         let Some((key, seed, algorithm)) = group else {
             return Ok(None);
         };
+        let seed = seed.parse().map_err(|_| store::Error::Corrupt)?;
         let mut planned = vec![];
         let mut stmt = self.db.prepare(
             "SELECT run_id,trial,case_id,repetition FROM launch_slots
@@ -489,15 +495,18 @@ impl Store {
         )?;
         let mut rows = stmt.query([&key])?;
         while let Some(r) = rows.next()? {
+            let trial = r
+                .get::<_, String>(1)?
+                .parse()
+                .map_err(|_| store::Error::Corrupt)?;
             planned.push(Slot {
+                requested_seed: (algorithm == crate::calibration::ORDER)
+                    .then(|| crate::calibration::sample_seed(seed, trial)),
                 run: r
                     .get::<_, String>(0)?
                     .parse()
                     .map_err(|_| store::Error::Corrupt)?,
-                trial: r
-                    .get::<_, String>(1)?
-                    .parse()
-                    .map_err(|_| store::Error::Corrupt)?,
+                trial,
                 case: r.get(2)?,
                 repetition: usize::try_from(r.get::<_, i64>(3)?)
                     .map_err(|_| store::Error::Corrupt)?,
@@ -514,7 +523,7 @@ impl Store {
             .collect::<store::Result<Vec<_>>>()?;
         Ok(Some(Schedule {
             group: key.parse().map_err(|_| store::Error::Corrupt)?,
-            seed: seed.parse().map_err(|_| store::Error::Corrupt)?,
+            seed,
             algorithm,
             planned,
             dispatched,

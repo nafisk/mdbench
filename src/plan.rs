@@ -77,6 +77,7 @@ pub struct Preview {
     /// Historical selection evidence, independent of today's evaluation skill.
     pub authoring: Option<Digest>,
     pub calibration: Option<Digest>,
+    pub pilot: Option<crate::calibration::Pilot>,
     /// Trusted local validation records, keyed by exact case and policy identity.
     pub validations: BTreeMap<Digest, Digest>,
 }
@@ -88,6 +89,7 @@ impl Default for Preview {
             policy: Policy::TenPoint,
             authoring: None,
             calibration: None,
+            pilot: None,
             validations: BTreeMap::new(),
         }
     }

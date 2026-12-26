@@ -33,6 +33,7 @@ pub(crate) fn supports(review: &crate::plan::review::Review) -> bool {
     let candidate = &review.candidate;
     let stage = &review.settings.execution;
     candidate.simulated()
+        && (review.pilot.is_none() || candidate.policy() == &crate::metrics::Policy::TenPoint)
         && candidate.label() != crate::draft::Label::Modified
         && ((candidate.source().revision == bundled_revision() && review.settings.judge.is_none())
             || (candidate.source().revision == crate::author::pool_revision()

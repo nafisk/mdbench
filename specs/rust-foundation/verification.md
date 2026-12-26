@@ -845,3 +845,16 @@ Imported history opens without a pack. The terminal lists individual cases and r
 - `python3 -B tests/imports.py`
 
 **Limitations** Public comparisons show historical differences. Missing or incompatible controls disable changes. Terminal checks ran on the pinned Apple Silicon renderer.
+
+## T55
+
+Run a separately approved pilot · 2026-12-26 · Criteria 5.8, 7.7, 8.2, 8.3
+
+A pilot binds an explicit target, pairing, sampling and grading policy to its own single-launch grant. It randomizes case and repetition pairs and alternates the leading condition. Two rehearsals each produced 100 planned trial IDs, 100 distinct requested seeds, 101 handoffs including one transient retry and 50 scored trials per condition. A separate judge test proved ten separate answer bindings with identical blinded recipient bytes. Covered rejection of missing or mismatched targets, evaluation grants and reused pilot grants. Fixed confirmed SQLite writer starvation by sharing admission among a run’s connections. 202 headless tests, formatting, Clippy and the additional 100-trial repeat passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --no-default-features --lib pilot_grant`
+
+**Limitations** The recorded runner creates a fresh trial and answer binding for every slot but replays deterministic fixture content. It records no effective sampling seed and makes no independence claim. Binary targets were tested on exact binary observations. The installed runner accepts only its ten-point rubric.

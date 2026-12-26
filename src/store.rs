@@ -135,6 +135,7 @@ pub struct Summary {
 }
 
 pub struct Store {
+    pub(crate) writer: std::sync::Arc<std::sync::Mutex<()>>,
     pub(crate) db: Connection,
     read_only: bool,
 }
@@ -215,6 +216,7 @@ impl Store {
             Ok(Self {
                 db,
                 read_only: true,
+                writer: Default::default(),
             })
         };
         if version > SCHEMA && application == APPLICATION {
@@ -303,6 +305,7 @@ impl Store {
         Ok(Self {
             db,
             read_only: false,
+            writer: Default::default(),
         })
     }
 
@@ -320,7 +323,11 @@ impl Store {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
+        // Only one worker should contend for SQLite's writer lock at once. Otherwise
+        // repeated grants can starve a sibling in SQLite's increasing busy backoff.
+        let waiting = self.writer.lock().map_err(|_| Error::Busy)?;
         let tx = rusqlite::Transaction::new_unchecked(&self.db, TransactionBehavior::Immediate)?;
+        drop(waiting);
         if !authority::current(&tx, versions(&tx)?.1)? {
             return Err(Error::ReadOnly);
         }

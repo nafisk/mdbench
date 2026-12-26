@@ -247,6 +247,7 @@ fn migrating_v1_preserves_history_and_verifies_a_private_backup() {
     let mut old = Store {
         db,
         read_only: false,
+        writer: Default::default(),
     };
     let original = record();
     old.save(&original).unwrap();
@@ -270,6 +271,7 @@ fn migrating_v1_preserves_history_and_verifies_a_private_backup() {
     let saved = Store {
         db: read,
         read_only: true,
+        writer: Default::default(),
     };
     assert!(saved.get(original.run.id).unwrap() == original);
 }

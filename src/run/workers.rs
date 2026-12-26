@@ -166,8 +166,8 @@ impl Store {
         let mut stores = vec![];
         let mut remaining = limits.aggregate.clone();
         while stores.len() < capacity && remaining.consume(&stage.resources).is_ok() {
-            let worker = Store::open(dir)?;
-            worker.db.busy_timeout(Duration::from_secs(5))?;
+            let mut worker = Store::open(dir)?;
+            worker.writer = self.writer.clone();
             stores.push(worker);
         }
         let mut progress = Progress {
@@ -183,10 +183,12 @@ impl Store {
             loop {
                 let first = &work[0].request;
                 if !stop && beat.elapsed() >= Duration::from_secs(1) {
-                    self.db.execute(
+                    let heartbeat = self.immediate()?;
+                    heartbeat.execute(
                         "UPDATE coordinators SET heartbeat=?1 WHERE owner=?2",
                         params![ledger::now()?, first.owner.to_string()],
                     )?;
+                    heartbeat.commit()?;
                     beat = Instant::now();
                 }
                 if !stop && (control.cancelled() || control.expired(settings.aggregate.seconds)) {
