@@ -36,3 +36,68 @@ fn declared_capabilities_and_image_ids_never_qualify_a_host() {
         }
     }
 }
+
+#[test]
+fn every_control_uses_one_public_input_and_a_separate_comparison() {
+    use mdbench::verify::check_one;
+    use std::collections::BTreeSet;
+    let pack = builtin();
+    let mut calls = 0;
+    for case in &pack.manifest().cases {
+        let recording = pack.recording(&case.id).unwrap();
+        assert!(recording.examples.len() >= 9);
+        let mut failures = BTreeSet::new();
+        for control in &recording.controls {
+            let mut missed = BTreeSet::new();
+            for example in &recording.examples {
+                // Only the test harness can look up the recorded response.
+                let response = control
+                    .misses
+                    .iter()
+                    .find(|m| m.example == example.id)
+                    .map_or(&example.expected, |m| &m.observed);
+                let response = serde_json::to_vec(response).unwrap();
+                let input = serde_json::to_vec(&example.input).unwrap();
+                let result = check_one(example, |frame| {
+                    calls += 1;
+                    assert_eq!(frame, input);
+                    Some(response)
+                })
+                .unwrap();
+                if !result {
+                    missed.insert(&example.check);
+                }
+            }
+            match control.role.as_str() {
+                "reference" | "alternative" => assert!(missed.is_empty()),
+                "starter" => assert!(!missed.is_empty()),
+                "mistake_a" | "mistake_b" => assert!(!missed.is_empty() && failures.insert(missed)),
+                _ => panic!("unexpected control"),
+            }
+        }
+        assert_eq!(failures.len(), 2);
+    }
+    assert_eq!(calls, 114 * 5);
+}
+#[test]
+fn ambiguous_or_missing_output_cannot_be_a_failure_or_a_score() {
+    use mdbench::verify::check_one;
+    let records = builtin().recording("conflicting-rows").unwrap();
+    let tie = records.examples.iter().find(|e| e.id == "tie").unwrap();
+    assert_eq!(
+        check_one(tie, |_| Some(br#"{"conflict":"A"}"#.to_vec())),
+        Some(true)
+    );
+    assert_eq!(
+        check_one(tie, |_| Some(br#"{"score":10}"#.to_vec())),
+        Some(false)
+    );
+    for response in [
+        None,
+        Some(vec![255]),
+        Some(br#"{"conflict":"B","conflict":"A"}"#.to_vec()),
+        Some(vec![b' '; mdbench::input::FILE_LIMIT + 1]),
+    ] {
+        assert_eq!(check_one(tie, |_| response), None);
+    }
+}

@@ -43,12 +43,36 @@ pub(crate) fn recorded(case: &Case, recording: &Recording, obs: &Observations) -
     apply(case, decisions, &BTreeMap::new())
 }
 
+/// The trusted coordinator sends one JSON input and compares one JSON value.
+/// The transport never receives the full example, expected value or next input.
+/// This boundary alone provides no process isolation or measured provenance.
+pub fn check_one(
+    example: &crate::pack::controls::Example,
+    observe: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
+) -> Option<bool> {
+    let input = serde_json::to_vec(&example.input).ok()?;
+    if input.len() > crate::input::FILE_LIMIT {
+        return None;
+    }
+    let raw = observe(&input)?;
+    if raw.len() > crate::input::FILE_LIMIT {
+        return None;
+    }
+    let text = std::str::from_utf8(&raw).ok()?;
+    if !crate::evidence::structured::unique(text) {
+        return None;
+    }
+    let observed: Value = serde_json::from_str(text).ok()?;
+    Some(observed == example.expected)
+}
+
 pub(crate) fn findings(
     case: &Case,
     recording: &Recording,
     obs: &Observations,
 ) -> Option<Vec<Decision>> {
-    if !obs.simulated
+    if case.verifier != crate::pack::Verifier::RecordedV1
+        || !obs.simulated
         || obs.examples.len() != recording.examples.len()
         || obs.structural.keys().any(|key| {
             !case.checks.iter().any(|c| {
@@ -66,7 +90,8 @@ pub(crate) fn findings(
                 let mut count = 0;
                 for ex in recording.examples.iter().filter(|e| e.check == check.id) {
                     count += 1;
-                    matched += usize::from(obs.examples.get(&ex.id)? == &ex.expected);
+                    let saved = obs.examples.get(&ex.id)?;
+                    matched += usize::from(check_one(ex, |_| serde_json::to_vec(saved).ok())?);
                 }
                 if count == 0 {
                     return None;

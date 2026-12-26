@@ -993,3 +993,16 @@ Offline portion only. The plan gate rejects unqualified measured verifiers indep
 - `colima list (no instance)`
 
 **Limitations** Blocked on an approved Linux OCI environment and digest. Darwin arm64 had Docker CLI tools but no default socket or Colima instance. Mount, host-access, network, resource, forced termination and cleanup guarantees remain unverified on a real host.
+
+## T64
+
+Verify bounded patches away from answers · 2026-12-26 · Criteria 3.3, 3.7, 4.7, 5.7, 6.6
+
+Separated each JSON input from its expected value and all other examples. The trusted comparator checks one bounded JSON observation at a time for controls, recorded outcomes and rechecks. Exercised 114 mapped inputs across five recorded controls per case, 570 comparisons in all, including conflicting winners. Missing, ambiguous or oversized output could not become a score. Damaging the environment blocked reverification without another attempt and preserved the original grade. All 25 focused tests passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib validate::code`
+- `cargo test --locked --offline --no-default-features --test isolation --test judging --test patch --test pack`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Blocked on T63. This is framing and recorded comparison evidence only. No starter, candidate or control patch ran. All 114 inputs still require the approved isolated host.
