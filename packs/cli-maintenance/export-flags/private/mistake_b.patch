@@ -1,0 +1,16 @@
+--- a/export.py
++++ b/export.py
+@@ -4,5 +4,5 @@
+     for arg in it:
+         if arg == "--":
+-            break
++            continue
+         if arg == "--format":
+             value = next(it, None)
+@@ -15,4 +15,6 @@
+         if value not in ("csv", "json"):
+             return "invalid"
++        if selected is not None and selected != value:
++            return "conflict"
+         selected = value
+     return selected or "json"

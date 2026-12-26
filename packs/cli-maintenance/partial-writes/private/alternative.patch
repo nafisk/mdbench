@@ -1,0 +1,27 @@
+--- a/writer.py
++++ b/writer.py
+@@ -1,12 +1,14 @@
+ def drain(job):
+-    size = len(job["payload"].encode("utf-8"))
+-    offset = 0
+-    for quota in job["quotas"]:
+-        if offset == size:
+-            break
+-        if quota == -1:
++    remaining = memoryview(job["payload"].encode())
++    sent = 0
++    for capacity in job["quotas"]:
++        if not remaining:
++            return ["done", sent]
++        if capacity < 0:
+             continue
+-        if quota == 0:
+-            return ["blocked", offset]
+-        offset = size
+-    return ["done" if offset == size else "pending", offset]
++        chunk = remaining[:capacity]
++        if not chunk:
++            return ["blocked", sent]
++        sent += len(chunk)
++        remaining = remaining[len(chunk):]
++    return ["pending" if remaining else "done", sent]

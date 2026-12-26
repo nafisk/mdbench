@@ -1,0 +1,280 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "decide",
+  "examples": [
+    {
+      "id": "held",
+      "category": "defect",
+      "check": "funds",
+      "input": {
+        "status": 503,
+        "attempts": 1,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 5,
+        "delay": 2,
+        "time_left": 10
+      },
+      "expected": "budget"
+    },
+    {
+      "id": "free",
+      "category": "control",
+      "check": "funds",
+      "input": {
+        "status": 503,
+        "attempts": 1,
+        "limit": 3,
+        "balance": 7,
+        "held": 0,
+        "cost": 5,
+        "delay": 2,
+        "time_left": 10
+      },
+      "expected": "retry"
+    },
+    {
+      "id": "exact",
+      "category": "control",
+      "check": "funds",
+      "input": {
+        "status": 503,
+        "attempts": 1,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 4,
+        "delay": 2,
+        "time_left": 10
+      },
+      "expected": "retry"
+    },
+    {
+      "id": "one-left",
+      "category": "below",
+      "check": "deadline",
+      "input": {
+        "status": 503,
+        "attempts": 1,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 2,
+        "delay": 9,
+        "time_left": 10
+      },
+      "expected": "retry"
+    },
+    {
+      "id": "closed",
+      "category": "above",
+      "check": "deadline",
+      "input": {
+        "status": 503,
+        "attempts": 1,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 2,
+        "delay": 11,
+        "time_left": 10
+      },
+      "expected": "late"
+    },
+    {
+      "id": "equal",
+      "category": "unseen",
+      "check": "deadline",
+      "input": {
+        "status": 503,
+        "attempts": 1,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 2,
+        "delay": 10,
+        "time_left": 10
+      },
+      "expected": "late"
+    },
+    {
+      "id": "permanent",
+      "category": "regression",
+      "check": "status",
+      "input": {
+        "status": 400,
+        "attempts": 3,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 5,
+        "delay": 2,
+        "time_left": 10
+      },
+      "expected": "stop"
+    },
+    {
+      "id": "cap",
+      "category": "regression",
+      "check": "attempts",
+      "input": {
+        "status": 503,
+        "attempts": 3,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 5,
+        "delay": 2,
+        "time_left": 10
+      },
+      "expected": "exhausted"
+    },
+    {
+      "id": "zero",
+      "category": "unseen",
+      "check": "funds",
+      "input": {
+        "status": 429,
+        "attempts": 1,
+        "limit": 3,
+        "balance": 3,
+        "held": 3,
+        "cost": 0,
+        "delay": 2,
+        "time_left": 10
+      },
+      "expected": "retry"
+    },
+    {
+      "id": "order",
+      "category": "unseen",
+      "check": "funds",
+      "input": {
+        "status": 503,
+        "attempts": 1,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 5,
+        "delay": 20,
+        "time_left": 10
+      },
+      "expected": "budget"
+    },
+    {
+      "id": "rate",
+      "category": "control",
+      "check": "status",
+      "input": {
+        "status": 429,
+        "attempts": 2,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 1,
+        "delay": 2,
+        "time_left": 10
+      },
+      "expected": "retry"
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "The displayed balance is treated as available cash.",
+      "misses": [
+        {
+          "example": "held",
+          "observed": "retry"
+        },
+        {
+          "example": "order",
+          "observed": "late"
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "retry-budget/private/reference.patch",
+      "explanation": "Apply refusal reasons in precedence order and compare cost plus holds to total balance.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "retry-budget/private/alternative.patch",
+      "explanation": "Calculate free funds and return the first failed predicate.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "retry-budget/private/mistake_a.patch",
+      "explanation": "Rejecting an exact fit wastes authorized capacity.",
+      "misses": [
+        {
+          "example": "exact",
+          "observed": "budget"
+        },
+        {
+          "example": "zero",
+          "observed": "budget"
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "retry-budget/private/mistake_b.patch",
+      "explanation": "Waiting exactly to the deadline leaves no time to dispatch.",
+      "misses": [
+        {
+          "example": "equal",
+          "observed": "retry"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "retry-budget/task.md",
+      "sha256": "f93aea81907c56a5aaa3b4e10ff7252863cfa7f4108f63c3006f3a146c0fbea3"
+    },
+    {
+      "path": "retry-budget/incident.md",
+      "sha256": "ee2183a450255f65bf7a735e5439873f4608fcace30d5faab5fc0cfb000b57a4"
+    },
+    {
+      "path": "retry-budget/contract.md",
+      "sha256": "c6fefb1ba8081db8c5946d42013bfdfac8948c3f668dcdc19271da04ee1eef5a"
+    },
+    {
+      "path": "retry-budget/reproduction.json",
+      "sha256": "78e819feffeb57363e81b5a9e89ad99528f21bfdcce7709ed27a881f1d26c772"
+    },
+    {
+      "path": "retry-budget/retry.py",
+      "sha256": "a5d46049dc212e7a04e084667fa9c0619a87a97a8e6134ed6ea6f3d3f0ae3cc9"
+    },
+    {
+      "path": "retry-budget/private/reference.patch",
+      "sha256": "31e475c67f081650a31f52b79d9907ca602268b824fcef90c9297329ab09840f"
+    },
+    {
+      "path": "retry-budget/private/alternative.patch",
+      "sha256": "5a1791990c1f1ee4b0cd78d757e1f76596b541c13b509978b35fc3d532d72b5e"
+    },
+    {
+      "path": "retry-budget/private/mistake_a.patch",
+      "sha256": "ce7c76686b490766608103cb357710c662cdf28735a1816a62b403a142e03480"
+    },
+    {
+      "path": "retry-budget/private/mistake_b.patch",
+      "sha256": "8e731f09adab81cd58d978cdee82b207ee43432be41dfd75a13e45f2bcbac893"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

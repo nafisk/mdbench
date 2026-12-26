@@ -73,7 +73,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
   - Author the starter, public assignment, three sources, four required checks, two attainable improvements, private variations and control patches. Add a reusable static test for every case. No candidate code runs here. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.
   - **Verify** Check recorded expectations for equal winners, identical repeats and a later unique winner. Check two valid solutions and two distinct mistakes, private/public separation and the rubric. A missing control blocks fixture activation. Reject fewer than nine inputs or an omitted category without executing the patch.
 
-- [ ] **T10 · Add export flags, retry budget and partial writes**
+- [x] **T10 · Add export flags, retry budget and partial writes** · [Verified](verification.md#t10)
   - **Needs** T09 · **Req** 2.3, 3.3, 3.7, 6.3
   - **Files** `packs/cli-maintenance/`, `tests/pack.rs`
   - Write three distinct code assignments for export flags, retry budget and partial writes. Include starters, realistic conflicting inputs, disclosed improvements, hidden variations and recorded control patches for each. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.

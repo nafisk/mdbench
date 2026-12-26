@@ -124,3 +124,16 @@ Added the conflicting rows assignment, a faulty starter, three public sources an
 - `cargo test --locked --offline --test pack`
 
 **Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.
+
+## T10
+
+Add export flags, retry budget and partial writes · 2026-12-26 · Criteria 2.3, 3.3, 3.7, 6.3
+
+Added export flag precedence, held retry allowances and short UTF-8 writes. Each has 11 examples, four patch controls and a starter recording. Across all four cases, mutated a public file and private patch separately. Each edit invalidated only its own case. Removed each category and reduced each set to eight inputs to verify rejection. All 37 Rust tests passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test pack`
+
+**Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.

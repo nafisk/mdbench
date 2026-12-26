@@ -1,0 +1,21 @@
+--- a/retry.py
++++ b/retry.py
+@@ -1,10 +1,9 @@
+ def decide(job):
+-    if job["status"] not in (429, 503):
+-        return "stop"
+-    if job["attempts"] >= job["limit"]:
+-        return "exhausted"
+-    if job["cost"] > job["balance"]:
+-        return "budget"
+-    if job["delay"] >= job["time_left"]:
+-        return "late"
+-    return "retry"
++    free = job["balance"] - job["held"]
++    conditions = (
++        (job["status"] in {429, 503}, "stop"),
++        (job["limit"] - job["attempts"] > 0, "exhausted"),
++        (free >= job["cost"], "budget"),
++        (job["time_left"] - job["delay"] > 0, "late"),
++    )
++    return next((reason for allowed, reason in conditions if not allowed), "retry")
