@@ -1,9 +1,11 @@
 //! Local selection only. A proposal never invokes a generator or starts a trial.
+mod persistence;
 use crate::{
     identity::Digest,
     input,
     pack::{Case, Pack, Track},
 };
+pub use persistence::{Edit, EditError};
 use std::{collections::BTreeSet, num::NonZeroUsize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -70,7 +72,9 @@ pub struct Custom {
     pub assignment: String,
     pub setup: String,
     pub expected: Option<String>,
+    #[serde(default)]
     pub checks: Vec<String>,
+    #[serde(default)]
     pub improvements: Vec<String>,
 }
 impl Custom {
@@ -321,6 +325,14 @@ impl Draft {
 
     /// Shrinking requires explicit consent for every edited row that would be lost.
     pub fn resize(&mut self, size: usize, confirmed: &[&str]) -> Result<()> {
+        self.resize_eligible(size, confirmed, |_| true)
+    }
+    fn resize_eligible(
+        &mut self,
+        size: usize,
+        confirmed: &[&str],
+        eligible: impl Fn(&Item) -> bool,
+    ) -> Result<()> {
         self.check_size(size)?;
         if size == self.rows.len() {
             return Ok(());
@@ -340,7 +352,7 @@ impl Draft {
             let extra = self
                 .catalog
                 .iter()
-                .filter(|c| !taken.contains(c.id.as_str()));
+                .filter(|c| !taken.contains(c.id.as_str()) && eligible(c));
             let missing = size - self.rows.len();
             let additions: Vec<_> = extra.take(missing).cloned().collect();
             if additions.len() < missing {

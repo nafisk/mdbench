@@ -144,6 +144,32 @@ impl Root {
         Ok(file)
     }
 
+    pub(crate) fn operator_file(&self, name: &str) -> Result<String> {
+        let file = self.open_relative(name)?;
+        let before = stamp(&file)?;
+        for info in [self.0.metadata()?, file.metadata()?] {
+            if info.uid() != rustix::process::geteuid().as_raw() || info.mode() & 0o077 != 0 {
+                return Err(Error::Path);
+            }
+        }
+        let text = read_text(&file, FILE_LIMIT, || {})?;
+        if stamp(&file)? != before || stamp(&self.open_relative(name)?)? != before {
+            return Err(Error::Changed);
+        }
+        Ok(text)
+    }
+
+    pub(crate) fn directory(&self, name: &str) -> Result<Self> {
+        if name == "." {
+            return Ok(Self(self.0.try_clone()?));
+        }
+        let dir = self.open_relative(name)?;
+        if !dir.metadata()?.is_dir() {
+            return Err(Error::Path);
+        }
+        Ok(Self(dir))
+    }
+
     pub fn read(&self, path: &str, limit: usize) -> Result<String> {
         self.read_checked(path, limit, || {})
     }

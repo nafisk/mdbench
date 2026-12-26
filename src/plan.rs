@@ -43,7 +43,7 @@ impl Capabilities {
         }
     }
 
-    fn supports(&self, case: &Case) -> Result<(), Block> {
+    pub(crate) fn supports(&self, case: &Case) -> Result<(), Block> {
         if !self.deliverables.contains(&case.deliverable) {
             return Err(Block::Deliverable(case.deliverable));
         }
