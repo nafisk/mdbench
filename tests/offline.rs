@@ -420,6 +420,13 @@ fn close_preserves_grades_and_refuses_previously_prepared_continuation() {
     let before = run.home.json(&["show", "1"], "", 0);
     let next = run.home.json(&["plan", "--continue", "1"], "", 0);
     let resume = next["ids"]["plan"].as_str().unwrap();
+    {
+        let db = mdbench::store::Store::open(&run.home.0.join("history")).unwrap();
+        let id = db.resolve_run("1").unwrap();
+        let stale = mdbench::identity::Digest::document(b"different request");
+        assert!(db.close_reviewed(id, Some(stale)).is_err());
+        assert_ne!(db.recovery(id).unwrap().status, "closed");
+    }
     let closed = run.home.json(&["close", "1"], "", 0);
     assert_eq!(closed["data"]["progress"]["status"], "closed");
     run.home.json(&["plan", "--continue", "1"], "", 2);

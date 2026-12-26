@@ -29,8 +29,16 @@ impl Recovery {
 
 impl Store {
     pub fn close_run(&self, run: ActivityId) -> Result<Recovery> {
+        self.close_reviewed(run, None)
+    }
+
+    /// A UI confirmation must never close a continuation started since review.
+    pub fn close_reviewed(&self, run: ActivityId, expected: Option<Digest>) -> Result<Recovery> {
         let tx = self.immediate()?;
         let view = self.remaining(run)?;
+        if expected.is_some_and(|id| id != view.previous) {
+            return Err(blocked());
+        }
         if !matches!(
             view.status.as_str(),
             "cancelled" | "failed" | "partial" | "closed"

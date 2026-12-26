@@ -327,6 +327,21 @@ impl Review {
         Ok(Action::Stay)
     }
 
+    pub fn needs_store(&self, key: KeyCode) -> bool {
+        use KeyCode::*;
+        self.dialog.is_none()
+            && matches!(
+                (&self.panel, key),
+                (Panel::List, Char('p' | 'r'))
+                    | (
+                        Panel::Approve(_)
+                            | Panel::Confirm(Change::Source(_), _)
+                            | Panel::Entry(Entry::Settings, _),
+                        Enter
+                    )
+            )
+    }
+
     pub fn key(&mut self, key: KeyCode, height: usize) -> Result<Action> {
         use KeyCode::*;
         if let Some(dialog) = &mut self.dialog {

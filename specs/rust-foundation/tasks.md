@@ -275,7 +275,7 @@ Design §§1–3. Connect the approved screens to the same operations used by sc
   - Keep count, comparison, pack and edit controls in place. S opens stage settings, counts and limits. Review uncovered scope with Cancel selected. Create or reuse suitable grants. Keep Result locked before any score.
   - **Verify** Test edited-row shrink, eight available tasks, alternative source, skill alone, explicit absence and 20-trial preview. Decline a recipient change with zero launches. Resume with a valid grant and one launch action. Keep selection.
 
-- [ ] **T41 · Keep the list responsive under load**
+- [x] **T41 · Keep the list responsive under load** · [Verified](verification.md#t41)
   - **Needs** T27, T29, T40 · **Req** 5.4, 5.5, 5.10, 6.1, 9.1, 9.2
   - **Files** `src/ui/events.rs`, `src/ui/reader.rs`
   - Move store reads and dispatch off the UI thread. Coalesce progress in a bounded channel and refresh snapshots on gaps. Preserve focus and expose output, attempts, Stop, Continue and Resolve. Confirm status queries and allow closing a partial run.

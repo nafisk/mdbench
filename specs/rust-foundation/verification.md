@@ -643,3 +643,21 @@ Added a numbered draft with in-place count, source, comparison, stage and edit c
 - `python3 -B tests/review.py`
 
 **Limitations** The profile is an offline simulation. Edited cases remain local and unscored pending authoring and validation. External recipients are shown in settings and blocked before admission.
+
+## T41
+
+Keep the list responsive under load · 2026-12-26 · Criteria 5.4, 5.5, 5.10, 6.1, 9.1, 9.2
+
+Moved store operations off widget callbacks and added a bounded reader that coalesces focus changes into the latest committed snapshot. Attempts and saved output are readable independently of grades. Recovery uses the original plan and fresh request keys, checks receipts after confirmation and rejects a stale close. Focused tests, Clippy and terminal exercises passed, including a 50,000-update burst, reading Expected with a write lock, Esc and Ctrl+C interruption, zero-dispatch reconciliation, exact resumed grade membership and closing partial work.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib --test cli`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+- `python3 -B tests/progress.py`
+
+**Limitations** Progress uses complete local snapshots, so intermediate states can be skipped. A delivery with no provably usable answer or safe retry can remain unscored after continuation.

@@ -88,6 +88,14 @@ impl Setup {
         this
     }
 
+    pub fn changes_pack(&self, key: KeyCode) -> bool {
+        use KeyCode::*;
+        self.navigation()
+            && self.parent.is_none()
+            && (key == Char('p')
+                || self.focus == Focus::Source && matches!(key, Enter | Left | Right))
+    }
+
     pub fn navigation(&self) -> bool {
         self.pending.is_none()
             && self.dialog.is_none()

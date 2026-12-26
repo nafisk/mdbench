@@ -33,6 +33,18 @@ exact grant is valid. Otherwise read the full scope, then Tab to Approve and
 press Enter. Cancel is selected initially. Recorded answers illustrate scoring
 and do not measure the supplied skill.
 
+### While a simulation runs
+
+Enter opens a trial. T and E show the assignment and expectations. A shows
+attempts. O opens a saved answer even if scoring stopped. Esc returns one level
+at a time. From the running list, Esc offers to stop and save, with Cancel
+selected to keep running. Ctrl+C stops directly.
+
+On an interrupted run, K previews the eligible trials across all conditions.
+Z reviews outstanding requests before checking local receipts. It never sends
+a second attempt. X closes the group with partial results. A stopped trial
+with no usable answer or safe retry can remain unscored after continuation.
+
 ## Script contract
 
 With `--json`, stdout contains one JSON object with `version` equal to 1, `status`, `ids`, `data`, `warnings` and `errors`. Each error has a stable code and a remedy. Diagnostics go to stderr. A broken stdout stream can prevent delivery of the envelope.

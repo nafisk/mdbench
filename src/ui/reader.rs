@@ -63,7 +63,15 @@ impl Card {
             Self::Run(v, _) => {
                 let c = &v.cases[index];
                 let state = match v.status.as_str() {
+                    "active"
+                        if c.trials
+                            .iter()
+                            .any(|t| t.attempts.iter().any(|a| a.answer_saved)) =>
+                    {
+                        "Scoring"
+                    }
                     "active" if c.trials.iter().any(|t| !t.attempts.is_empty()) => "Running",
+                    "cancelled" => "Interrupted",
                     "active" => "Queued",
                     _ => "Unscored",
                 };
@@ -244,6 +252,8 @@ fn output(trial: &TrialView) -> String {
 pub(super) struct Reader {
     pub card: Card,
     pub row: usize,
+    pub running: bool,
+    pub stopping: bool,
     trial: usize,
     first: usize,
     source_page: usize,
@@ -257,6 +267,7 @@ pub(super) enum Action {
     Back,
     Version,
     Load(usize, usize),
+    Recover(ActivityId, char),
 }
 
 impl Reader {
@@ -264,12 +275,45 @@ impl Reader {
         Self {
             card,
             row: 0,
+            running: false,
+            stopping: false,
             trial: 0,
             first: 0,
             source_page: 0,
             tab: None,
             offset: 0,
             overlay: None,
+        }
+    }
+
+    pub fn selection(&self) -> Option<super::events::Selection> {
+        let Card::Run(v, _) = &self.card else {
+            return None;
+        };
+        Some(super::events::Selection::Run(
+            v.run.id,
+            v.grade_set,
+            self.tab.map(|_| (self.row + 1, self.trial + 1)),
+        ))
+    }
+
+    pub fn refresh(&mut self, view: Box<RunView>) {
+        if let Card::Run(current, _) = &mut self.card
+            && current.run.id == view.run.id
+            && current.grade_set == view.grade_set
+            && current.run.suite == view.run.suite
+            && current.cases.len() == view.cases.len()
+            && view
+                .cases
+                .get(self.row)
+                .is_some_and(|case| self.trial < case.trials.len())
+        {
+            *current = view;
+            if self.tab == Some(Tab::Result)
+                && current.cases[self.row].trials[self.trial].score.is_none()
+            {
+                self.tab = Some(Tab::Test);
+            }
         }
     }
 
@@ -284,15 +328,23 @@ impl Reader {
         let count = self.card.count();
         if key == Char('?') {
             let help = if self.tab.is_none() {
-                "Up/Down  Select\nEnter    Inspect\nEsc      Main"
+                "Up/Down  Select\nEnter    Inspect\nK  Continue saved work\nZ  Resolve receipts\nX  Close partial run\nEsc  Back or stop"
             } else {
-                "T  Test\nE  Expected\nR  Result after scoring\n1–9  Open source\nS  Next group of sources\nO  Saved answer\nLeft/Right  Other test\n[ ]  Other trial\nUp/Down  Scroll\nEsc  Back"
+                "T  Test\nE  Expected\nR  Result after scoring\n1–9  Open source\nS  Next group of sources\nO  Saved answer\nA  Attempts\nLeft/Right  Other test\n[ ]  Other trial\nUp/Down  Scroll\nEsc  Back"
             };
             self.overlay = Some(Overlay::new("Help", help));
             return Action::Stay;
         }
         if self.tab.is_none() {
-            if key == Char('v') && matches!(self.card, Card::Run(..)) {
+            if let Char(k @ ('k' | 'z' | 'x')) = key
+                && !self.running
+                && let Card::Run(v, _) = &self.card
+                && v.grade_set.is_none()
+                && !matches!(v.status.as_str(), "closed" | "complete")
+            {
+                return Action::Recover(v.run.id, k);
+            }
+            if !self.running && key == Char('v') && matches!(self.card, Card::Run(..)) {
                 return Action::Version;
             }
             if key == Escape {
@@ -334,6 +386,40 @@ impl Reader {
             Char('t') => self.tab = Some(Tab::Test),
             Char('e') => self.tab = Some(Tab::Expected),
             Char('r') if trial.score.is_some() => self.tab = Some(Tab::Result),
+            Char('a') => {
+                let mut body = String::new();
+                for (i, a) in trial.attempts.iter().enumerate() {
+                    writeln!(
+                        body,
+                        "Execution {}  {}\n{}\n{}",
+                        i + 1,
+                        a.state,
+                        a.job,
+                        if a.answer_saved {
+                            "Answer saved"
+                        } else {
+                            "No saved answer"
+                        }
+                    )
+                    .unwrap();
+                }
+                for (i, a) in trial.judging.iter().enumerate() {
+                    writeln!(
+                        body,
+                        "Judge {}  {}\n{}\n{}",
+                        i + 1,
+                        a.state,
+                        a.job,
+                        a.reason.unwrap_or("")
+                    )
+                    .unwrap();
+                }
+                if body.is_empty() {
+                    body.push_str("No attempts recorded.")
+                }
+                self.overlay = Some(Overlay::new("Attempts", body));
+                return Action::Stay;
+            }
             Char('o') if trial.attempts.iter().any(|a| a.answer_saved) => {
                 self.overlay = Some(Overlay::new("Saved answer", output(trial)));
                 return Action::Stay;
@@ -420,7 +506,13 @@ impl Reader {
                     self.trial + 1,
                     v.cases[self.row].trials.len()
                 ),
-                if v.run.simulated { "Simulation" } else { "" },
+                if self.running {
+                    "Running"
+                } else if v.run.simulated {
+                    "Simulation"
+                } else {
+                    ""
+                },
                 false,
             );
             if tab == Tab::Test && b.sources.len() > 9 {
@@ -479,7 +571,15 @@ impl Reader {
                     false,
                 );
                 f.pair(
-                    &v.draft.source().name,
+                    if self.running && self.stopping {
+                        "Stopping"
+                    } else if self.running {
+                        "Running"
+                    } else if v.status == "complete" {
+                        &v.draft.source().name
+                    } else {
+                        &v.status
+                    },
                     &format!("{}/{} trials", v.trials.observed(), v.trials.planned()),
                     false,
                 );
@@ -507,7 +607,8 @@ impl Reader {
         if let Card::Run(v, _) = &self.card {
             f.pair(
                 &format!(
-                    "Average  {}/{} tests",
+                    "{}  {}/{} tests",
+                    if self.running { "Scored" } else { "Average" },
                     v.tests.observed(),
                     v.tests.planned()
                 ),
@@ -517,10 +618,17 @@ impl Reader {
         } else if n == 0 {
             f.line("No reported measurements.");
         }
-        f.footer(if matches!(self.card, Card::Run(..)) {
-            "Enter Inspect  V New version  Esc Back"
-        } else {
-            "Enter Inspect    ? Help    Esc Back"
+        f.footer(match &self.card {
+            Card::Run(..) if self.running => "Enter Inspect   Esc Stop   ? Help",
+            Card::Run(v, _) if v.status == "active" => "Enter Inspect  Z Resolve  Esc Back",
+            Card::Run(v, _)
+                if matches!(v.status.as_str(), "partial" | "failed" | "cancelled")
+                    && v.grade_set.is_none() =>
+            {
+                "Enter Inspect  K Continue  Esc Back"
+            }
+            Card::Run(..) => "Enter Inspect  V New version  Esc Back",
+            _ => "Enter Inspect    ? Help    Esc Back",
         });
     }
 }
