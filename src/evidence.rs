@@ -280,7 +280,7 @@ impl Store {
     }
 }
 
-fn save(db: &rusqlite::Connection, artifact: &Artifact) -> Result<Digest> {
+pub(crate) fn save(db: &rusqlite::Connection, artifact: &Artifact) -> Result<Digest> {
     let id = artifact.id()?;
     let header = store::encode(&artifact.header)?;
     let inserted = db.execute(

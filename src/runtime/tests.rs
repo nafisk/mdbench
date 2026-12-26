@@ -1,0 +1,253 @@
+use super::*;
+use crate::{
+    draft::{Conditions, Draft, Setup},
+    input::{Skill, Snapshot},
+    plan::Preview,
+    policy::Settings,
+};
+use serde_json::{Value, json};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+fn id() -> ActivityId {
+    ActivityId::new().unwrap()
+}
+
+struct Fixture {
+    dir: PathBuf,
+    db: Store,
+    request: Request,
+}
+impl Fixture {
+    fn new() -> Self {
+        let dir = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("mdbench-{}", id()));
+        let mut db = Store::open(&dir).unwrap();
+        let root = Root::open(&Path::new("packs/cli-maintenance").canonicalize().unwrap()).unwrap();
+        let pack = Pack::load(&root, Some(bundled_revision())).unwrap();
+        db.install_pack(&pack).unwrap();
+        let draft = Draft::select(
+            &[&pack],
+            Setup {
+                conditions: Conditions::Compare,
+                ..Setup::default()
+            },
+            |_, _| true,
+        )
+        .unwrap();
+        let skill = Skill::Reviewed(Snapshot::paste(&b"unique reviewed instruction"[..]).unwrap());
+        let plan = db
+            .save_plan(
+                id(),
+                &draft,
+                &pack,
+                &skill,
+                &Preview::default(),
+                Settings::default(),
+            )
+            .unwrap();
+        let request = Request {
+            plan,
+            approval: plan,
+            grant: id(),
+            run: id(),
+            case: "export-flags".into(),
+            condition: 0,
+            repetition: 1,
+            phase: Phase::Execution,
+            owner: id(),
+            key: id(),
+        };
+        db.db
+            .execute(
+                "INSERT INTO stage_grants VALUES(?1,?2,?3,?4,0,1,0,0)",
+                params![
+                    request.grant.to_string(),
+                    plan.to_string(),
+                    i64::from(rustix::process::geteuid().as_raw()),
+                    i64::MAX
+                ],
+            )
+            .unwrap();
+        Self { dir, db, request }
+    }
+    fn reserve(&mut self) -> Scope {
+        self.request.key = id();
+        let job = self.db.reserve(&self.request, None).unwrap().id;
+        Scope { job, trial: id() }
+    }
+}
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.dir).unwrap();
+    }
+}
+
+#[test]
+fn contexts_contain_only_the_selected_case_and_condition() {
+    let mut f = Fixture::new();
+    let review = f.db.review(f.request.plan).unwrap();
+    for (i, name) in ["export-flags", "conflicting-rows"].iter().enumerate() {
+        f.request.case = name.to_string();
+        f.request.condition = i;
+        f.request.run = id();
+        let context =
+            f.db.context(
+                &f.request,
+                bundled_revision(),
+                review.candidate.conditions()[i],
+                None,
+            )
+            .unwrap();
+        assert!(context.simulated);
+        assert!(context.inputs.keys().all(|k| k == "environment.md"
+            || (k.starts_with(&format!("{name}/")) && !k.contains("private/"))));
+        assert_eq!(context.instructions.is_empty(), i == 1);
+        let text = serde_json::to_string(&context).unwrap();
+        assert!(!text.contains("records.json") && !text.contains("reference.patch"));
+        assert_eq!(text.contains("unique reviewed instruction"), i == 0);
+        let scope = f.reserve();
+        let result =
+            f.db.recorded_trial(&f.request, scope.job, scope.trial)
+                .unwrap();
+        assert!(result.simulated);
+        let grade = result.grade.unwrap();
+        assert!(grade.simulated);
+        assert_eq!(grade.checks.len(), 6);
+        assert_eq!(
+            grade.checks.iter().map(|c| c.points).sum::<u8>(),
+            grade.score
+        );
+        let answer = f.db.required(scope, result.answer, Kind::Patch).unwrap();
+        assert!(answer.starts_with("--- a/"));
+        assert!(
+            f.db.required(scope, result.evidence.unwrap(), Kind::Observation)
+                .is_ok()
+        );
+        assert!(f.db.recorded_trial(&f.request, scope.job, id()).is_err());
+    }
+    let (completed,judged,charges):(i64,i64,i64)=f.db.db.query_row(
+        "SELECT count(*),sum(stage='judging'),sum(charged) FROM stage_attempts WHERE state='completed'",
+        [],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+    assert_eq!((completed, judged, charges), (2, 0, 0));
+}
+
+#[test]
+fn recorded_zero_is_scored_incomplete_observations_are_not() {
+    let mut f = Fixture::new();
+    let mut observations: Value = serde_json::from_str(OBSERVATIONS).unwrap();
+    for value in observations["export-flags"]["examples"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+    {
+        *value = json!(["wrong type"]);
+    }
+    let scope = f.reserve();
+    let result =
+        f.db.play(&f.request, scope, ANSWERS, &observations.to_string())
+            .unwrap();
+    let grade = result.grade.unwrap();
+    assert_eq!(grade.score, 0);
+    assert_eq!(grade.checks.iter().filter(|c| c.locked).count(), 2);
+    f.request.case = "retry-budget".into();
+    let scope = f.reserve();
+    observations["retry-budget"]["examples"]
+        .as_object_mut()
+        .unwrap()
+        .remove("cap");
+    let unscored =
+        f.db.play(&f.request, scope, ANSWERS, &observations.to_string())
+            .unwrap();
+    assert_eq!(unscored.capture, State::Complete);
+    assert!(unscored.grade.is_none());
+    assert!(f.db.required(scope, unscored.answer, Kind::Patch).is_ok());
+}
+
+#[test]
+fn missing_or_unsafe_outputs_are_unscored_and_never_retained() {
+    let mut f = Fixture::new();
+    for (case, body, state) in [
+        ("export-flags", "{}", State::Missing),
+        (
+            "partial-writes",
+            r#"{"partial-writes":"API_KEY=secret-marker-check"}"#,
+            State::Redacted,
+        ),
+    ] {
+        f.request.case = case.into();
+        let scope = f.reserve();
+        let result = f.db.play(&f.request, scope, body, OBSERVATIONS).unwrap();
+        assert_eq!(result.capture, state);
+        assert!(result.evidence.is_none() && result.grade.is_none());
+    }
+    for file in fs::read_dir(&f.dir).unwrap() {
+        let bytes = fs::read(file.unwrap().path()).unwrap();
+        assert!(!String::from_utf8_lossy(&bytes).contains("secret-marker-check"));
+    }
+}
+
+#[test]
+fn all_recordings_have_declared_assertions_and_pinned_inputs() {
+    let f = Fixture::new();
+    let pack = f.db.pinned_pack(bundled_revision(), None).unwrap();
+    for case in &pack.manifest().cases {
+        let body = fixture::<String>(ANSWERS, &case.id).unwrap();
+        let values: Observations = fixture(OBSERVATIONS, &case.id).unwrap();
+        let grade = assess(&pack, &case.id, &values).unwrap();
+        assert!(grade.simulated && grade.score <= 10);
+        for path in &case.private {
+            assert_ne!(pack.review_asset(path), Some(body.as_str()));
+        }
+    }
+    assert_eq!(
+        Digest::document(ANSWERS.as_bytes()).to_string(),
+        "8c7ef7111ea0c1a26fc5638776a26c5a18c8543df101ccdbbf0ad6f4406b8f82"
+    );
+    assert_eq!(
+        Digest::document(OBSERVATIONS.as_bytes()).to_string(),
+        "a4bb1cbdda5a21e104a716e48aa29bd3a5b6c55a4e88d050afd14996d5ebd57d"
+    );
+}
+
+#[test]
+fn the_answer_is_durable_before_grading() {
+    let mut f = Fixture::new();
+    let scope = f.reserve();
+    f.db.db
+        .execute_batch(
+            "CREATE TEMP TRIGGER fail_grade BEFORE INSERT ON trial_grades
+        BEGIN SELECT RAISE(ABORT,'test fault'); END;",
+        )
+        .unwrap();
+    assert!(
+        f.db.recorded_trial(&f.request, scope.job, scope.trial)
+            .is_err()
+    );
+    let reopened = Store::open(&f.dir).unwrap();
+    let answer: String = reopened
+        .db
+        .query_row(
+            "SELECT answer FROM trial_outputs WHERE job=?1",
+            [scope.job.to_string()],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(
+        reopened
+            .required(scope, answer.parse().unwrap(), Kind::Patch)
+            .is_ok()
+    );
+    assert_eq!(
+        reopened
+            .db
+            .query_row("SELECT count(*) FROM trial_grades", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+}
