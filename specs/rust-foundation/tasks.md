@@ -21,7 +21,7 @@ Design §§1–3, 7. Get the result reader right before building execution.
   - Make an editable screen map and local, keyboard-driven Chrome walkthrough from the approved ASCII. Use realistic fixtures, visible focus and the same list across review, progress and scores. Include an interrupted run, failed grade, paste and version replacement.
   - **Verify** Open locally in Chrome. Rehearse a blank start, changing count, paste and Vim, comparing two conditions, #43 row 02 against #41, new version and return. Interrupt and recover. A failed judge leaves Result locked and View output available. Check monochrome at 80×24, 40×16 and the 39×15 resize notice.
 
-- [ ] **T02 · Start one Rust application**
+- [x] **T02 · Start one Rust application** · [Verified](verification.md#t02)
   - **Needs** None · **Req** 4.1, 4.6
   - **Files** `Cargo.toml`, `Cargo.lock`, `src/main.rs`, `src/lib.rs`
   - Create a dependency-free entry point and callable core. Reserve the optional `tui` feature. Route help and command errors without opening history. Give a clear install remedy when an interactive launch lacks the renderer.
