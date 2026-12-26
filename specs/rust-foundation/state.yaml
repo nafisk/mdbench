@@ -1,9 +1,9 @@
 feature: rust-foundation
-phase: tasks_review
+phase: implementation
 approved:
   requirements: true
   design: true
-  tasks: false
+  tasks: true
 current_task: null
 history:
   - phase: requirements_review
@@ -68,4 +68,9 @@ history:
       - Map at least nine behavioral inputs per built-in case before isolated verification.
     unresolved: []
     qualification_pending: [native_packaging, external_fixtures, isolated_verification, provider_access, restricted_ci]
+  - phase: tasks_review
+    status: approved
+    date: 2026-12-25
+    reviewed_commit: 9170c86a7bced78007905444954ab93c1f24461a
+    authorization: Implement, verify and merge one PR per task after the breakdown and reviews.
 updated: 2026-12-25
