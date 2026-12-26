@@ -133,7 +133,15 @@ from a benchmark or start an engine to satisfy this check.
 
 The probe checks a synthetic read-only marker, UID and GID, root filesystem,
 loopback-only interfaces, resource limits, a bounded temporary directory,
-forced termination and removal by unique ownership label. See Docker's
+forced termination and removal. It checks the engine and inspects the full
+returned container ID before start, kill and removal. The name, nonce label,
+image and marker source must agree. Start and kill also require the expected
+limits, mounts, namespaces and security settings. A missing create receipt
+or lost ownership stops automatic cleanup. Inspect the named probe on the
+approved engine manually in that case. A label alone never authorizes removal.
+
+Run `python3 -B tests/oci_probe_test.py` for simulated command and failure
+checks without accessing an engine. See Docker's
 [container options](https://docs.docker.com/reference/cli/docker/container/run/),
 [network isolation](https://docs.docker.com/engine/network/drivers/none/) and
 [resource controls](https://docs.docker.com/engine/containers/resource_constraints/).
