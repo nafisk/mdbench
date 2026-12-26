@@ -1061,3 +1061,29 @@ The inert probe now checks the selected engine, full returned ID, unique name, l
 - `python3 -B tests/oci_probe_test.py`
 - `cargo test --locked --offline --no-default-features --test isolation`
 - `cargo fmt --all -- --check`
+
+### T62 follow-up
+
+2026-12-26 · Criteria 4.2, 4.7, 5.1, 5.2, 5.8, 7.3
+
+The scripted client checks the reviewed attempt, stage, client, reservation, inputs and settings before and after each transport read. A grant for a local simulation cannot authorize the exchange. Only execution may attach the skill. Both the alias and pinned fixture require the known resolved revision. Validation must name the selected check. Judging reuses the rating validator to reject missing, duplicate, extra or unsupported criteria and invented quotes. Ten provider tests and the full regression passed, with 233 headless and 248 OpenTUI tests, five explicit CI checks, seven terminal scripts, eight mocked probe tests, formatting and Clippy. The terminal and CLI agreed on 20 answers and 120 checks. This is offline rehearsal evidence only. T65 remains blocked and no real provider was contacted.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --quiet`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `cargo build --locked --offline --no-default-features`
+- `export MDBENCH_HEADLESS="$PWD/target/debug/mdbench-headless"`
+- `cp target/debug/mdbench "$MDBENCH_HEADLESS"`
+- `cargo test --locked --offline --no-default-features --test ci -- --include-ignored`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --quiet`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+- `python3 -B tests/progress.py`
+- `python3 -B tests/comparison.py`
+- `python3 -B tests/authoring.py`
+- `python3 -B tests/imports.py`
+- `python3 -B tests/parity.py`
+- `python3 -B tests/oci_probe_test.py`

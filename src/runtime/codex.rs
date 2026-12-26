@@ -1,9 +1,18 @@
 //! Offline contract for the proposed tool-free client. This module has no
 //! network, process, credential or grant-issuance path.
 use crate::{
-    draft::Custom, evidence::structured, identity::Digest, input, judge::Rating, policy::Stage,
+    draft::Custom,
+    evidence::structured,
+    identity::{ActivityId, Digest},
+    input,
+    judge::Rating,
+    policy::Stage,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+// The only model resolution attested by this scripted transport.
+const FIXTURE_REVISION: &str = "fixture-2026-04-01";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Purpose {
@@ -22,17 +31,83 @@ pub struct Manifest {
     pub public_data: Digest,
 }
 
+/// Only the selected stage's public data is available to the test transport.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Input<'a> {
+    Author {
+        brief: &'a str,
+    },
+    Validate {
+        check: &'a str,
+        sample: &'a str,
+    },
+    Execute {
+        assignment: &'a str,
+    },
+    Judge {
+        criteria: BTreeSet<&'a str>,
+        answer: &'a str,
+    },
+}
+
+#[derive(Serialize)]
 pub struct Review<'a> {
+    pub attempt: ActivityId,
     pub stage: &'a Stage,
     pub revision: &'a str,
-    pub manifest: Manifest,
+    pub common: Digest,
+    pub skill: Option<Digest>,
+    pub input: Input<'a>,
     pub reserved: u64,
+}
+
+impl Review<'_> {
+    /// For comparison with an independently selected, active rehearsal scope.
+    /// This fingerprint cannot issue grants or reserve work.
+    pub fn scope(&self) -> Result<Digest, Block> {
+        let data =
+            crate::store::encode(&("codex-rehearsal/v1", self)).map_err(|_| Block::Client)?;
+        Ok(Digest::document(data.as_bytes()))
+    }
+
+    pub fn manifest(&self) -> Result<Manifest, Block> {
+        if self.skill.is_some() && !matches!(self.input, Input::Execute { .. }) {
+            return Err(Block::Client);
+        }
+        let present = |s: &str| !s.trim().is_empty();
+        let purpose = match &self.input {
+            Input::Author { brief } if present(brief) => Purpose::Author,
+            Input::Validate { check, sample } if present(check) && present(sample) => {
+                Purpose::Validate
+            }
+            Input::Execute { assignment } if present(assignment) => Purpose::Execute,
+            Input::Judge { criteria, answer }
+                if !criteria.is_empty()
+                    && criteria.iter().all(|s| present(s))
+                    && present(answer) =>
+            {
+                Purpose::Judge
+            }
+            _ => return Err(Block::Client),
+        };
+        let data =
+            crate::store::encode(&("provider-input/v1", &self.input)).map_err(|_| Block::Client)?;
+        Ok(Manifest {
+            purpose,
+            common: self.common,
+            skill: self.skill,
+            public_data: Digest::document(data.as_bytes()),
+        })
+    }
 }
 
 /// Events are supplied by the instrumented test transport, never parsed from
 /// the model response. Only the final body can supply an answer.
 pub enum Event<'a> {
     Request {
+        attempt: ActivityId,
+        client: &'a str,
         endpoint: &'a str,
         model: &'a str,
         maximum: u64,
@@ -43,6 +118,7 @@ pub enum Event<'a> {
     Tool,
     Redirect,
     Final {
+        attempt: ActivityId,
         revision: Option<&'a str>,
         charge: u64,
         body: &'a str,
@@ -67,7 +143,7 @@ enum Body {
         ratings: Vec<Rating>,
     },
 }
-fn conforms(purpose: Purpose, text: &str) -> bool {
+fn conforms(reviewed: &Input<'_>, text: &str) -> bool {
     if !structured::unique(text) || input::check_text(text).is_err() {
         return false;
     }
@@ -75,26 +151,29 @@ fn conforms(purpose: Purpose, text: &str) -> bool {
         return false;
     };
     let present = |s: &str| !s.trim().is_empty() && input::check_text(s).is_ok();
-    match (purpose, body) {
-        (Purpose::Author, Body::Author { item }) => {
+    match (reviewed, body) {
+        (Input::Author { .. }, Body::Author { item }) => {
             item.validate().is_ok()
                 && !item.checks.is_empty()
-                && item.checks.iter().all(|s| present(s))
+                && item
+                    .checks
+                    .iter()
+                    .chain(&item.improvements)
+                    .all(|s| present(s))
         }
         (
-            Purpose::Validate,
+            Input::Validate {
+                check: expected, ..
+            },
             Body::Validate {
                 check,
                 observed: _observed,
                 evidence,
             },
-        ) => present(&check) && present(&evidence),
-        (Purpose::Execute, Body::Execute { answer }) => present(&answer),
-        (Purpose::Judge, Body::Judge { ratings }) => {
-            !ratings.is_empty()
-                && ratings
-                    .iter()
-                    .all(|r| present(&r.criterion) && present(&r.reason) && present(&r.quote))
+        ) => check == *expected && present(&evidence),
+        (Input::Execute { .. }, Body::Execute { answer }) => present(&answer),
+        (Input::Judge { criteria, answer }, Body::Judge { ratings }) => {
+            crate::judge::checked_ratings(ratings, criteria, answer).is_some()
         }
         _ => false,
     }
@@ -115,39 +194,47 @@ pub enum Block {
 pub fn rehearse<'a>(
     review: &Review<'_>,
     events: impl IntoIterator<Item = Event<'a>>,
-    mut authorized: impl FnMut() -> bool,
+    mut active_scope: impl FnMut() -> Option<Digest>,
 ) -> Result<(), Block> {
     let stage = review.stage;
-    if !authorized() {
-        return Err(Block::Authority);
-    }
     let cap = stage.max_cost.ok_or(Block::Budget)?;
     if cap > review.reserved || !stage.resources.valid() {
         return Err(Block::Budget);
     }
-    if review.revision.trim().is_empty()
-        || review.revision == stage.model
-        || stage.model.trim().is_empty()
+    if !matches!(stage.model.as_str(), "fixture" | FIXTURE_REVISION)
+        || review.revision != FIXTURE_REVISION
     {
         return Err(Block::Model);
     }
     if stage.agent != "codex-offline"
-        || stage.recipient.trim().is_empty()
-        || (review.manifest.purpose == Purpose::Judge && review.manifest.skill.is_some())
+        || stage.recipient.is_empty()
+        || stage.recipient.chars().any(char::is_whitespace)
+        || input::check_text(&stage.recipient).is_err()
     {
         return Err(Block::Client);
     }
+    let expected = review.manifest()?;
+    let scope = review.scope()?;
+    if active_scope() != Some(scope) {
+        return Err(Block::Authority);
+    }
     let mut stream = events.into_iter();
     let mut next = || {
-        if !authorized() {
+        if active_scope() != Some(scope) {
             return Err(Block::Authority);
         }
-        match stream.next() {
+        let event = stream.next();
+        if active_scope() != Some(scope) {
+            return Err(Block::Authority);
+        }
+        match event {
             Some(Event::Tool | Event::Redirect) => Err(Block::Client),
             other => Ok(other),
         }
     };
     let Some(Event::Request {
+        attempt,
+        client,
         endpoint,
         model,
         maximum,
@@ -158,10 +245,14 @@ pub fn rehearse<'a>(
     else {
         return Err(Block::Sequence);
     };
-    if tools_enabled
+    if attempt != review.attempt {
+        return Err(Block::Sequence);
+    }
+    if client != stage.agent
+        || tools_enabled
         || !ambient_instructions.is_empty()
         || endpoint != stage.recipient
-        || manifest != review.manifest
+        || manifest != expected
     {
         return Err(Block::Client);
     }
@@ -172,6 +263,7 @@ pub fn rehearse<'a>(
         return Err(Block::Budget);
     }
     let Some(Event::Final {
+        attempt,
         revision,
         charge,
         body,
@@ -179,6 +271,9 @@ pub fn rehearse<'a>(
     else {
         return Err(Block::Sequence);
     };
+    if attempt != review.attempt {
+        return Err(Block::Sequence);
+    }
     if revision != Some(review.revision) {
         return Err(Block::Model);
     }
@@ -187,7 +282,7 @@ pub fn rehearse<'a>(
     }
     if body.len() > input::FILE_LIMIT
         || body.len() as u64 > stage.resources.output_bytes
-        || !conforms(manifest.purpose, body)
+        || !conforms(&review.input, body)
     {
         return Err(Block::Schema);
     }
