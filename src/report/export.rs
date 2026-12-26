@@ -73,6 +73,8 @@ pub struct Case {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Trial {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub annotations: BTreeMap<String, String>,
     pub id: Option<String>,
     pub repetition: Option<usize>,
     pub attempts: Vec<Attempt>,
@@ -268,6 +270,7 @@ impl Store {
                     ));
                 }
                 trials.push(Trial {
+                    annotations: BTreeMap::new(),
                     id: Some(trial.trial.to_string()),
                     repetition: Some(trial.repetition),
                     attempts,
@@ -347,6 +350,9 @@ impl Document {
                     inert(t.failure.as_deref().unwrap_or(""))
                 )
                 .unwrap();
+                for (k, v) in &t.annotations {
+                    writeln!(out, "        {}  {}", inert(k), inert(v)).unwrap();
+                }
                 for m in &t.measurements {
                     writeln!(out, "        {}", metric(m)).unwrap();
                 }

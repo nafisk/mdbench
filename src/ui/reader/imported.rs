@@ -69,6 +69,9 @@ pub(super) fn inspect(saved: &Inspection, index: usize) -> Overlay {
         if let Some(reason) = &trial.failure {
             writeln!(body, "{}", inert(reason)).unwrap();
         }
+        for (k, v) in &trial.annotations {
+            writeln!(body, "{}  {}", inert(k), inert(v)).unwrap();
+        }
         for m in &trial.measurements {
             writeln!(body, "\n{}", metric_detail(m)).unwrap();
         }

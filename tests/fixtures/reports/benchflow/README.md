@@ -1,0 +1,9 @@
+# BenchFlow reference records
+
+Source [BenchFlow SkillsBench leaderboard](https://huggingface.co/datasets/benchflow/skillsbench-leaderboard/blob/f104580363a9642563593c475620196ecd36687d/README.md), revision `f104580363a9642563593c475620196ecd36687d`, [Apache 2.0](LICENSE). These are edited extracts of published results. No instructions, trajectories or generated documents are included.
+
+- [Selected runs](https://huggingface.co/datasets/benchflow/skillsbench-leaderboard/resolve/f104580363a9642563593c475620196ecd36687d/analysis/skillsbench/v1.1/official-selected/selected_runs.jsonl) lines 693–695, original SHA-256 `54dbaff8fd8aae8a191dd734bcf8e9c8d088fb38d92e94088cc5453fd429205e`. The extract keeps all three offer-letter trial IDs and reported values for this run. File paths, overlays and references were removed.
+- [First trial](https://huggingface.co/datasets/benchflow/skillsbench-leaderboard/raw/f104580363a9642563593c475620196ecd36687d/submissions/skillsbench/v1.1/openhands-with-skills__gemini-3.5-flash/2026-06-04__23-35-24-maxeffort/offer-letter-generator__164f1ad3/result.json), original SHA-256 `525e0b20ee5adffdbaa802d07f61667075b3d1bf9a0baa961579e0c65f22e28c`. The extract retains identifiers, rewards, model and skill mode, categories, usage and timing. Other metadata was removed.
+- [Raw result schema](https://huggingface.co/datasets/benchflow/skillsbench-leaderboard/raw/f104580363a9642563593c475620196ecd36687d/schemas/result.schema.json), SHA-256 `c40f5ef8d5fc662fafa96916ca911d1b8c4ad2196e71a299bc15253d6d4d47ad`. The CLI names the profile by this digest prefix because the individual result has no self-declared schema version.
+
+The [design reference](https://github.com/benchflow-ai/skillsbench/blob/c4fd665ad7221c9071263668fd77adf6ad3703d7/tasks/offer-letter-generator/verifier/test_outputs.py) checks a document. The report omits the exact task revision. The reader keeps it unknown.

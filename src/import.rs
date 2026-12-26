@@ -1,4 +1,6 @@
 //! Inert report readers. A parsed claim is distinct from an independently checked value.
+pub mod benchflow;
+mod external;
 mod saved;
 use crate::{
     draft::Label,
@@ -95,6 +97,14 @@ fn membership(doc: &Document, reasons: &mut BTreeSet<String>) -> Result<()> {
         let mut trials = BTreeSet::new();
         let mut repetitions = BTreeSet::new();
         for trial in &case.trials {
+            if trial.annotations.keys().any(|k| {
+                !matches!(
+                    k.as_str(),
+                    "passed" | "fail_mode" | "audit_action" | "audit_category" | "audit_verdict"
+                )
+            }) {
+                return Err(invalid());
+            }
             insert_id(&mut trials, trial.id.as_deref(), reasons)?;
             if let Some(rep) = trial.repetition {
                 if !repetitions.insert(rep) {

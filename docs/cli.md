@@ -394,3 +394,19 @@ From a saved results list, press P to see calibration history and preview a pilo
 Cancel is selected initially. Scroll through the workload and approval, then use
 Tab and Enter to authorize it. The pilot opens on its findings after completion.
 P on a saved pilot reopens the counts. Inside a test, P still opens the prior answer.
+
+## BenchFlow results
+
+```sh
+mdbench import selected.jsonl --format benchflow-selected-v1.1
+mdbench import result.json --format benchflow-c40f5ef8
+```
+
+The first profile reads one agent group and run from the SkillsBench v1.1
+selected-trial dataset. The second reads one raw trial under the pinned
+[BenchFlow result schema](../tests/fixtures/reports/benchflow/README.md).
+The profile names identify which shape to validate. The raw file lacks a
+self-reported version. Neither file establishes the task revision or a full
+benchmark total. Unknown numeric rewards retain their names and values without
+a preference. Results stay read-only. A text response cannot substitute for
+the offer-letter task's required DOCX file.

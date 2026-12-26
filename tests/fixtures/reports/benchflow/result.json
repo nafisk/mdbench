@@ -1,0 +1,38 @@
+{
+  "task_name": "offer-letter-generator",
+  "rollout_name": "offer-letter-generator__164f1ad3",
+  "rewards": {
+    "reward": 1.0
+  },
+  "model": "gemini-3.5-flash",
+  "skill_mode": "with-skill",
+  "agent": "openhands",
+  "timing": {
+    "environment_setup": 5.3,
+    "agent_setup": 28.5,
+    "agent_execution": 129.6,
+    "verifier": 37.0,
+    "total": 291.8
+  },
+  "error_category": null,
+  "verifier_error_category": null,
+  "agent_result": {
+    "n_tool_calls": 22,
+    "n_skill_invocations": 1,
+    "n_prompts": 1,
+    "n_input_tokens": 1027906,
+    "n_output_tokens": 21511,
+    "n_cache_read_tokens": 431243,
+    "n_cache_creation_tokens": 0,
+    "total_tokens": 618174,
+    "cost_usd": 0.50641545,
+    "usage_source": "provider_response",
+    "price_source": "litellm"
+  },
+  "final_metrics": {
+    "total_prompt_tokens": 1027906,
+    "total_completion_tokens": 21511,
+    "total_cached_tokens": 431243,
+    "total_cost_usd": 0.50641545
+  }
+}
