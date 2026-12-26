@@ -518,3 +518,18 @@ fn planned_pair_freezes_twenty_handoffs_and_an_independent_launch_is_historical(
     assert!(across["data"]["group"].is_null());
     assert_eq!(r.count("dispatch_log"), 40);
 }
+
+#[cfg(feature = "tui")]
+#[test]
+fn read_history_and_public_sources_in_a_real_terminal_without_another_launch() {
+    let run = Run::new(false, 1048576, "2");
+    run.home.json(&run.args(), "", 0);
+    let before = run.count("stage_attempts");
+    let status = std::process::Command::new("python3")
+        .args(["tests/terminal.py", env!("CARGO_BIN_EXE_mdbench")])
+        .arg(run.home.0.join("history"))
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(run.count("stage_attempts"), before);
+}

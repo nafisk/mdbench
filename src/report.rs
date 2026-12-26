@@ -114,6 +114,13 @@ fn escape_format(value: &str) -> String {
     result
 }
 
+/// Encode control and formatting characters in a single terminal row.
+pub fn terminal_line(value: &str) -> String {
+    escape_format(value)
+        .replace('\n', "\\n")
+        .replace('\t', "    ")
+}
+
 /// Quote the entire supplied field, keeping trusted labels outside it.
 pub fn inert(value: &str) -> String {
     escape_format(&serde_json::to_string(value).expect("strings are JSON values"))
