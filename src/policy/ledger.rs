@@ -142,7 +142,7 @@ impl Store {
             .db
             .query_row(
                 "SELECT plan,expires,revoked,ceiling,
-                principal=?2 AND CASE ?3 WHEN 'execution' THEN execution ELSE judging END
+                principal=?2 AND CASE ?3 WHEN 'execution' THEN execution WHEN 'judging' THEN judging ELSE 0 END
              FROM stage_grants WHERE id=?1 AND partition=?4",
                 params![
                     request.grant.to_string(),

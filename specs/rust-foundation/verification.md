@@ -693,3 +693,15 @@ Versioned authoring instructions and pinned the generator, settings and policy i
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Structural checks detect exact excerpts and normalized overlap. Semantic correctness still needs control validation and author review.
+
+## T44
+
+Generate recoverable draft slots · 2026-12-26 · Criteria 1.6, 3.1, 3.6, 5.4, 5.8, 5.10
+
+Added recoverable slots and a recorded authoring adapter. The existing review, grant, request, coordinator and authority records now cover draft batches. Each item commits against its own version. A late result cannot replace a user edit, and proposed checks stay separate until accepted. The full locked offline suite and Clippy passed. Recovery reopened six saved items with four seeded validation records, published just the missing four, and created no evaluation. Other tests cover held claims, revocation, quarantine, duplicate delivery and grant scope.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** The initial offline author uses the ten pinned CLI recordings. Recovery tests seed prior validation metadata independently of the control validator. Receipt reconciliation is local only.

@@ -78,7 +78,7 @@ pub struct Custom {
     pub improvements: Vec<String>,
 }
 impl Custom {
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         if self.assignment.trim().is_empty() || self.setup.trim().is_empty() {
             return Err(Error::InvalidEdit);
         }

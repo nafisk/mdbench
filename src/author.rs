@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_normalization::UnicodeNormalization;
 
+mod jobs;
+mod recorded;
+pub use jobs::{AuthorDraft, AuthorPlan, Slot, Task};
+
 pub const INSTRUCTIONS: &str = include_str!("../policies/authoring.md");
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

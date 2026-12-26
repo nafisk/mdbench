@@ -297,7 +297,7 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
   - Capture generator, settings and policy revisions for creation, extension and repair. Require a real deliverable, three relevant sources, three interacting rules, a resolvable conflict, boundary and preserved behavior. Flag shortcuts and renamed duplicates. Preserve skill-informed provenance outside validation inputs.
   - **Verify** Review a code starter and a conflicting writing brief. Reject example copying, three decorative sources and renamed variants. Keep withheld materials outside the assignment.
 
-- [ ] **T44 · Generate recoverable draft slots**
+- [x] **T44 · Generate recoverable draft slots** · [Verified](verification.md#t44)
   - **Needs** T28, T43 · **Req** 1.6, 3.1, 3.6, 5.4, 5.8, 5.10
   - **Files** `src/author.rs`, `src/recovery.rs`
   - Run authorized recorded authoring through the shared job ledger. Reserve stable slots before batches, save items independently, track validation and reject late writes to revised items. Include check proposals in authoring scope.

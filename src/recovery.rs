@@ -153,7 +153,7 @@ pub(crate) fn migration_locks(tx: &Transaction<'_>) -> store::Result<Vec<File>> 
 }
 
 impl Store {
-    pub(super) fn register_owner(
+    pub(crate) fn register_owner(
         &self,
         tx: &Transaction<'_>,
         plan: Digest,
@@ -174,7 +174,7 @@ impl Store {
         Ok(lock)
     }
 
-    pub(super) fn abandoned_lock(
+    pub(crate) fn abandoned_lock(
         &self,
         request: Digest,
         plan: Digest,

@@ -54,10 +54,10 @@ impl From<ledger::Error> for Problem {
 fn activity() -> Result<ActivityId> {
     ActivityId::new().map_err(|_| Problem::failed("Could not allocate an ID."))
 }
-fn principal() -> i64 {
+pub(crate) fn principal() -> i64 {
     i64::from(rustix::process::geteuid().as_raw())
 }
-fn request_id(key: &str) -> Result<Digest> {
+pub(crate) fn request_id(key: &str) -> Result<Digest> {
     if key.is_empty()
         || key.len() > 128
         || !key
@@ -136,6 +136,7 @@ impl Store {
             .collect::<store::Result<Vec<_>>>()?;
         let plan = plan.parse().map_err(|_| store::Error::Corrupt)?;
         if runs.is_empty()
+            && self.author_plan(plan)?.is_none()
             && let Some(spec) = self.review(plan)?.regrade
         {
             runs.push(spec.run)
