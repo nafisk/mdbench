@@ -21,10 +21,20 @@ pub(super) fn operator_document(path: &str) -> Result<String> {
     use std::os::unix::fs::MetadataExt;
     let cwd = env::current_dir().map_err(|_| denied())?;
     let inputs = input_root()?;
-    Root::open(&inputs).map_err(|_| denied())?;
+    // macOS may accept another spelling for a directory. Compare the
+    // opened identities as well as the literal paths before reading policy.
+    let identity = |p: &Path| {
+        Root::open(p)
+            .and_then(|r| r.identity())
+            .map_err(|_| denied())
+    };
+    let protected = [identity(&inputs)?, identity(&cwd)?];
     for dir in path.ancestors().skip(1) {
         let info = dir.symlink_metadata().map_err(|_| denied())?;
-        if !info.is_dir() || (info.mode() & 0o022 != 0 && info.mode() & 0o1000 == 0) {
+        if !info.is_dir()
+            || (info.mode() & 0o022 != 0 && info.mode() & 0o1000 == 0)
+            || (dir.parent().is_some() && protected.contains(&identity(dir)?))
+        {
             return Err(denied());
         }
     }

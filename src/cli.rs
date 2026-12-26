@@ -123,6 +123,12 @@ impl From<review::Error> for Problem {
 }
 
 fn history_path() -> Result<PathBuf> {
+    if crate::policy::grant::untrusted_job() {
+        return Err(Problem::invalid(
+            "restricted_job",
+            "Direct CI access to local history is disabled. Use a separate trusted operator context.",
+        ));
+    }
     let path = env::var_os("MDBENCH_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".mdbench")))

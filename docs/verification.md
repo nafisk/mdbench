@@ -156,3 +156,30 @@ authorization is needed for credentials and instrumented endpoints. After
 those probes, a separately approved bounded pair would still need receipts
 for resolved model, instruction delivery, observed use or unknown, actual
 usage and reconciled charges. No live pair has run.
+
+## Restricted process rehearsal
+
+The macOS test is opt-in because it uses the local
+[sandbox-exec utility](https://man.freebsd.org/cgi/man.cgi?manpath=macOS+27.0&query=sandbox-exec&sektion=1)
+with a fixed [test profile](../tests/fixtures/restricted.sb). Run only on
+the trusted test Mac. The test creates its own disposable policy and history.
+
+```sh
+cargo test --locked --offline --no-default-features --test ci -- --include-ignored
+```
+
+The tested context was macOS 27.2.1 on arm64, Darwin 27.2.0. Profile SHA-256
+`eacbb8ef12419063218057589f0a99189c52bd6ef514a4094e07e49f5ed5a885`.
+A restricted, fixed producer with a cleared environment attempted writes
+to its disposable policy, new policy file, ledger, WAL and authority marker.
+The test also attempted to remove the marker and database in that context.
+The operator selected the plan, grant and idempotency key. The only accepted
+input was a versioned JSON object naming that same plan, at most 256 bytes.
+The producer had a five-second deadline. Repeating the request yielded the
+same IDs and one dispatch. Other tests reject a second installation's grant
+and a copy of both the original database and authority file.
+
+This evidence applies to the local test only. Environment markers do not
+prove separation. A second independent host and an externally enforced
+allowance partition remain unverified. There is no production job endpoint,
+shared budget, or live CI authorization.

@@ -1,0 +1,7 @@
+(version 1)
+(deny default)
+(allow process-exec (literal "/bin/bash") (literal "/bin/rm"))
+(allow sysctl-read)
+(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/bin")
+    (subpath "/dev") (subpath "/private/var/db") (literal "/"))
+(allow file-map-executable)

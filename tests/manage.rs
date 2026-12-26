@@ -266,3 +266,27 @@ fn a_symlink_input_root_cannot_reclassify_a_notice() {
         .unwrap();
     assert_eq!(denied.status.code(), Some(2));
 }
+
+#[test]
+fn case_aliases_cannot_promote_a_notice_from_an_input_tree() {
+    let home = Home::new();
+    let inputs = Home::new();
+    local(&home);
+    let pack = home.json(&["pack", "add", "local"], "", 0);
+    let file = notice(&inputs, &pack["data"]["cases"][1]["revision"]);
+    let alias = inputs
+        .0
+        .with_file_name(inputs.0.file_name().unwrap().to_ascii_uppercase());
+    if !alias.is_dir() {
+        return;
+    } // case-sensitive filesystem
+    let result = home
+        .command()
+        .env("MDBENCH_INPUT_ROOT", alias)
+        .args(["pack", "retire", "--file", &file, "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    let result: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert!(result["errors"].to_string().contains("operator"));
+}

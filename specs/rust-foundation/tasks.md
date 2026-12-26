@@ -437,7 +437,7 @@ Design §§6, 8–9. No live profile is selectable until its own evidence is com
   - After separate approval for the runtime, credentials and provider access, test the packaged client and approved transport against instrumented endpoints. Prove enforcement of the offline contract. Keep credentials away from candidates.
   - **Verify** Require successful isolation and cost probes, then obtain explicit approval for one bounded real pair. Record the resolved model, delivery, use or unknown and reconciled charges. Leave live support blocked if any guarantee fails.
 
-- [ ] **T66 · Qualify restricted CI separately**
+- [ ] **T66 · Qualify restricted CI separately** · [Offline checks, qualification blocked](verification.md#t66)
   - **Needs** T23, T27 · **Req** 4.6, 4.8, 5.1, 5.8
   - **Files** `src/policy.rs`, `src/cli.rs`, `tests/ci.rs`
   - Let a trusted launcher consume bounded request data from a restricted job. Keep policy, grants and ledger beyond the job’s write access. Record the protection context that was verified.
