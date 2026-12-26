@@ -146,15 +146,8 @@ fn capture(path: &str) -> Result<Skill> {
 
 fn builtin() -> Result<Pack> {
     let root = Root::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("packs/cli-maintenance"))?;
-    let pack = Pack::load(
-        &root,
-        Some(
-            "f5ab9575616fd68b3f5470e02e7be292057da502f97f6c94ee355c989488ec54"
-                .parse()
-                .expect("bundled revision"),
-        ),
-    )
-    .map_err(|_| Problem::failed("Restore the bundled CLI maintenance pack."))?;
+    let pack = Pack::load(&root, Some(crate::runtime::bundled_revision()))
+        .map_err(|_| Problem::failed("Restore the bundled CLI maintenance pack."))?;
     if pack.manifest().source != BUILTIN {
         return Err(Problem::failed("Check the bundled pack identity."));
     }

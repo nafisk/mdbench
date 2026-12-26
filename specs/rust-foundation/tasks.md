@@ -149,7 +149,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Define the safe capture boundary before the first answer is saved. Bind audience, kind, length, digest, completeness, job and trial. Redact before retention. Restrict derived reasons, local views and required evidence.
   - **Verify** Capture synthetic secrets, hidden inputs and an oversized patch. A display excerpt can still refer to complete evidence. Missing, changed or truncated required evidence blocks grading. Inspect stored bytes and local views.
 
-- [ ] **T22 · Execute one recorded trial**
+- [x] **T22 · Execute one recorded trial** · [Verified](verification.md#t22)
   - **Needs** T05, T20, T21 · **Req** 4.3, 4.7, 5.2, 5.6, 5.7, 6.2
   - **Files** `src/runtime.rs`, `src/verify.rs`, `tests/fixtures/recorded`
   - Use an explicitly offline runner to return a bounded recorded deliverable in a fresh context. Check only declared typed values and fixture assertions locally. Separate private checks from inputs. Reject secrets before saving. Persist answer, evidence and outcome in stage order. Never execute fixture code. Mark recorded inputs, verifier observations and results as simulated.

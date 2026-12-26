@@ -1,0 +1,269 @@
+//! The offline adapter receives one owned input projection. Its answer is inert text.
+use crate::{
+    evidence::{self, Artifact, Kind, Scope, State},
+    identity::{ActivityId, Digest},
+    input::Root,
+    pack::Pack,
+    plan::Condition,
+    policy::ledger::{self, Phase, Request},
+    store::{self, Store},
+    verify::{self, Grade, Observations},
+};
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+const ANSWERS: &str = include_str!("../tests/fixtures/recorded/answers.json");
+const OBSERVATIONS: &str = include_str!("../tests/fixtures/recorded/observations.json");
+pub(crate) fn bundled_revision() -> Digest {
+    "f5ab9575616fd68b3f5470e02e7be292057da502f97f6c94ee355c989488ec54"
+        .parse()
+        .expect("bundled revision")
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Error {
+    Store(store::Error),
+    Admission(ledger::Error),
+    Evidence(evidence::Error),
+    Unsupported,
+    Stale,
+}
+type Result<T> = std::result::Result<T, Error>;
+impl From<store::Error> for Error {
+    fn from(e: store::Error) -> Self {
+        Self::Store(e)
+    }
+}
+impl From<rusqlite::Error> for Error {
+    fn from(e: rusqlite::Error) -> Self {
+        Self::Store(e.into())
+    }
+}
+impl From<ledger::Error> for Error {
+    fn from(e: ledger::Error) -> Self {
+        Self::Admission(e)
+    }
+}
+impl From<evidence::Error> for Error {
+    fn from(e: evidence::Error) -> Self {
+        Self::Evidence(e)
+    }
+}
+
+#[derive(Serialize)]
+struct Context {
+    simulated: bool,
+    case: String,
+    inputs: BTreeMap<String, String>,
+    instructions: BTreeMap<String, String>,
+}
+
+impl Context {
+    fn digest(&self) -> Digest {
+        let files = |values: &BTreeMap<String, String>| {
+            Digest::record(
+                "files",
+                &values
+                    .iter()
+                    .map(|(name, body)| (name.clone(), Digest::bytes(body.as_bytes())))
+                    .collect(),
+            )
+        };
+        Digest::record(
+            "simulated-input/v1",
+            &BTreeMap::from([
+                ("case".into(), Digest::text(&self.case)),
+                ("inputs".into(), files(&self.inputs)),
+                ("instructions".into(), files(&self.instructions)),
+            ]),
+        )
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Outcome {
+    pub simulated: bool,
+    pub scope: Scope,
+    pub answer: Digest,
+    pub evidence: Option<Digest>,
+    pub capture: State,
+    pub grade: Option<Grade>,
+}
+
+fn fixture<T: serde::de::DeserializeOwned>(data: &str, case: &str) -> Result<T> {
+    let entries: serde_json::Value = serde_json::from_str(data).map_err(|_| Error::Unsupported)?;
+    serde_json::from_value(entries.get(case).ok_or(Error::Unsupported)?.clone())
+        .map_err(|_| Error::Unsupported)
+}
+
+fn assess(pack: &Pack, case_id: &str, observations: &Observations) -> Result<Grade> {
+    let case = pack
+        .manifest()
+        .cases
+        .iter()
+        .find(|c| c.id == case_id)
+        .ok_or(Error::Unsupported)?;
+    let controls = pack.recording(case_id).map_err(|_| Error::Unsupported)?;
+    verify::recorded(case, &controls, observations).ok_or(Error::Unsupported)
+}
+
+impl Store {
+    fn context(
+        &self,
+        request: &Request,
+        revision: Digest,
+        condition: Condition,
+        local: Option<&Root>,
+    ) -> Result<Context> {
+        let instructions = match condition {
+            Condition::Skill(_) => self
+                .reviewed_files(request.plan)
+                .map_err(|_| Error::Stale)?,
+            Condition::WithoutSkill => BTreeMap::new(),
+        };
+        let inputs = self.pinned_case(revision, &request.case, local)?;
+        Ok(Context {
+            simulated: true,
+            case: request.case.clone(),
+            inputs,
+            instructions,
+        })
+    }
+
+    pub fn recorded_trial(
+        &mut self,
+        request: &Request,
+        job: ActivityId,
+        trial: ActivityId,
+    ) -> Result<Outcome> {
+        self.play(request, Scope { job, trial }, ANSWERS, OBSERVATIONS)
+    }
+
+    fn play(
+        &mut self,
+        request: &Request,
+        scope: Scope,
+        answers: &str,
+        observations: &str,
+    ) -> Result<Outcome> {
+        let tx = self.immediate()?;
+        let review = self.authorize_stage(request, None, ledger::now()?)?;
+        let candidate = &review.candidate;
+        let revision = candidate.source().revision;
+        let stage = &review.settings.execution;
+        if request.phase != Phase::Execution
+            || !candidate.simulated()
+            || revision != bundled_revision()
+            || stage.recipient != "local"
+            || stage.agent != "recorded-v1"
+            || stage.model != "simulation-v1"
+            || stage.max_cost != Some(0)
+            || review.settings.judge.is_some()
+            || !review.settings.privileges.is_empty()
+        {
+            return Err(Error::Unsupported);
+        }
+        let condition = candidate.conditions()[request.condition];
+        let context = self.context(request, revision, condition, None)?;
+        let input = context.digest();
+        let limit =
+            usize::try_from(stage.resources.output_bytes).map_err(|_| Error::Unsupported)?;
+        let job = scope.job.to_string();
+        let changed = tx.execute(
+            "UPDATE stage_attempts SET state='sent'
+             WHERE id=?1 AND owner=?2 AND request_key=?3 AND grant_id=?4 AND run_id=?5
+               AND case_id=?6 AND repetition=?7 AND stage='execution' AND state='reserved'
+               AND EXISTS(SELECT 1 FROM run_bindings WHERE run_id=?5 AND plan=?8 AND condition=?9)",
+            params![
+                job,
+                request.owner.to_string(),
+                request.key.to_string(),
+                request.grant.to_string(),
+                request.run.to_string(),
+                request.case,
+                request.repetition as i64,
+                request.plan.to_string(),
+                request.condition as i64
+            ],
+        )?;
+        if changed != 1 {
+            return Err(Error::Stale);
+        }
+        tx.commit()?;
+
+        // The sample answer has no access to verification inputs or other trials.
+        let answer = fixture::<String>(answers, &context.case).ok();
+        let artifact = Artifact::patch(scope, answer.as_deref(), limit);
+        drop(context);
+        let tx = self.write()?;
+        let answer_id = evidence::save(&tx, &artifact)?;
+        tx.execute(
+            "INSERT INTO trial_outputs VALUES(?1,?2,?3,?4,1)",
+            params![
+                job,
+                scope.trial.to_string(),
+                input.to_string(),
+                answer_id.to_string()
+            ],
+        )?;
+        tx.commit()?;
+
+        let mut outcome = Outcome {
+            simulated: true,
+            scope,
+            answer: answer_id,
+            evidence: None,
+            capture: artifact.state(),
+            grade: None,
+        };
+        if artifact.state() == State::Complete {
+            let saved = self.required(scope, answer_id, Kind::Patch)?;
+            let approved = fixture::<String>(ANSWERS, &request.case)?;
+            if saved == approved {
+                let pack = self.pinned_pack(revision, None)?;
+                if let Ok(values) = fixture::<Observations>(observations, &request.case) {
+                    outcome.grade = assess(&pack, &request.case, &values).ok();
+                }
+            }
+        }
+        let tx = self.write()?;
+        if let Some(grade) = &outcome.grade {
+            let observation = Artifact::observation(scope, &store::encode(grade)?, limit);
+            if observation.state() == State::Complete {
+                outcome.evidence = Some(evidence::save(&tx, &observation)?);
+            } else {
+                outcome.grade = None;
+            }
+        }
+        let document = store::encode(&outcome)?;
+        let digest = Digest::document(document.as_bytes());
+        tx.execute(
+            "INSERT INTO trial_grades VALUES(?1,?2,?3,?4)",
+            params![
+                job,
+                outcome.evidence.map(|id| id.to_string()),
+                document,
+                digest.to_string()
+            ],
+        )?;
+        let state = if outcome.grade.is_some() {
+            "completed"
+        } else {
+            "failed"
+        };
+        if tx.execute(
+            "UPDATE stage_attempts SET state=?1,charged=0 WHERE id=?2 AND state='sent'",
+            params![state, job],
+        )? != 1
+        {
+            return Err(Error::Stale);
+        }
+        tx.commit()?;
+        Ok(outcome)
+    }
+}
+
+#[cfg(test)]
+mod tests;

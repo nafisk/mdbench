@@ -309,3 +309,16 @@ Bound evidence to job, trial, type, audience, byte count, digest and completenes
 - `cargo test --offline --locked --test artifacts`
 
 **Limitations** Unsafe or oversized content is discarded in full. The secret filter recognizes common patterns and structured responses but cannot identify every possible sensitive string. Public failure summaries are limited to approved phrases.
+
+## T22
+
+Execute one recorded trial · 2026-12-26 · Criteria 4.3, 4.7, 5.2, 5.6, 5.7, 6.2
+
+Added an offline recorded runner and typed fixture comparisons with reviewer evidence, per-check points and durable answer capture ahead of grading. All 91 tests passed. Checked all ten sample answers, private input isolation, two distinct conditions, no judge attempts or charges, a scored zero, missing and redacted answers, an incomplete verifier observation and recovery after an injected grading failure.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib runtime::tests`
+
+**Limitations** The current adapter is pinned to the bundled release. Authored sample patches and observations simulate the pipeline, use the same samples in both conditions and cannot measure skill quality. No fixtures were executed and no providers were contacted.

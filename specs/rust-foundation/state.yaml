@@ -4,7 +4,7 @@ approved:
   requirements: true
   design: true
   tasks: true
-current_task: T21
+current_task: T22
 history:
   - phase: requirements_review
     status: revised
@@ -188,4 +188,9 @@ history:
     date: 2026-12-26
     status: verified
     evidence: "verification.md#t21"
+  - phase: implementation
+    task: T22
+    date: 2026-12-26
+    status: verified
+    evidence: "verification.md#t22"
 updated: 2026-12-26
