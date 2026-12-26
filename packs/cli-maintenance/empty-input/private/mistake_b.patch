@@ -1,0 +1,12 @@
+--- a/filter.py
++++ b/filter.py
+@@ -6,7 +6,7 @@
+             continue
+         if len(rows) == job["limit"]:
+-            return {"overflow": number}
++            return {"overflow": len(rows) + 1}
+         rows.append(raw)
+-    if not job["lines"] and job["required"]:
++    if not rows and job["required"]:
+         return {"error": "empty"}
+     return rows

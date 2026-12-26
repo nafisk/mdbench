@@ -1,0 +1,21 @@
+--- a/filter.py
++++ b/filter.py
+@@ -1,12 +1,8 @@
+ def select(job):
+-    rows = []
+-    for number, raw in enumerate(job["lines"], 1):
+-        text = raw.strip(" \t")
+-        if not text or text.startswith("#"):
+-            continue
+-        if len(rows) == job["limit"]:
+-            return {"overflow": number}
+-        rows.append(raw)
+-    if not job["lines"] and job["required"]:
++    found = [(n, s) for n, s in enumerate(job["lines"], 1)
++             if s.lstrip(" \t") and not s.lstrip(" \t").startswith("#")]
++    if len(found) > job["limit"]:
++        return {"overflow": found[job["limit"]][0]}
++    if job["required"] and not found:
+         return {"error": "empty"}
+-    return rows
++    return [line for _, line in found]

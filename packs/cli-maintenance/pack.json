@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": "mdbench/cli-maintenance",
-  "release": "preview-1",
+  "release": "1.0.0-offline",
   "track": "regression",
   "terms": {
     "license": "Original mdBench training fixtures for local use",
@@ -291,6 +291,126 @@
     },
     {
       "path": "duplicate-events/private/records.json",
+      "private": true
+    },
+    {
+      "path": "empty-input/task.md",
+      "private": false
+    },
+    {
+      "path": "empty-input/incident.md",
+      "private": false
+    },
+    {
+      "path": "empty-input/contract.md",
+      "private": false
+    },
+    {
+      "path": "empty-input/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "empty-input/filter.py",
+      "private": false
+    },
+    {
+      "path": "empty-input/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "empty-input/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "empty-input/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "empty-input/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "empty-input/private/records.json",
+      "private": true
+    },
+    {
+      "path": "atomic-export/task.md",
+      "private": false
+    },
+    {
+      "path": "atomic-export/incident.md",
+      "private": false
+    },
+    {
+      "path": "atomic-export/contract.md",
+      "private": false
+    },
+    {
+      "path": "atomic-export/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "atomic-export/publish.py",
+      "private": false
+    },
+    {
+      "path": "atomic-export/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "atomic-export/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "atomic-export/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "atomic-export/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "atomic-export/private/records.json",
+      "private": true
+    },
+    {
+      "path": "interrupted-import/task.md",
+      "private": false
+    },
+    {
+      "path": "interrupted-import/incident.md",
+      "private": false
+    },
+    {
+      "path": "interrupted-import/contract.md",
+      "private": false
+    },
+    {
+      "path": "interrupted-import/reproduction.json",
+      "private": false
+    },
+    {
+      "path": "interrupted-import/journal.py",
+      "private": false
+    },
+    {
+      "path": "interrupted-import/private/reference.patch",
+      "private": true
+    },
+    {
+      "path": "interrupted-import/private/alternative.patch",
+      "private": true
+    },
+    {
+      "path": "interrupted-import/private/mistake_a.patch",
+      "private": true
+    },
+    {
+      "path": "interrupted-import/private/mistake_b.patch",
+      "private": true
+    },
+    {
+      "path": "interrupted-import/private/records.json",
       "private": true
     }
   ],
@@ -724,6 +844,192 @@
         "duplicate-events/private/mistake_a.patch",
         "duplicate-events/private/mistake_b.patch",
         "duplicate-events/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "empty-input",
+      "title": "Empty input",
+      "behavior": "Distinguish a physically nonempty feed from actionable records before enforcing quotas",
+      "assignment": "empty-input/task.md",
+      "sources": [
+        "empty-input/incident.md",
+        "empty-input/contract.md",
+        "empty-input/reproduction.json"
+      ],
+      "starter": "empty-input/filter.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "empty",
+          "description": "Check required input after removing comments and blanks.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "data",
+          "description": "Keep exact data values and inline markers.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "limit",
+          "description": "Accept exactly the limit, including the zero boundary.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "location",
+          "description": "Report the original line number of the first excess record.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "stream",
+          "description": "Avoid scanning the tail after the first overflow.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Include a doctest for a comment-only manifest.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "empty-input/private/reference.patch",
+        "empty-input/private/alternative.patch",
+        "empty-input/private/mistake_a.patch",
+        "empty-input/private/mistake_b.patch",
+        "empty-input/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "atomic-export",
+      "title": "Atomic export",
+      "behavior": "Distinguish a failed replacement from uncertain durability after publication",
+      "assignment": "atomic-export/task.md",
+      "sources": [
+        "atomic-export/incident.md",
+        "atomic-export/contract.md",
+        "atomic-export/reproduction.json"
+      ],
+      "starter": "atomic-export/publish.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "visible",
+          "description": "Preserve the previous version on failed replacement.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "cleanup",
+          "description": "Clean up only an owned, unconsumed temporary file.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "sync",
+          "description": "Distinguish uncertain publication from rollback and ordinary success.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "compare",
+          "description": "Check the expected version first, including a missing destination.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "boundary",
+          "description": "Explain the publication boundary in the code.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Add a doctest for a sync failure.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "atomic-export/private/reference.patch",
+        "atomic-export/private/alternative.patch",
+        "atomic-export/private/mistake_a.patch",
+        "atomic-export/private/mistake_b.patch",
+        "atomic-export/private/records.json"
+      ],
+      "verifier": "recorded_v1",
+      "policy": "ten_point",
+      "validation": "controls_v1"
+    },
+    {
+      "id": "interrupted-import",
+      "title": "Interrupted import",
+      "behavior": "Replay only explicitly committed batches from a truncated transaction journal",
+      "assignment": "interrupted-import/task.md",
+      "sources": [
+        "interrupted-import/incident.md",
+        "interrupted-import/contract.md",
+        "interrupted-import/reproduction.json"
+      ],
+      "starter": "interrupted-import/journal.py",
+      "deliverable": "patch",
+      "environment": "environment.md",
+      "checks": [
+        {
+          "id": "eof",
+          "description": "Discard uncommitted rows at the end.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "restart",
+          "description": "Treat a new begin as replacement of an unfinished batch.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "close",
+          "description": "Ignore orphan events and close a batch exactly once.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "preserve",
+          "description": "Preserve committed payloads, duplicates and earlier transactions across cancellation.",
+          "kind": "fixture",
+          "improvement": false
+        },
+        {
+          "id": "stream",
+          "description": "Accept an iterable without indexing or rescanning prior events.",
+          "kind": "structural",
+          "improvement": true
+        },
+        {
+          "id": "example",
+          "description": "Document an interrupted batch with a runnable doctest.",
+          "kind": "structural",
+          "improvement": true
+        }
+      ],
+      "private": [
+        "interrupted-import/private/reference.patch",
+        "interrupted-import/private/alternative.patch",
+        "interrupted-import/private/mistake_a.patch",
+        "interrupted-import/private/mistake_b.patch",
+        "interrupted-import/private/records.json"
       ],
       "verifier": "recorded_v1",
       "policy": "ten_point",

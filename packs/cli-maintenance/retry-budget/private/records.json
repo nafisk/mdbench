@@ -178,6 +178,22 @@
         "time_left": 10
       },
       "expected": "retry"
+    },
+    {
+      "id": "over-cap",
+      "category": "unseen",
+      "check": "attempts",
+      "input": {
+        "status": 503,
+        "attempts": 4,
+        "limit": 3,
+        "balance": 7,
+        "held": 3,
+        "cost": 5,
+        "delay": 2,
+        "time_left": 10
+      },
+      "expected": "exhausted"
     }
   ],
   "controls": [

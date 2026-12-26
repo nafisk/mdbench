@@ -1,0 +1,14 @@
+--- a/journal.py
++++ b/journal.py
+@@ -4,5 +4,5 @@
+     for event in events:
+         if event == "begin":
+-            staged = []
++            staged = staged or []
+         elif event == "cancel":
+             staged = None
+@@ -13,3 +13,3 @@
+         elif staged is not None:
+             staged.append(event[0])
+-    return saved + (staged or [])
++    return saved
