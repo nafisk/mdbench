@@ -1,6 +1,7 @@
 //! Explicit operation and disclosure bounds. A review ID by itself grants nothing.
 pub mod grant;
 pub mod ledger;
+pub mod settlement;
 use crate::{identity::Digest, plan::Candidate};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;

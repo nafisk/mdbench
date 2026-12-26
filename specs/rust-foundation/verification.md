@@ -397,3 +397,16 @@ Added bounded parallel execution, stable result ordering, separate stage and sha
 - `cargo test --offline --locked --test scheduler --test offline`
 
 **Limitations** The current runner uses local recorded trials. Provider backoff and judge sharing were exercised with deterministic scheduler inputs.
+
+## T26
+
+Settle attempts and bounded retries · 2026-12-26 · Criteria 5.5, 5.6, 5.8, 6.4
+
+Persisted idempotent receipts, bounded retry delays and the original input for judge retries. Recorded scoring and settlement commit together. All 119 tests passed. A lost acknowledgment reserved the full maximum, duplicate receipts changed no totals, conflicting receipts failed, malformed output and zero scores stayed final, and two judge attempts used one saved answer.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib policy::settlement`
+
+**Limitations** The judge and receipt tests use synthetic stage events. No paid calls, provider transport or actual charge settlement was involved.

@@ -177,7 +177,7 @@ Design §§4, 6. Make fan-out, cancellation and uncertain charges safe before ad
   - Fill and refill all permitted slots. Separate execution and assessment caps, share provider limits, rotate across cases and conditions and keep row order independent of completion. Enforce resource reservations and backoff.
   - **Verify** With eight ready jobs and two available slots keep both busy until the queue drains. Change capacity midway, exhaust an aggregate resource and check no oversubscription or busy loop.
 
-- [ ] **T26 · Settle attempts and bounded retries**
+- [x] **T26 · Settle attempts and bounded retries** · [Verified](verification.md#t26)
   - **Needs** T25 · **Req** 5.5, 5.6, 5.8, 6.4
   - **Files** `src/scheduler.rs`, `src/store.rs`
   - Classify failures by stage. Retry eligible transient failures only within frozen limits. Preserve attempts, accept one outcome and settle each receipt once. Keep ambiguous delivery reserved.

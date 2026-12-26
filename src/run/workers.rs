@@ -18,15 +18,53 @@ pub(super) struct Progress {
     pub peak: usize,
 }
 
-fn execute(db: &mut Store, item: &Work, active: &AtomicUsize, peak: &AtomicUsize) -> Result<bool> {
-    let reservation = db.reserve(&item.request, None)?;
+enum Step {
+    Scored,
+    Unscored,
+    RetryAt(u64),
+}
+
+fn execute(db: &mut Store, item: &Work, active: &AtomicUsize, peak: &AtomicUsize) -> Result<Step> {
+    let request = Request {
+        key: activity()?,
+        ..item.request.clone()
+    };
+    let reservation = match db.reserve(&request, None) {
+        Ok(reservation) => reservation,
+        Err(ledger::Error::Backoff(until)) => return Ok(Step::RetryAt(until as u64)),
+        Err(e) => return Err(e.into()),
+    };
     let used = active.fetch_add(1, Ordering::SeqCst) + 1;
     peak.fetch_max(used, Ordering::SeqCst);
-    let result = db.recorded_trial(&item.request, reservation.id, item.trial);
+    let result = db.recorded_trial(&request, reservation.id, item.trial);
     active.fetch_sub(1, Ordering::SeqCst);
-    result
-        .map(|outcome| outcome.grade.is_some())
-        .map_err(|_| Problem::failed("A trial stopped before grading completed."))
+    match result {
+        Ok(outcome) if outcome.grade.is_some() => Ok(Step::Scored),
+        Ok(_) => Ok(Step::Unscored),
+        Err(_) => {
+            let deadline: Option<i64> = db
+                .db
+                .query_row(
+                    "SELECT retry_at FROM attempt_receipts r JOIN stage_attempts a ON r.job=a.id
+                 WHERE a.id=?1 AND a.state='retryable'",
+                    [reservation.id.to_string()],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(until) = deadline {
+                return Ok(Step::RetryAt(until as u64));
+            }
+            // Only sent work can become uncertain. Never release a possibly delivered request.
+            if db.db.query_row(
+                "SELECT state='sent' FROM stage_attempts WHERE id=?1",
+                [reservation.id.to_string()],
+                |r| r.get::<_, bool>(0),
+            )? {
+                db.uncertain(reservation.id, request.owner)?;
+            }
+            Err(Problem::failed("A trial stopped before grading completed."))
+        }
+    }
 }
 
 impl Store {
@@ -91,7 +129,7 @@ impl Store {
                         Next::Completion
                     }
                 } else {
-                    schedule.next(&limits, 0)
+                    schedule.next(&limits, ledger::now()? as u64)
                 };
                 match next {
                     Next::Start(position) => {
@@ -115,13 +153,27 @@ impl Store {
                             stop = true;
                         }
                     }
-                    Next::Completion => {
-                        let (index, worker, outcome) = rx.recv().map_err(|_| store::Error::Io)?;
-                        schedule.finish(index);
+                    Next::Completion | Next::WakeAt(_) => {
+                        let (index, worker, outcome) = if let Next::WakeAt(t) = next {
+                            let timeout =
+                                Duration::from_secs(t.saturating_sub(ledger::now()? as u64));
+                            match rx.recv_timeout(timeout) {
+                                Ok(message) => message,
+                                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                                Err(_) => return Err(store::Error::Io.into()),
+                            }
+                        } else {
+                            rx.recv().map_err(|_| store::Error::Io)?
+                        };
+                        let mut job = schedule.finish(index).ok_or(store::Error::Corrupt)?;
                         stores.push(worker);
                         match outcome {
-                            Ok(true) => progress.scored += 1,
-                            Ok(false) => {
+                            Ok(Step::Scored) => progress.scored += 1,
+                            Ok(Step::RetryAt(t)) => {
+                                job.ready_at = t;
+                                schedule.enqueue(job);
+                            }
+                            Ok(Step::Unscored) => {
                                 progress.reason =
                                     Some("Some required evidence was unavailable.".into())
                             }
@@ -136,7 +188,6 @@ impl Store {
                         progress.reason = Some(format!("Insufficient {which} capacity."));
                         break;
                     }
-                    Next::WakeAt(_) => return Err(store::Error::Corrupt.into()),
                 }
             }
             Ok(())

@@ -56,6 +56,9 @@ pub enum Error {
     InvalidSlot,
     MissingGrant,
     Exhausted,
+    Backoff(i64),
+    Receipt,
+    MissingAnswer,
 }
 type Result<T> = std::result::Result<T, Error>;
 impl From<store::Error> for Error {
@@ -271,6 +274,16 @@ impl Store {
         if spent > i64::from(stage.retries) {
             return Err(Error::Exhausted);
         }
+        if spent > 0 {
+            let until:Option<i64>=tx.query_row(
+                "SELECT max(retry_at) FROM stage_attempts a JOIN attempt_receipts r ON r.job=a.id
+                 WHERE run_id=?1 AND case_id=?2 AND repetition=?3 AND stage=?4 AND grading_policy=?5",
+                params![run,request.case,repetition,phase,policy],|r|r.get(0))?;
+            let until = until.ok_or(Error::Receipt)?;
+            if time < until {
+                return Err(Error::Backoff(until));
+            }
+        }
         let mut capacity = settings.aggregate.clone();
         let costs = self.usage(request.plan, Some(&mut capacity))?;
         costs.check(settings.budget, maximum)?;
@@ -303,6 +316,9 @@ impl Store {
                 limit
             ],
         )?;
+        if request.phase == Phase::Judging {
+            self.bind_judge_input(request, id, &policy)?;
+        }
         tx.commit()?;
         Ok(Reservation {
             id,
