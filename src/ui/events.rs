@@ -1,5 +1,8 @@
 //! A bounded stream of committed snapshots. The UI never waits for SQLite.
-use super::{Screen, reader::Card};
+use super::{
+    Screen,
+    reader::{Reader, context},
+};
 use mdbench::{
     cli,
     identity::{ActivityId, Digest},
@@ -52,8 +55,8 @@ pub(super) enum Selection {
     Run(ActivityId, Option<Digest>, Option<(usize, usize)>),
 }
 pub(super) enum Update {
-    Open(Box<Card>),
-    Refresh(Box<RunView>),
+    Open(Box<Reader>),
+    Refresh(Box<RunView>, Vec<context::Member>),
 }
 impl Selection {
     fn read(&self, db: &Store) -> Result<Update> {
@@ -64,10 +67,16 @@ impl Selection {
                     .runs
                     .first()
                     .ok_or_else(|| Problem::failed("Waiting for saved trials."))?;
-                Update::Open(Box::new(Card::load(db, *id, None)?))
+                Update::Open(Box::new(Reader::from_receipt(db, &request, *id, None)?))
             }
             Self::Run(id, set, focus) => {
-                Update::Refresh(Box::new(db.inspect_set(*id, *focus, *set)?))
+                let view = db.inspect_set(*id, *focus, *set)?;
+                let group = if view.status == "active" {
+                    context::members(db, &view)
+                } else {
+                    vec![]
+                };
+                Update::Refresh(Box::new(view), group)
             }
         })
     }

@@ -58,7 +58,14 @@ def review(master, process, root, env):
         press(b"r", b"Cancel")
         press(b"\x1b[F", b"Approve")
         press(b"\t")
-        press(b"\r", b"Average")
+        press(b"\r", b"Esc Stop")
+        with sqlite3.connect(root / "history/history.db") as db:
+            db.execute("BEGIN IMMEDIATE")
+            press(b"\t", b"Left/Right Switch")
+            press(b"\x1b[C", b">None")
+            press(b"\r", b"Trial 1")
+            press(b"\x1b", b">  02")
+        receive(master, process, b"Average")
     assert counts() == [1, 1, 20], counts()
     assert query("SELECT status FROM requests") == "complete"
     press(b"\x1b", b"mdBench")
