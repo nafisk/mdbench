@@ -4,7 +4,7 @@ approved:
   requirements: true
   design: true
   tasks: true
-current_task: null
+current_task: T01
 history:
   - phase: requirements_review
     status: revised
@@ -73,4 +73,9 @@ history:
     date: 2026-12-25
     reviewed_commit: 9170c86a7bced78007905444954ab93c1f24461a
     authorization: Implement, verify and merge one PR per task after the breakdown and reviews.
+  - phase: implementation
+    task: T01
+    date: 2026-12-25
+    status: verified
+    evidence: "verification.md#t01"
 updated: 2026-12-25

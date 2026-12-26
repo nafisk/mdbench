@@ -15,7 +15,7 @@ Run 43 averages 8.4, up from 8.0. Can you find which test lost four points, expl
 
 Design §§1–3, 7. Get the result reader right before building execution.
 
-- [ ] **T01 · Try the complete flow**
+- [x] **T01 · Try the complete flow** · [Verified](verification.md#t01)
   - **Needs** None · **Req** 1.1, 1.8, 5.10, 6.1, 7.2, 9.1, 9.2, 9.3
   - **Files** `docs/flow.excalidraw`, `docs/walkthrough.html`
   - Make an editable screen map and local, keyboard-driven Chrome walkthrough from the approved ASCII. Use realistic fixtures, visible focus and the same list across review, progress and scores. Include an interrupted run, failed grade, paste and version replacement.

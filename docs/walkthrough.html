@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>mdBench · Interactive walkthrough</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#edf0f3;--dim:#a4acb7;--faint:#818c9a;--mint:#80dec3;--down:#ffac93;--panel:#13171c;--line:#2a3139;--focus:#203733;--mono:"SFMono-Regular",Menlo,Consolas,monospace;font:14px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+body{margin:0;background:#0c0f12;color:var(--ink)}
+body.mono{filter:grayscale(1)}
+main{max-width:850px;margin:auto;padding:clamp(18px,5%,54px) 20px 32px}
+header,footer,nav,.bar,.spread{display:flex;align-items:center;gap:12px}
+header,footer,.spread{justify-content:space-between}
+header{margin-bottom:28px}
+strong{font-weight:600}
+.brand{font-size:19px;letter-spacing:-.7px;font-weight:650}
+.logo{display:inline-grid;grid-template-columns:repeat(3,4px);align-items:end;gap:3px;height:17px;margin:0 9px 0 2px}
+.logo i{background:var(--mint);height:9px;border-radius:1px}.logo i:nth-child(2){height:16px}.logo i:last-child{height:12px}
+small,footer{color:var(--dim);font-size:12px}
+button,input,textarea,select{color:inherit;background:none;font:inherit;border:0}
+button,select{cursor:pointer;padding:0}
+button:hover,select:hover{color:var(--mint)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+nav{gap:5px;flex-wrap:wrap;margin:0 0 12px}
+nav button,.tools button,select{color:var(--dim);padding:6px 9px;border-radius:5px;font-size:12px}
+nav button[aria-pressed=true],.tools button[aria-pressed=true],nav button:hover{color:var(--ink);background:#252b33}
+.tools{display:flex;align-items:center;gap:6px}
+select{border:1px solid var(--line);background:#171d23}
+#window{background:var(--panel);border:1px solid var(--line);box-shadow:0 14px 45px #0003;border-radius:12px;overflow:hidden}
+.bar{font:12px var(--mono);padding:14px 20px;color:var(--dim);border-bottom:1px solid var(--line);justify-content:space-between}
+.sim{color:var(--mint);font-size:11px;letter-spacing:.08em}
+#terminal{font:clamp(12px,1.65vw,14px)/1.55 var(--mono);font-variant-ligatures:none;width:min(100%,84ch);margin:auto;display:flex;flex-direction:column;padding:2em 2ch;min-height:calc(24 * 1.55em + 4em)}
+#terminal.small{font-size:clamp(11px,2.2vw,15px);width:min(100%,44ch);min-height:calc(16 * 1.55em + 4em)}
+#window:has(.small){max-width:480px;margin:auto}
+#screen{display:flex;flex-direction:column;flex:1;min-width:0}
+h1,h2,p{font:inherit;margin:0}h1{color:var(--ink);font-weight:bold;overflow-wrap:anywhere}
+h2,.dim{color:var(--dim)}
+.accent,kbd,.positive{color:var(--mint)}.negative{color:var(--down)}
+kbd{font:inherit}
+.group{margin-top:1.55em}
+.row,.field{display:grid;width:100%;color:var(--ink);text-align:left;line-height:1.55em;min-height:1.55em;align-items:center;gap:1ch;border-radius:4px}
+.row{grid-template-columns:2ch 3ch minmax(0,1fr) auto auto;padding:0 1ch}
+.field{grid-template-columns:2ch minmax(0,1fr) auto;padding:0 1ch}
+.row span:nth-child(3),.field span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selected{background:var(--focus);color:var(--mint)}
+.row:hover,.field:hover{background:#29333a}.selected:hover{background:var(--focus)}
+.num{text-align:right;min-width:5ch}
+.delta{min-width:6ch;text-align:right}
+.summary{margin-top:auto;padding:0 1ch}
+#keys{display:flex;align-items:center;gap:2ch;flex-wrap:wrap;margin-top:1.55em;color:var(--dim);border-top:1px solid var(--line);padding-top:.75em}
+#keys:empty{display:none}
+#keys button{white-space:nowrap}
+.tabs{display:flex;gap:3ch;color:var(--dim);margin:1.55em 0}
+.tabs button[aria-current=true]{color:var(--mint);box-shadow:0 1px}
+button:disabled{color:var(--faint);cursor:default}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--dim)}
+input,textarea{padding:.5em;border:1px solid var(--line);background:#0e1115;width:100%;margin:1em 0;resize:vertical;caret-color:var(--mint)}
+footer{margin-top:17px;flex-wrap:wrap;line-height:1.5}
+.small .group{margin-top:.775em}.small .tabs{margin:.775em 0}.small #keys{margin-top:.7em;gap:1.2ch;padding-top:.5em}
+.small .row,.small .field{padding:0;gap:.5ch}
+.small .delta{min-width:5ch}.small .row{gap:1ch}.small .num{min-width:4ch}.small .summary{padding:0}
+@media(max-width:570px){main{padding:20px 9px}header{flex-wrap:wrap;margin-bottom:16px}.tools{gap:0}#terminal{font-size:12px;padding:1.5em 1ch}.bar{padding:10px}nav button{padding:5px}.spread{gap:1ch}.row{padding:0;gap:.4ch}footer{gap:6px}}
+</style>
+<main>
+<header>
+<div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>mdBench</div>
+<div class="tools">
+<button id="mono" aria-pressed="false">Monochrome</button>
+<select id="size" aria-label="Terminal size"><option value="80">80 × 24</option><option value="40">40 × 16</option><option value="39">39 × 15</option></select>
+<button id="reset">Reset</button>
+</div>
+</header>
+<nav aria-label="Examples">
+<button data-start="results">Scorecard</button>
+<button data-start="new">First run</button>
+<button data-start="version">New version</button>
+<button data-start="interrupted">Interrupted</button>
+<button data-start="failed">Judge timeout</button>
+</nav>
+<section id="window" aria-label="Terminal simulator">
+<div class="bar"><span>~/projects &nbsp; $ mdbench</span><span class="sim">SIMULATION</span></div>
+<div id="terminal"><div id="screen" aria-live="polite"></div><div id="keys"></div></div>
+</section>
+<footer><span>↑ ↓ Move　 Enter Select　 Esc Back　 ? Help</span><span>Sample data · Nothing leaves this tab</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const titles=['Export flags','Conflicting rows','Retry budget','Partial writes','Unicode labels','Stream resume','Duplicate events','Empty input','Atomic export','Interrupted import']
+const tasks=[
+ ['Keep existing export flags working.','Add --format without changing --csv.','Retains aliases|Checks conflicts|Preserves help|Keeps old output','Added --format and preserved aliases.'],
+ ['Repair restore() in import.py. Return a patch.','A,3,Ada and A,3,Eva must reject the batch.','Picks the newest revision|Ignores identical repeats|Rejects conflicting winners|Preserves customer order','if rev >= saved.rev:\n    saved = row'],
+ ['Stop retrying at the shared deadline.','Three attempts fit. A fourth must never start.','Caps attempts|Respects deadline|Stops on success|Keeps the error','Checked the deadline before each retry.'],
+ ['Resume an incomplete buffer write.','A short write commits only its prefix.','Advances offset|Retains suffix|Handles zero|Surfaces I/O errors','Retried from the first unwritten byte.'],
+ ['Fit labels without breaking graphemes.','Count visible cells and preserve combining marks.','Preserves accents|Fits wide text|Keeps clusters|Marks clipping','Measured grapheme width before truncation.'],
+ ['Resume from the last committed cursor.','Reopen after a lost acknowledgement.','Keeps cursor|Skips repeats|Avoids gaps|Commits in order','Persisted the cursor after commit.'],
+ ['Remove repeated deliveries.','The same ID across two tenants is distinct.','Scopes IDs|Ignores repeats|Keeps order|Rejects conflicts','Indexed by tenant and event ID.'],
+ ['Handle an empty CSV stream.','Return the header once and no records.','Writes header|Skips blanks|Accepts BOM|Preserves errors','Used the schema for the empty header.'],
+ ['Publish the completed export atomically.','Readers see the old file until rename.','Stages locally|Flushes|Renames once|Cleans temp','Wrote a temporary sibling then renamed.'],
+ ['Restart an interrupted batch import.','Continue without duplicating committed rows.','Saves progress|Resumes safely|Avoids repeats|Validates source','Reopened at the last recorded batch.']]
+const scores={43:[10,6,8,8,9,8,10,8,9,8],42:[8,6,8,6,9,8,8,6,6,8],41:[8,10,6,8,8,8,8,8,8,8]}
+const names={43:'Ponytail v2',42:'Without skill',41:'Ponytail v1'}
+const path='~/.agents/skills/pony/SKILL.md'
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const idx=i=>String(i+1).padStart(2,'0')
+const signed=n=>Math.abs(n)<.001?'0.0':(n>0?'+':'')+n.toFixed(1)
+const delta=n=>'<span class="delta '+(n<0?'negative':n>0?'positive':'dim')+'">'+signed(n)+'</span>'
+const btn=(k,label,attr='')=>'<button data-key="'+esc(k)+'" '+attr+'>'+label+'</button>'
+let s,timer
+let nextId=44
+const history=[43,42,41]
+const saved={43:{base:41},42:{},41:{}}
+function remember(parent){
+ const id=s.run
+ saved[id]={parent,base:s.base,n:s.n,file:s.file,source:s.source,paste:s.paste,mode:s.mode}
+ if(!history.includes(id))history.unshift(id)
+}
+function start(example) {
+ clearInterval(timer)
+ s={example,page:example==='new'?'setup':example==='failed'?'results':example,
+ row:example==='new'?0:1,field:0,n:10,run:example==='version'?41:43,base:41,
+ count:example==='interrupted'?3:10,mode:0,file:path,paste:'',vim:false,insert:true,
+ tab:example==='failed'?0:null,overlay:null,failed:example==='failed',message:'',source:'file',condition:0}
+ if(s.failed)s.base=null
+ render()
+}
+function jump(page) {s.page=page;s.field=0;s.overlay=null;s.tab=null;s.message=''}
+function overlay(title,body){s.overlay={title,body}}
+function current(){return s.condition?42:s.run}
+function points(i,id=current()){return scores[id][i]}
+function mean(id=current(),n=s.n){return scores[id].slice(0,n).reduce((a,b)=>a+b,0)/n}
+function value(i){return s.failed&&i===1?null:points(i)}
+function begin(resume=false){
+ clearInterval(timer)
+ if(!resume){
+   const old=s.run,version=s.page==='version',fresh=s.page==='review'
+   const origin=version?43:fresh?(s.mode===1?42:43):old
+   s.run=nextId++
+   scores[s.run]=scores[origin].slice()
+   names[s.run]=version?'Revision of #'+old:fresh&&s.mode!==1&&s.source==='paste'?'Pasted skill':names[origin]
+   if(version){s.base=old;s.mode=0}
+   else if(fresh)s.base=s.mode===2?42:null
+   s.parent=fresh?null:old
+   s.failed=false;s.count=0;s.condition=0
+ }
+ jump('running')
+ timer=setInterval(()=>{s.count++;if(s.count>=s.n){clearInterval(timer);s.page='results';if(s.run>=44)remember(s.parent)}render()},650)
+}
+function field(i,label,val=''){
+ return btn('field'+i,'<span>'+(s.field===i?'&gt;':'')+'</span><span>'+esc(label)+'</span><span class="dim">'+esc(val)+'</span>','class="field '+(s.field===i?'selected':'')+'"')
+}
+function editor(kind){
+ s.editor=kind;s.message='';s.insert=true;s.pending=null;render()
+}
+function render(){
+ const small=$('size').value!=='80'
+ $('terminal').className=small?'small':''
+ document.querySelectorAll('[data-start]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.start===s.example))
+ let body='',keys=[]
+ const group=(html)=>'<div class="group">'+html+'</div>'
+ const spread=(a,b)=>'<div class="spread"><span>'+a+'</span><span>'+b+'</span></div>'
+ const title=(a,b='')=>spread('<h1>'+esc(a)+'</h1>',b)
+ const note=t=>'<pre>'+esc(t)+'</pre>'
+ const foot=(...items)=>keys=items
+ const label=s.source==='paste'?'Pasted skill':s.file
+ if($('size').value==='39'){
+  body=title('More room needed')+group(note('Resize to 40 × 16 or larger.\nYour selection is saved.'))
+ }else if(s.overlay){
+  body=title(s.overlay.title)+group(note(s.overlay.body))
+  foot(['Escape','Back'])
+ }else if(s.editor){
+  const paste=s.editor==='paste'
+  const content=s.pending??(paste?s.paste:s.editor==='file'?s.file:String(s.n))
+  body=title(paste?'Paste skill':s.editor==='file'?'Skill file':'Number of tests',paste?'Vim '+(s.vim?s.insert?'· Insert':'· Normal':'off'):'')
+  body+=paste?'<textarea aria-label="Skill text" rows="6" id="edit" spellcheck="false">'+esc(content)+'</textarea>':'<input aria-label="Edit value" id="edit" autocomplete="off" value="'+esc(content)+'">'
+  body+=btn('save',paste?'Use text':'Apply','id="save" class="accent"')+group(note(s.message||(paste?'Tab to accept · F2 toggle Vim':s.editor==='file'?'Tab completes a sample path':'1–10 available in this pack')))
+  foot(['Escape','Back'])
+ }else if(s.picker){
+  body=title('Compare with')+group(s.choices.map((n,i)=>field(i,'#'+n+'  '+names[n],mean(n).toFixed(1))).join(''))
+  foot(['Enter','Select'],['Escape','Cancel'])
+ }else if(s.tab!==null){
+  const i=s.row,t=tasks[i],ready=(s.page==='results'||s.count>i&&s.page!=='review')&&value(i)!==null
+  body=title(idx(i)+'  '+titles[i],ready?value(i).toFixed(1)+' / 10':'#'+s.run)
+  body+='<div class="tabs">'+['Test','Expected',ready?'Result':'Result (none)'].map((v,k)=>btn(['t','e','r'][k],v,'aria-current="'+(s.tab===k)+'" '+(k===2&&!ready?'disabled':''))).join('')+'</div>'
+  if(s.tab===0){
+    body+=note(t[0])+group((i===1?['import.py','restore.csv','contract.md']:['starter.py','inputs.txt','contract.md']).map((name,k)=>btn(String(k+1),'<kbd>'+(k+1)+'</kbd>  '+name)).join('<br>'))
+    if(s.failed&&i===1)body+=group(note('Judge timeout · Answer saved.'))
+    foot(...(s.failed&&i===1?[['o','View output'],['a','Attempts']]:[['e','Expected']]),['Escape','Back'])
+  }else if(s.tab===1){
+    body+=note(t[1])+group(note(t[2].split('|').join('\n')))+group(note(i===1?'Extra  Name both lines in the error.\n       Add a regression test.':'Extra  Include a diagnostic and test.'))
+    foot(['t','Test'],...(ready?[['r','Result']]:[]),['Escape','Back'])
+  }else{
+    const v=value(i),bad=i===1&&v===6
+    body+=note(bad?'Both rows claim revision 3.\nThe patch kept the last one.':answer(i,current()))
+    body+=group(t[2].split('|').map((txt,j)=>{
+      const lost=v===6&&j===2
+      return '<div class="'+(lost?'negative':'')+'">'+(lost?' 0':'+2')+'  '+esc(bad&&lost?'Accepted conflicting winners':txt)+'</div>'
+    }).join('')+'<div class="dim">'+(v<8?' 0  Bonuses require all four':'+'+(v-8)+'  Improvements')+'</div>')
+    foot(['o','Answer'],...(s.base?[['p','Prior']]:[]),['Escape','Back'])
+  }
+ }else if(s.page==='main'){
+  body=title('mdBench','History')+group(field(0,'New evaluation')+history.map((id,j)=>field(j+1,'#'+id+'  '+names[id],mean(id,saved[id].n||10).toFixed(1))).join(''))
+  foot(['Enter','Open'],['?','Help'])
+ }else if(['setup','version'].includes(s.page)){
+  const ver=s.page==='version'
+  body=title(ver?'New version':'New evaluation',ver?'From #'+s.run:'')
+  body+=group(field(0,label,'Skill')+(ver?'':field(1,'CLI maintenance','Auto')+field(2,'Tests','−  '+s.n+'  +')+field(3,'Compare',['Off','Without skill','Skill vs none'][s.mode])))
+  body+=group(field(ver?1:4,ver?'Run':'Review tests'))
+  body+=group(note(s.message||(ver?'Same suite · Recorded answers':'Local example · No file access')))
+  foot(['b','Paste'],['i','Inspect'],['s','Plan'])
+ }else{
+  const result=s.page==='results',review=s.page==='review',stopped=s.page==='interrupted'
+  const done=review?0:result?s.n:s.count,vs=result&&!s.failed&&s.base&&!s.condition?s.base:null
+  const visible=small?7:10,first=Math.max(0,Math.min(s.row-3,s.n-visible))
+  body=title(review?'CLI maintenance':names[current()]+'  #'+current(),review?s.n+' tests':result?btn('c',vs?'C vs #'+vs:'C Compare','class="accent"'):stopped?'Interrupted':done+'/'+s.n+' scored')
+  body+='<h2>'+(review?'Review tests':s.mode===2?btn('x','X  '+(s.condition?'Without skill':'Skill')+' · '+(2*done)+'/'+(2*s.n)+' trials'):vs?'Historical comparison':result?'Recorded run':'Recorded work')+'</h2>'
+  let list='',total=0,graded=0
+  for(let i=0;i<s.n;i++){
+    const v=i<done?value(i):null
+    if(v!==null){total+=v;graded++}
+    if(i<first||i>=first+visible)continue
+    const status=v!==null?v.toFixed(1):review?'Ready':s.failed&&i===1?'Unscored':stopped?'Paused':i===done?'Scoring':i<done+4?'Running':'Queued'
+    list+=btn('row'+i,'<span>'+(i===s.row?'&gt;':'')+'</span><span class="dim">'+idx(i)+'</span><span>'+titles[i]+'</span><span class="num">'+status+'</span>'+(vs?delta(v-points(i,vs)):''),'class="row '+(i===s.row?'selected':'')+'"')
+  }
+  body+=group(list)
+  if(s.n>visible)body+=note((first?first+' above  ':'')+(s.n-first-visible>0?s.n-first-visible+' below':''))
+  const summary=review?spread('Planned trials',s.n*(s.mode===2?2:1)):spread('Average　'+graded+'/'+s.n+' tests','<strong>'+(graded?(total/graded).toFixed(1):'—')+'</strong>'+(vs?'　'+delta(total/graded-mean(vs)):''))
+  body+='<div class="summary">'+summary+'</div>'
+  if(review)foot(['r','Run'],['s','Plan'],['Escape','Back'])
+  else if(stopped)foot(['k','Continue'],['Enter','Read'],['m','Main'])
+  else if(result)foot(['r','Rerun'],['v','New version'],['m','Main'])
+  else foot(['Enter','Inspect'],['Escape','Stop'])
+ }
+ $('screen').innerHTML=body
+ $('keys').innerHTML=keys.map(([k,l])=>btn(k,'<kbd>'+(k==='Escape'?'Esc':k.toUpperCase())+'</kbd> '+l)).join('')
+ const edit=$('edit')
+ if(edit){edit.oninput=()=>{s.pending=edit.value};edit.focus();if(s.editor!=='paste')edit.select()}
+}
+function answer(i,id){
+ if(scores[id][i]===6&&i!==1)return 'Omitted: '+tasks[i][2].split('|')[2]
+ return i===1&&scores[id][i]===10?'Rejected both winners. Named lines 2 and 3.\nAdded a regression test.':tasks[i][3]}
+function key(k){
+ if($('size').value==='39')return
+ if(s.overlay){if(k==='Escape')s.overlay=null;render();return}
+ if(s.editor){
+   const el=$('edit')
+   if(k==='F2'&&s.editor==='paste'){
+     const pos=el.selectionStart;s.vim=!s.vim;s.insert=!s.vim;s.pending=s.paste=el.value;render();$('edit').setSelectionRange(pos,pos);return
+   }
+   if(k==='Escape'&&s.vim&&s.insert&&s.editor==='paste'){const p=el.selectionStart;s.pending=s.paste=el.value;s.insert=false;render();$('edit').setSelectionRange(p,p);return}
+   if(s.editor==='paste')s.paste=el.value
+   if(k==='save'||k==='Enter'&&s.editor!=='paste'){
+    if(!el.value.trim()){s.message='Enter a value first.';render();return}
+    if(s.editor==='count'){
+      if(!/^([1-9]|10)$/.test(el.value)){s.message='Choose 1–10 tests from this pack.';render();return}
+      s.n=Number(el.value);s.row=Math.min(s.row,s.n-1)
+    }else{s.source=s.editor;if(s.editor==='file')s.file=el.value;s.field=s.page==='version'?1:4}
+   }else if(k!=='Escape')return
+   s.editor=null;s.message='';render();return
+ }
+ if(k.startsWith('field')){s.field=Number(k.slice(5));k='Enter'}
+ if(k.startsWith('row')){s.row=Number(k.slice(3));k='Enter'}
+ const step=k==='ArrowDown'||k==='Tab'?1:k==='ArrowUp'||k==='BackTab'?-1:0
+ const change=k==='ArrowRight'||k==='+'?1:k==='ArrowLeft'||k==='-'?-1:0
+ const cycle=n=>s.field=(s.field+step+n)%n
+ if(k==='?')overlay('Keyboard','↑ ↓  Move   Enter  Open   Esc  Back\nT E R  Test, Expected, Result\n← →  Adjacent tests in the reader\nO  Answer   P  Prior   A  Attempts\nC  Compare   X  Switch condition\nV  New version   B  Paste   F2  Vim')
+ else if(s.picker){
+   cycle(s.choices.length)
+   if(k==='Enter'){s.base=s.choices[s.field];s.picker=false}
+   if(k==='Escape')s.picker=false
+ }else if(s.tab!==null){
+   const ready=s.page!=='review'&&s.count>s.row&&value(s.row)!==null
+   if(k==='Escape')s.tab=null
+   if(k==='t')s.tab=0
+   if(k==='e')s.tab=1
+   if(k==='r'&&ready)s.tab=2
+   if(k==='o'&&(ready||s.failed&&s.row===1))overlay('Saved answer',answer(s.row,current()))
+   if(k==='p'&&s.base&&ready)overlay('Prior answer · #'+s.base,answer(s.row,s.base))
+   if(k==='a')overlay('Attempts',s.failed&&s.row===1?'Execution 1 · Answer saved\nJudge 1 · Timed out':'Execution 1 · Recorded')
+   if(s.tab===0&&['1','2','3'].includes(k))overlay('Source '+k,s.row===1?['def restore(rows):\n    return {r.id: r for r in rows}','id,revision,name\nA,3,Ada\nA,3,Eva','Reject conflicting records tied for the newest revision.'][Number(k)-1]:tasks[s.row][Number(k)-1])
+   if(change){s.row=(s.row+s.n+change)%s.n;s.tab=0}
+ }else if(s.page==='main'){
+   cycle(history.length+1)
+   if(k==='Enter'){if(!s.field)start('new');else{const id=history[s.field-1];start('results');Object.assign(s,{run:id,base:null},saved[id])}}
+ }else if(['setup','version'].includes(s.page)){
+   const ver=s.page==='version'
+   cycle(ver?2:5)
+   if(k==='Escape')jump(ver?'results':'main')
+   else if(k==='b')return editor('paste')
+   else if(k==='i')overlay('Reviewed instructions',s.source==='paste'?s.paste:s.file+'\n\nKeep public flags stable.\nPrefer a focused, tested change.')
+   else if(k==='s')plan()
+   else if(k==='Enter'&&s.field===0)return editor('file')
+   else if(k==='Enter'&&s.field===(ver?1:4)){if(ver)begin();else jump('review')}
+   else if(s.field===1&&k==='Enter')overlay('CLI maintenance','10 local cases · Revision 1\nRecorded examples only.')
+   else if(s.field===2&&k==='Enter')return editor('count')
+   else if(s.field===2&&change){s.message=s.n===10&&change>0?'Only 10 cases in this pack.':'';s.n=Math.max(1,Math.min(10,s.n+change));s.row=Math.min(s.row,s.n-1)}
+   else if(s.field===3&&(k==='Enter'||change))s.mode=(s.mode+(change||1)+3)%3
+ }else if(step)s.row=(s.row+step+s.n)%s.n
+ else if(k==='Enter')s.tab=s.page==='results'&&value(s.row)!==null?2:0
+ else if(k==='s')plan()
+ else if(k==='m'&&s.page!=='running'){jump('main');s.field=1}
+ else if(k==='x'&&s.mode===2&&s.page!=='review')s.condition=1-s.condition
+ else if(s.page==='running'&&k==='Escape'){clearInterval(timer);jump('interrupted')}
+ else if(s.page==='interrupted'&&k==='k')begin(true)
+ else if(s.page==='review'&&k==='Escape'){jump('setup');s.field=4}
+ else if(s.page==='results'&&k==='v')jump('version')
+ else if(s.page==='results'&&k==='c'){s.choices=history.filter(n=>n!==current()&&(saved[n].n||10)===s.n);s.field=0;if(s.choices.length)s.picker=true;else overlay('Compare','No other saved run has the same suite.')}
+ else if(k==='r'&&['review','results'].includes(s.page))begin()
+ else if(s.page==='results'&&k==='Escape'){jump('main');s.field=1}
+ render()
+}
+function plan(){overlay('Run plan',s.n+' tests × '+(s.mode===2?2:1)+' conditions × 1 trial\nRecorded answers · No spend\nNo files or messages sent.')}
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.altKey||e.isComposing)return
+ if(e.target.matches('select'))return
+ if(e.target.id==='edit'){
+  const t=e.target
+  if(e.key==='Tab'&&s.editor==='file'){e.preventDefault();t.value=path;return}
+  if(s.editor==='paste'&&s.vim&&!s.insert&&['Enter','Backspace','Delete'].includes(e.key)){e.preventDefault();return}
+  if(s.editor==='paste'&&s.vim&&!s.insert&&e.key.length===1){
+   e.preventDefault();let p=t.selectionStart
+   if(e.key==='i'||e.key==='a'){s.insert=true;s.paste=t.value;render();p+=e.key==='a'?1:0}
+   if(e.key==='h')p--
+   if(e.key==='l')p++
+   if(e.key==='j'||e.key==='k'){
+     const start=t.value.lastIndexOf('\n',p-1)+1, col=p-start
+     const next=t.value.indexOf('\n',p)
+     if(e.key==='j'&&next>=0)p=next+1+Math.min(col,t.value.slice(next+1).split('\n')[0].length)
+     if(e.key==='k'&&start>0)p=Math.min(start-1,t.value.lastIndexOf('\n',start-2)+1+col)
+   }
+   if(e.key==='x'){t.setRangeText('',p,p+1,'start');s.pending=t.value}
+   p=Math.max(0,p);$('edit').setSelectionRange(p,p);return
+  }
+  if(e.key==='Enter'&&e.ctrlKey){e.preventDefault();key('save');return}
+  if(!['Escape','F2'].includes(e.key)&&!(e.key==='Enter'&&s.editor!=='paste'))return
+ }
+ if(e.key==='Enter'&&e.target.id==='save')return
+ if(e.ctrlKey)return
+ if(e.key==='Tab'||e.key.startsWith('Arrow')||e.key==='Enter'||e.key==='Escape'||e.key.length===1){
+  e.preventDefault();key(e.key==='Tab'&&e.shiftKey?'BackTab':e.key.length===1?e.key.toLowerCase():e.key)
+ }else if(e.key==='F2'){e.preventDefault();key('F2')}
+})
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return
+ if(b.dataset.start)start(b.dataset.start)
+ else if(b.dataset.key)key(b.dataset.key)
+ else if(b.id==='reset'){while(history.length>3){const id=history.shift();delete saved[id];delete names[id];delete scores[id]}nextId=44;start('results')}
+ else if(b.id==='mono'){document.body.classList.toggle('mono');b.setAttribute('aria-pressed',document.body.classList.contains('mono'))}
+ b.blur()
+})
+$('size').onchange=()=>{$('size').blur();render()}
+start('results')
+</script>
+</html>

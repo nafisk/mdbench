@@ -1,0 +1,13 @@
+# mdBench · Verification
+
+## T01
+
+Try the complete flow · 2026-12-25 · Criteria 1.1, 1.8, 5.10, 6.1, 7.2, 9.1, 9.2, 9.3
+
+Verified the complete keyboard flow in Chrome using local sample data, including a 20-trial comparison, paste with Vim toggling, version replacement, interrupted work and the saved answer after a judge timeout. Checked monochrome resizing at 80×24, 40×16 and 39×15. The editable map contains 20 unique embedded PNGs and 15 connectors.
+
+- `python3 tests/walkthrough.py --map`
+- `python3 tests/walkthrough.py`
+- `open -a 'Google Chrome' docs/walkthrough.html`
+
+**Limitations** The walkthrough simulates file selection, progress and scores. Automated tests use a controlled clock. Checked map structure and image digests locally. No upload to Excalidraw or live provider calls.
