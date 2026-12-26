@@ -213,17 +213,27 @@ impl Store {
                 maximum: u64::try_from(row.get::<_, i64>(2)?).map_err(|_| store::Error::Corrupt)?,
             });
         }
+        let limits = self.review(parse(&plan)?)?.settings;
         let mut slots=self.db.prepare("SELECT b.trial,b.run_id,b.case_id,l.position,b.repetition,a.id,a.state,o.answer
             FROM trial_bindings b JOIN current_runs l USING(run_id) JOIN launch_slots s ON b.trial=s.trial
             LEFT JOIN stage_attempts a ON a.run_id=b.run_id AND a.case_id=b.case_id AND a.repetition=b.repetition
                AND a.stage='execution' AND a.state NOT IN ('released','retryable')
             LEFT JOIN trial_outputs o ON o.job=a.id AND o.trial=b.trial
             LEFT JOIN trial_grades g ON g.job=a.id
-            WHERE l.request_id=?1 AND g.job IS NULL AND NOT EXISTS(
+            WHERE l.request_id=?1 AND g.job IS NULL
+            AND (SELECT count(*) FROM stage_attempts x
+               WHERE x.run_id=b.run_id AND x.case_id=b.case_id AND x.repetition=b.repetition
+               AND x.stage=CASE WHEN a.id IS NULL THEN 'execution' ELSE 'judging' END AND x.state='retryable')
+                <= CASE WHEN a.id IS NULL THEN ?2 ELSE ?3 END
+            AND NOT EXISTS(
                 SELECT 1 FROM judge_inputs i JOIN stage_attempts j ON j.id=i.job
                 WHERE i.source_job=a.id AND j.state IN ('failed','completed'))
             ORDER BY s.position")?;
-        let mut rows = slots.query([&previous])?;
+        let mut rows = slots.query(params![
+            previous,
+            limits.execution.retries,
+            limits.judge.as_ref().map_or(0, |j| j.retries)
+        ])?;
         let mut remaining = vec![];
         while let Some(row) = rows.next()? {
             let trial = parse(&row.get::<_, String>(0)?)?;

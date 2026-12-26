@@ -4,7 +4,7 @@ approved:
   requirements: true
   design: true
   tasks: true
-current_task: T35
+current_task: T36
 history:
   - phase: requirements_review
     status: revised
@@ -283,4 +283,9 @@ history:
     date: 2026-12-26
     status: verified
     evidence: "verification.md#t35-follow-up"
+  - phase: implementation
+    task: T36
+    date: 2026-12-26
+    status: verified
+    evidence: "verification.md#t36"
 updated: 2026-12-26

@@ -135,6 +135,7 @@ fn assess(pack: &Pack, case_id: &str, observations: &Observations) -> Result<Gra
 }
 
 struct Playback<'a> {
+    handoff: Option<std::sync::mpsc::Sender<()>>,
     answers: &'a str,
     observations: &'a str,
     control: Control<'a>,
@@ -196,8 +197,8 @@ impl Store {
         local: Option<&Root>,
     ) -> Result<Context> {
         let instructions = match condition {
-            Condition::Skill(_) => self
-                .reviewed_files(request.plan)
+            Condition::Skill(pin) => self
+                .condition_files(request.plan, pin)
                 .map_err(|_| Error::Stale)?,
             Condition::WithoutSkill => BTreeMap::new(),
         };
@@ -241,6 +242,7 @@ impl Store {
             request,
             scope,
             Playback {
+                handoff: None,
                 answers,
                 observations,
                 started,
@@ -258,11 +260,13 @@ impl Store {
         job: ActivityId,
         trial: ActivityId,
         control: Control<'_>,
+        handoff: Option<std::sync::mpsc::Sender<()>>,
     ) -> Result<Outcome> {
         self.controlled_play(
             request,
             Scope { job, trial },
             Playback {
+                handoff,
                 answers: ANSWERS,
                 observations: OBSERVATIONS,
                 control,
@@ -379,6 +383,9 @@ impl Store {
         store::commit_authority(tx)?;
         #[cfg(test)]
         crate::run::recovery::tests::crash("committed");
+        if let Some(started) = &play.handoff {
+            let _ = started.send(());
+        }
 
         // The sample answer has no access to verification inputs or other trials.
         let answer = fixture::<String>(play.answers, &context.case).ok();
@@ -422,6 +429,7 @@ impl Store {
         control: Control<'_>,
     ) -> Result<Outcome> {
         let play = Playback {
+            handoff: None,
             answers: "",
             observations: OBSERVATIONS,
             control,

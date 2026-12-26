@@ -32,6 +32,7 @@ fn execute(
     control: Control<'_>,
     active: &AtomicUsize,
     peak: &AtomicUsize,
+    handoff: Option<mpsc::Sender<()>>,
 ) -> Result<Step> {
     let request = Request {
         key: activity()?,
@@ -50,6 +51,9 @@ fn execute(
         return match result {
             Ok(outcome) if outcome.grade.is_some() => Ok(Step::Scored),
             Err(runtime::Error::Admission(ledger::Error::JudgeLimit)) => Ok(Step::JudgeLimit),
+            Err(runtime::Error::Admission(ledger::Error::Backoff(until))) => {
+                Ok(Step::RetryAt(until as u64))
+            }
             Err(runtime::Error::Stopped(reason)) => Err(Problem::failed(reason)),
             _ => Ok(Step::Unscored),
         };
@@ -79,7 +83,7 @@ fn execute(
     };
     let used = active.fetch_add(1, Ordering::SeqCst) + 1;
     peak.fetch_max(used, Ordering::SeqCst);
-    let result = db.play_until(&request, reservation.id, item.trial, control);
+    let result = db.play_until(&request, reservation.id, item.trial, control, handoff);
     active.fetch_sub(1, Ordering::SeqCst);
     match result {
         Ok(outcome) if outcome.grade.is_some() => Ok(Step::Scored),
@@ -125,7 +129,7 @@ impl Store {
             .min(work.len())
             .min(settings.aggregate.processes as usize)
             .min(thread::available_parallelism().map_or(1, usize::from));
-        let limits = Limits {
+        let mut limits = Limits {
             workers: capacity,
             execution: capacity,
             judging: if settings.judge.is_some() {
@@ -134,11 +138,15 @@ impl Store {
                 0
             },
             workspaces: capacity,
-            providers: [(stage.recipient.clone(), capacity)].into(),
+            providers: std::iter::once(stage)
+                .chain(settings.judge.iter())
+                .map(|s| (s.recipient.clone(), capacity))
+                .collect(),
             aggregate: settings.aggregate.clone(),
             available_budget: settings.budget,
         };
-        let mut schedule = Scheduler::default();
+        let paired = review.candidate.conditions().len() > 1;
+        let mut schedule = Scheduler::for_plan(paired);
         let mut grading = vec![None; work.len()];
         for (position, item) in work.iter().enumerate() {
             schedule.enqueue(Job {
@@ -202,6 +210,15 @@ impl Store {
                         Next::Completion
                     }
                 } else {
+                    if settings.budget > 0 {
+                        // Scheduler already reserves active jobs. The ledger checks
+                        // all grant usage again under the writer lock at admission.
+                        let spent = self.charges(first.plan)?;
+                        limits.available_budget = settings
+                            .budget
+                            .saturating_sub(spent.confirmed)
+                            .saturating_sub(spent.unresolved);
+                    }
                     schedule.next(&limits, ledger::now()? as u64)
                 };
                 match next {
@@ -210,17 +227,43 @@ impl Store {
                         let item = &work[position];
                         let grade = grading[position];
                         let (active, peak, tx) = (&active, &peak, tx.clone());
+                        let (handoff, started) =
+                            if paired && grade.is_none() && item.saved.is_none() {
+                                let (tx, rx) = mpsc::channel();
+                                (Some(tx), Some(rx))
+                            } else {
+                                (None, None)
+                            };
                         let spawned = thread::Builder::new().spawn_scoped(scope, move || {
                             // Always signal the coordinator so a failed worker cannot strand the receiver.
                             let result =
                                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                                    execute(&mut worker, item, grade, control, active, peak)
+                                    execute(
+                                        &mut worker,
+                                        item,
+                                        grade,
+                                        control,
+                                        active,
+                                        peak,
+                                        handoff,
+                                    )
                                 }))
                                 .unwrap_or_else(|_| {
                                     Err(Problem::failed("Worker stopped unexpectedly."))
                                 });
                             let _ = tx.send((position, worker, result));
                         });
+                        // Order handoffs only. Work after dispatch remains concurrent.
+                        // Dropping a sender on any early return also releases this gate.
+                        if let Some(started) = started {
+                            while !control.cancelled()
+                                && !control.expired(settings.aggregate.seconds)
+                                && matches!(
+                                    started.recv_timeout(Duration::from_millis(50)),
+                                    Err(mpsc::RecvTimeoutError::Timeout)
+                                )
+                            {}
+                        }
                         if spawned.is_err() {
                             schedule.finish(position);
                             progress.reason = Some("Worker creation failed.".into());

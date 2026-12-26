@@ -481,3 +481,40 @@ fn compare_retains_parent_and_never_dispatches() {
     assert_eq!(r.count("stage_attempts"), 8);
     assert_eq!(r.count("requests"), 2);
 }
+
+#[test]
+fn planned_pair_freezes_twenty_handoffs_and_an_independent_launch_is_historical() {
+    let r = Run::with_workers(true, 1048576, "10", Some("3"));
+    let first = r.home.json(&r.args(), "", 0);
+    let schedule = &first["data"]["schedule"];
+    let slots = schedule["planned"].as_array().unwrap();
+    let calls = schedule["dispatched"].as_array().unwrap();
+    assert_eq!(slots.len(), 20);
+    assert_eq!(calls.len(), 20);
+    for (slot, id) in slots.iter().zip(calls) {
+        assert_eq!(slot["trial"], *id);
+    }
+    let first_run = &first["ids"]["runs"][0];
+    let mut leads = 0;
+    for pair in slots.as_chunks::<2>().0 {
+        assert_eq!(pair[0]["case"], pair[1]["case"]);
+        assert_ne!(pair[0]["run"], pair[1]["run"]);
+        leads += usize::from(&pair[0]["run"] == first_run);
+    }
+    assert_eq!(leads, 5);
+    let within = r.home.json(&["compare", "1", "--against", "2"], "", 0);
+    assert_eq!(within["data"]["collection"], "planned");
+    assert_eq!(within["data"]["group"], schedule["group"]);
+    assert_eq!(
+        within["data"]["candidate"]["trials"],
+        json!({"observed":10,"planned":10})
+    );
+    let mut other = r.args();
+    other[7] = "another-batch";
+    let second = r.home.json(&other, "", 0);
+    assert_ne!(schedule["group"], second["data"]["schedule"]["group"]);
+    let across = r.home.json(&["compare", "3", "--against", "2"], "", 0);
+    assert_eq!(across["data"]["collection"], "historical");
+    assert!(across["data"]["group"].is_null());
+    assert_eq!(r.count("dispatch_log"), 40);
+}

@@ -67,7 +67,13 @@ impl Store {
             principal: rustix::process::geteuid().as_raw(),
             plan,
             partition: self.partition()?,
-            input_roots: review.input_root.into_iter().collect(),
+            input_roots: review
+                .input_root
+                .into_iter()
+                .chain(review.condition_roots.values().copied().flatten())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect(),
             stages: if review.regrade.is_some() {
                 vec!["judging".into()]
             } else if review.settings.judge.is_some() {

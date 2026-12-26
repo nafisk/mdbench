@@ -241,7 +241,7 @@ Design §§1, 4, 7. Inspect evidence, replay a saved version and separate compar
   - Add plans for rerun, new version and without skill. Reuse the suite and settings. Load saved bytes on rerun and newly reviewed bytes for replacements. Save parent and skill availability separately from verified use. Preserve historical scores with warnings and replacement notices.
   - **Verify** Move an unchanged file, then edit it. Confirm version reuse, divergent reviewed bytes and new run IDs. Require acknowledgment when the declared name changes. Missing evidence of use remains unknown. Warn before retired replay. Block quarantined replay with exit 2. Verify a fresh no-skill run.
 
-- [ ] **T36 · Launch planned comparisons**
+- [x] **T36 · Launch planned comparisons** · [Verified](verification.md#t36)
   - **Needs** T25, T32, T35 · **Req** 1.8, 4.6, 5.2, 7.3, 7.7, 7.8
   - **Files** `src/compare.rs`, `src/scheduler.rs`, `src/cli.rs`, `src/plan.rs`
   - Implement `--compare-without-skill` and multiple reviewed conditions on one frozen suite. Record randomized balanced order, actual schedule and one run per condition. Withhold labels and prior outputs from judges.
