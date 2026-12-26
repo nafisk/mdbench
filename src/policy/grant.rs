@@ -74,7 +74,13 @@ impl Store {
                 .collect::<std::collections::BTreeSet<_>>()
                 .into_iter()
                 .collect(),
-            stages: if review.regrade.is_some() {
+            stages: if review.pilot.is_some() {
+                let mut stages = vec!["pilot".into(), "execution".into()];
+                if review.settings.judge.is_some() {
+                    stages.push("judging".into());
+                }
+                stages
+            } else if review.regrade.is_some() {
                 vec!["judging".into()]
             } else if review.settings.judge.is_some() {
                 vec!["execution".into(), "judging".into()]
@@ -267,6 +273,12 @@ impl Store {
         self.check_review(plan, plan, &scope, now)
             .map_err(|_| store::Error::UnsafeData)?;
         self.check_input_location(&policy)?;
+        if review.pilot.is_some() {
+            return Ok(Consent {
+                policy,
+                existing: None,
+            });
+        }
         let prior:Option<(String,i64)>=self.db.query_row(
             "SELECT g.id,g.expires FROM stage_grants g LEFT JOIN judgment_limits j ON j.grant_id=g.id
              WHERE g.plan=?1 AND g.principal=?2 AND g.partition=?3 AND g.expires>?4

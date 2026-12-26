@@ -59,6 +59,8 @@ pub struct Review {
     pub judged: Vec<String>,
     pub authoring: Option<Digest>,
     pub calibration: Option<Digest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pilot: Option<crate::calibration::Pilot>,
 }
 
 impl Review {
@@ -169,6 +171,9 @@ impl Store {
                 files.insert(name.to_string(), body);
             }
         }
+        if options.pilot.as_ref().is_some_and(|p| !p.valid(&candidate)) {
+            return Err(Error::Blocked(Block::InvalidInput));
+        }
         let judged: Vec<_> = candidate
             .members()
             .iter()
@@ -225,6 +230,7 @@ impl Store {
             judged,
             authoring: options.authoring,
             calibration: options.calibration,
+            pilot: options.pilot.clone(),
             files: files
                 .iter()
                 .map(|(name, data)| (name.to_owned(), Digest::bytes(data.as_bytes())))
@@ -276,7 +282,13 @@ impl Store {
             |r| r.get(0),
         )?;
         let review: Review = store::decode(&text)?;
-        if !matches!(review.schema, 1 | 2) || review.id()? != plan {
+        if !matches!(review.schema, 1 | 2)
+            || review.id()? != plan
+            || review
+                .pilot
+                .as_ref()
+                .is_some_and(|p| !p.valid(&review.candidate) || review.regrade.is_some())
+        {
             return Err(Error::Stale);
         }
         Ok(review)

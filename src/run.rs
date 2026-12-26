@@ -194,6 +194,18 @@ impl Store {
         }
         let review = self.review(launch.plan)?;
         let candidate = &review.candidate;
+        if review.pilot.is_some()
+            && tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM requests WHERE grant_id=?1)",
+                [launch.grant.to_string()],
+                |r| r.get::<_, bool>(0),
+            )?
+        {
+            return Err(Problem::invalid(
+                "pilot_grant",
+                "A new pilot requires a fresh pilot grant.",
+            ));
+        }
         if review.regrade.is_some() || !runtime::supports(&review) {
             return Err(Problem::invalid(
                 "profile",
@@ -303,48 +315,65 @@ impl Store {
         let seed = Digest::text(&activity()?.to_string());
         if runs.len() > 1 {
             tx.execute(
-                "INSERT INTO comparison_groups VALUES(?1,?2,'balanced-rotation/v1')",
-                params![key, seed.to_string()],
+                "INSERT INTO comparison_groups VALUES(?1,?2,?3)",
+                params![
+                    key,
+                    seed.to_string(),
+                    review
+                        .pilot
+                        .as_ref()
+                        .map_or("balanced-rotation/v1", |p| p.order.as_str())
+                ],
             )?;
         }
         let order = crate::scheduler::permutation(seed, runs.len());
         let mut work = vec![];
-        for repetition in 1..=candidate.repetitions() {
-            for (index, member) in candidate.members().iter().enumerate() {
-                // Alternate the leading condition without changing the review order.
-                for offset in 0..runs.len() {
-                    let stride = (candidate.members().len() % runs.len()).max(1);
-                    let condition =
-                        order[(index + (repetition - 1) * stride + offset) % runs.len()];
-                    let run = runs[condition];
-                    let trial = activity()?;
-                    let request = Request {
-                        run,
-                        condition,
-                        case: member.id.clone(),
-                        repetition,
-                        key: activity()?,
-                        ..template.clone()
-                    };
-                    tx.execute(
-                        "INSERT INTO trial_bindings VALUES(?1,?2,?3,?4)",
-                        params![
-                            trial.to_string(),
-                            run.to_string(),
-                            member.id,
-                            repetition as i64
-                        ],
-                    )?;
-                    tx.execute(
-                        "INSERT INTO launch_slots VALUES(?1,?2,?3)",
-                        params![trial.to_string(), key, work.len() as i64],
-                    )?;
-                    work.push(Work {
-                        request,
-                        trial,
-                        saved: None,
-                    });
-                }
+        let count = candidate.members().len();
+        let pairs = count * candidate.repetitions();
+        let shuffled = review.pilot.as_ref().map(|_| {
+            crate::scheduler::permutation(Digest::list(&[seed, Digest::text("pairs")]), pairs)
+        });
+        for position in 0..pairs {
+            let index = shuffled.as_ref().map_or(position, |order| order[position]);
+            let repetition = index / count + 1;
+            let member = &candidate.members()[index % count];
+            // Alternate the leading condition without changing the review order.
+            for offset in 0..runs.len() {
+                let stride = (candidate.members().len() % runs.len()).max(1);
+                let lead = if shuffled.is_some() {
+                    position
+                } else {
+                    index % count + (repetition - 1) * stride
+                };
+                let condition = order[(lead + offset) % runs.len()];
+                let run = runs[condition];
+                let trial = activity()?;
+                let request = Request {
+                    run,
+                    condition,
+                    case: member.id.clone(),
+                    repetition,
+                    key: activity()?,
+                    ..template.clone()
+                };
+                tx.execute(
+                    "INSERT INTO trial_bindings VALUES(?1,?2,?3,?4)",
+                    params![
+                        trial.to_string(),
+                        run.to_string(),
+                        member.id,
+                        repetition as i64
+                    ],
+                )?;
+                tx.execute(
+                    "INSERT INTO launch_slots VALUES(?1,?2,?3)",
+                    params![trial.to_string(), key, work.len() as i64],
+                )?;
+                work.push(Work {
+                    request,
+                    trial,
+                    saved: None,
+                });
             }
         }
         store::commit_authority(tx)?;
@@ -410,3 +439,6 @@ impl Store {
         self.receipt(key)
     }
 }
+
+#[cfg(test)]
+mod pilot_tests;

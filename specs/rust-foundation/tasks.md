@@ -367,7 +367,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - Open imports through local history and the baseline picker. Expose per-metric direction, coverage, omissions, unavailable evidence and blocked replay reasons.
   - **Verify** Open a 12/86 mdBench JSON subset without installed packs. Inspect multiple metrics, timeout and verifier error. Verify no network, no automatic work and no incompatible delta.
 
-- [ ] **T55 · Run a separately approved pilot**
+- [x] **T55 · Run a separately approved pilot** · [Verified](verification.md#t55)
   - **Needs** T36 · **Req** 5.8, 7.7, 8.2, 8.3
   - **Files** `src/calibration.rs`, `src/plan.rs`, `src/policy.rs`, `src/scheduler.rs`, `src/run.rs`, `src/store.rs`
   - Require a distinct pilot grant. Freeze target and direction. Dispatch five independent samples per condition per case, randomize order, blind judges, vary seeds and forbid answer reuse. Record guarantees and actual outcomes.

@@ -11,6 +11,7 @@ use crate::{
 pub enum Replay {
     Rerun,
     CompareWithoutSkill,
+    Pilot(crate::calibration::Target),
     WithoutSkill,
     NewVersion {
         snapshot: Snapshot,
@@ -72,11 +73,15 @@ impl Store {
             .map_err(|_| {
                 Problem::invalid("assets", "Restore the exact saved pack to replay this run.")
             })?;
-        let paired = matches!(action, Replay::CompareWithoutSkill);
+        let pilot = match action {
+            Replay::Pilot(target) => Some(crate::calibration::Pilot::recorded(target)),
+            _ => None,
+        };
+        let paired = matches!(action, Replay::CompareWithoutSkill) || pilot.is_some();
         let skill = match action {
             Replay::WithoutSkill => Skill::NoSkill,
             Replay::Rerun if saved.run.skill.is_none() => Skill::NoSkill,
-            Replay::Rerun | Replay::CompareWithoutSkill => {
+            Replay::Rerun | Replay::CompareWithoutSkill | Replay::Pilot(_) => {
                 let pin = saved.run.skill.ok_or_else(|| {
                     Problem::invalid("skill", "Select the run that supplied a skill.")
                 })?;
@@ -113,13 +118,21 @@ impl Store {
             Skill::Reviewed(_) => Conditions::Skill,
             Skill::NoSkill => Conditions::WithoutSkill,
         };
-        let draft = saved.draft.for_replay(conditions);
+        let mut draft = saved.draft.for_replay(conditions);
+        if pilot.is_some() {
+            draft.workload(
+                conditions,
+                crate::calibration::REPETITIONS,
+                draft.setup().workers,
+            );
+        }
         let options = Preview {
             parent: Some(parent),
             capabilities: review.capabilities,
             policy: review.candidate.policy().clone(),
             authoring: review.authoring,
             calibration: review.calibration,
+            pilot,
             validations: review
                 .candidate
                 .members()

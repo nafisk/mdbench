@@ -207,6 +207,9 @@ impl Store {
             params![request.run.to_string(),request.plan.to_string(),request.condition as i64],|r|r.get(0))?;
         let review =
             self.check_revision(request.plan, request.approval, &scope, time, local, frozen)?;
+        if review.pilot.is_some() && !crate::runtime::supports(&review) {
+            return Err(Error::InvalidSlot);
+        }
         if let Some(spec) = &review.regrade {
             if request.phase != Phase::Judging
                 || request.run != spec.run
