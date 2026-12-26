@@ -26,6 +26,9 @@ mdbench plan --without-skill --pack NAME [--tests N] [--json]
 mdbench review PLAN_ID [--json]
 mdbench pack add|update DIRECTORY | list | remove SOURCE
 mdbench pack retire|quarantine --file NOTICE_JSON
+mdbench grant template PLAN_ID --json
+mdbench grant apply --file POLICY_JSON
+mdbench grant revoke GRANT_ID
 mdbench draft show ID
 mdbench draft edit ID --at-revision N --case INDEX --file EDIT_JSON
 
@@ -78,7 +81,7 @@ impl From<review::Error> for Problem {
     }
 }
 
-fn history() -> Result<Store> {
+fn history_path() -> Result<PathBuf> {
     let path = env::var_os("MDBENCH_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".mdbench")))
@@ -96,7 +99,11 @@ fn history() -> Result<Store> {
             .ok_or(input::Error::Path)?
             .trim_start_matches('/'),
     )?;
-    Ok(Store::open(&path)?)
+    Ok(path)
+}
+
+fn history() -> Result<Store> {
+    Ok(Store::open(&history_path()?)?)
 }
 
 fn input_root() -> Result<PathBuf> {
@@ -415,6 +422,7 @@ pub fn run(args: &[OsString]) -> Result<Report> {
             Some(&manage::directory(path)?),
         ),
         ["pack", args @ ..] => manage::registry(args),
+        ["grant", args @ ..] => manage::grants(args),
         ["draft", args @ ..] => manage::drafts(args),
         _ => match crate::parse(&args.iter().map(OsString::from).collect::<Vec<_>>()) {
             Ok(crate::Command::Help) => Ok(Report::complete(

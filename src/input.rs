@@ -144,6 +144,17 @@ impl Root {
         Ok(file)
     }
 
+    pub fn identity(&self) -> Result<Digest> {
+        let metadata = self.0.metadata()?;
+        Ok(Digest::record(
+            "input-root/v1",
+            &BTreeMap::from([
+                ("device".into(), Digest::integer(metadata.dev().into())),
+                ("inode".into(), Digest::integer(metadata.ino().into())),
+            ]),
+        ))
+    }
+
     pub(crate) fn operator_file(&self, name: &str) -> Result<String> {
         let file = self.open_relative(name)?;
         let before = stamp(&file)?;
@@ -202,6 +213,7 @@ pub enum Skill {
 
 /// Intentionally no Debug implementation. Readers explicitly request permitted fields.
 pub struct Snapshot {
+    pub(crate) input_root: Option<Digest>,
     source: Option<String>,
     markdown: String,
     files: BTreeMap<String, String>,
@@ -232,6 +244,7 @@ impl Snapshot {
             return Err(Error::Empty);
         }
         Ok(Self {
+            input_root: None,
             source: None,
             markdown,
             files: BTreeMap::new(),
@@ -262,6 +275,7 @@ impl Root {
         }
         let files = self.attachments(base, attachments, markdown.len())?;
         Ok(Snapshot {
+            input_root: Some(self.identity()?),
             source: Some(path),
             markdown,
             files,
@@ -271,6 +285,9 @@ impl Root {
     pub fn paste_with_files(&self, input: impl Read, attachments: &[&str]) -> Result<Snapshot> {
         let mut snapshot = Snapshot::paste(input)?;
         snapshot.files = self.attachments("", attachments, snapshot.markdown.len())?;
+        if !attachments.is_empty() {
+            snapshot.input_root = Some(self.identity()?);
+        }
         Ok(snapshot)
     }
 

@@ -1,0 +1,127 @@
+//! Local, offline authority for one exact plan. A policy can only narrow that plan.
+use super::{Scope, ledger};
+use crate::{
+    identity::{ActivityId, Digest},
+    plan::review::Review,
+    store::{self, Store},
+};
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, env, fs, os::unix::fs::MetadataExt};
+
+pub(crate) fn untrusted_job() -> bool {
+    [
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITLAB_CI",
+        "BUILDKITE",
+        "JENKINS_URL",
+        "CIRCLECI",
+        "TF_BUILD",
+    ]
+    .iter()
+    .any(|s| env::var_os(s).is_some())
+}
+
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Policy {
+    pub schema: u32,
+    pub principal: u32,
+    pub partition: Digest,
+    pub plan: Digest,
+    pub input_roots: Vec<Digest>,
+    pub stages: Vec<String>,
+    pub recipients: Vec<String>,
+    pub ceiling: u64,
+    pub expires: i64,
+}
+
+impl Store {
+    /// Disjoint database copies must not inherit execution authority.
+    pub fn partition(&self) -> store::Result<Digest> {
+        let meta = fs::symlink_metadata(self.db.path().ok_or(store::Error::UnsafeLocation)?)?;
+        let host = rustix::system::uname();
+        if host.nodename().to_bytes().is_empty() || !meta.is_file() || meta.nlink() != 1 {
+            return Err(store::Error::UnsafeLocation);
+        }
+        Ok(Digest::record(
+            "host-partition/v1",
+            &BTreeMap::from([
+                ("host".into(), Digest::bytes(host.nodename().to_bytes())),
+                ("device".into(), Digest::integer(meta.dev().into())),
+                ("database".into(), Digest::integer(meta.ino().into())),
+            ]),
+        ))
+    }
+
+    pub(crate) fn grant_policy(&self, plan: Digest, review: &Review) -> store::Result<Policy> {
+        Ok(Policy {
+            schema: 1,
+            principal: rustix::process::geteuid().as_raw(),
+            plan,
+            partition: self.partition()?,
+            input_roots: review.input_root.into_iter().collect(),
+            stages: vec!["execution".into()],
+            recipients: vec![review.settings.execution.recipient.clone()],
+            ceiling: review.settings.budget,
+            expires: 0,
+        })
+    }
+
+    pub(crate) fn apply_grant(&mut self, policy: Policy) -> store::Result<ActivityId> {
+        let tx = self.immediate()?;
+        let denied = store::Error::UnsafeData;
+        let now = ledger::now().map_err(|_| store::Error::UnsafeData)?;
+        let scope = Scope {
+            plan: policy.plan,
+            expires_at: policy.expires,
+            revoked: false,
+            ceiling: policy.ceiling,
+        };
+        let review = self
+            .check_review(policy.plan, policy.plan, &scope, now)
+            .map_err(|_| store::Error::UnsafeData)?;
+        let mut expected = self.grant_policy(policy.plan, &review)?;
+        expected.expires = policy.expires;
+        if untrusted_job()
+            || review.schema != 2
+            || policy != expected
+            || policy.ceiling != 0
+            || !crate::runtime::supports(&review)
+        {
+            return Err(denied);
+        }
+        let id = ActivityId::new()?;
+        tx.execute(
+            "INSERT INTO stage_grants(id,plan,principal,expires,ceiling,execution,judging,partition)
+             VALUES(?1,?2,?3,?4,0,1,0,?5)",
+            params![id.to_string(),policy.plan.to_string(),i64::from(policy.principal),
+                policy.expires,policy.partition.to_string()])?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    pub(crate) fn revoke_grant(&mut self, id: ActivityId) -> store::Result<()> {
+        if untrusted_job() {
+            return Err(store::Error::UnsafeLocation);
+        }
+        let partition = self.partition()?;
+        let tx = self.write()?;
+        if tx.execute(
+            "UPDATE stage_grants SET revoked=1 WHERE id=?1 AND principal=?2 AND partition=?3",
+            params![
+                id.to_string(),
+                i64::from(rustix::process::geteuid().as_raw()),
+                partition.to_string()
+            ],
+        )? != 1
+        {
+            return Err(store::Error::Missing);
+        }
+        tx.execute("UPDATE stage_attempts SET state='released',charged=0 WHERE grant_id=?1 AND state='reserved'",
+            [id.to_string()])?;
+        tx.commit()?;
+        Ok(())
+    }
+}

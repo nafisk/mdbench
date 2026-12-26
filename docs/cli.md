@@ -47,3 +47,21 @@ Use the manifest's source name to select an installed pack. Auto considers compa
 Each edit must name the current revision. Case numbers start at one. A custom file can be as small as `{"assignment":"Handle duplicate rows","setup":"Two rows share a key"}`. Add optional `expected` text and lists of `checks` and `improvements`. Incomplete edits remain drafts until validated. Other edits use `--add ID --file FILE`, `--remove INDEX`, `--case INDEX --replace UPSTREAM_ID` or `--tests COUNT`. Inspect an earlier revision with `draft show ID --at-revision N`. Its old review remains readable and stale for launch.
 
 For a lifecycle notice use `pack retire --file /absolute/notice.json` or `pack quarantine --file /absolute/notice.json`. The file must contain `case` (the complete case revision returned by pack installation) and `reason`. Use an owner-only regular file in a private directory outside the input root and working directory. Run from a trusted local operator session. Never provision authority in a shared job or rely on environment flags to isolate processes with the same OS account. Current notices exclude cases from fresh selection and identify affected records. A quarantine also blocks admission through affected ancestry.
+
+## Local simulation grants
+
+A grant permits the offline adapter to use a reviewed snapshot. Review the plan before granting it. Run the following commands in the trusted local session that owns the history folder.
+
+```sh
+mdbench review "$PLAN_ID"
+mdbench grant template "$PLAN_ID"
+```
+
+The template prints JSON with expiry zero. Store it in a new private file under `$MDBENCH_HOME/operator` (by default `$HOME/.mdbench/operator`). Keep that directory at mode 0700, the file at 0600, and both outside the project, pack and input roots. Set only `expires` to a future UTC Unix timestamp in seconds. In JSON mode, extract just `data.policy` from the template response.
+
+```sh
+mdbench grant apply --file "${MDBENCH_HOME:-$HOME/.mdbench}/operator/local.json" --json
+mdbench grant revoke "$GRANT_ID" --json
+```
+
+The template binds the full plan, reviewed root fingerprints, user ID and local history partition. The current profile permits local execution with a zero spending ceiling and no judge. Replacing the database with a copy, changing account or moving to another host invalidates that partition. Revocation releases reservations that have yet to reach handoff. Grant provisioning and execution in detected CI environments are disabled. The local policy assumes an operator-controlled account and storage. Keep untrusted processes out of that account.

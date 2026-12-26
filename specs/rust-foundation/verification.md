@@ -333,3 +333,17 @@ Rechecked case membership against the verified manifest and bound trial IDs to l
 - `cargo test --locked --no-default-features`
 - `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
 - `cargo test --offline --locked --lib runtime::tests`
+
+## T23
+
+Manage headless grants · 2026-12-26 · Criteria 4.6, 4.8, 5.1, 5.8
+
+Added local operator grant templates, application, revocation and handoff rechecks. Bound the approved root, stage, recipient, identity, host and database partition, expiry and zero-cost ceiling to the exact reviewed simulation. All 100 tests passed. Verified private file ownership and modes, CI denial, forged scopes, project files, changed working directories, revocation after reservation and zero unauthorized outputs. Enabled system on existing rustix 1.1.7 for local host identity with no lockfile or package changes. Remove that feature with the uname lookup if the host identity source changes.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test grants --test admission`
+- `cargo tree --locked --offline -p rustix --depth 1`
+
+**Limitations** Only zero-cost bundled simulation is eligible. The local trust boundary requires operator-owned storage outside the evaluated tree. Untrusted shared accounts and CI are unsupported.

@@ -22,15 +22,11 @@ pub(super) fn operator_document(path: &str) -> Result<String> {
     if !path.is_absolute()
         || path.starts_with(&cwd)
         || path.starts_with(input_root()?)
-        || [
-            "CI",
-            "GITHUB_ACTIONS",
-            "GITLAB_CI",
-            "BUILDKITE",
-            "JENKINS_URL",
-        ]
-        .iter()
-        .any(|s| env::var_os(s).is_some())
+        || crate::policy::grant::untrusted_job()
+        || path
+            .ancestors()
+            .skip(1)
+            .any(|p| p.join(".git").exists() || p.join("pack.json").exists())
     {
         return Err(denied());
     }
@@ -220,4 +216,71 @@ pub(super) fn drafts(args: &[&str]) -> Result<Report> {
         }),
         text,
     ))
+}
+
+pub(super) fn grants(args: &[&str]) -> Result<Report> {
+    use crate::policy::grant::{Policy, untrusted_job};
+    let denied = || {
+        Problem::invalid(
+            "grant",
+            "Check the exact local simulation policy, its private operator directory and its expiry.",
+        )
+    };
+    if untrusted_job() {
+        return Err(denied());
+    }
+    let mut db = history()?;
+    match args {
+        ["template", plan] => {
+            let plan = plan.parse().map_err(|_| usage())?;
+            let review = db.review(plan)?;
+            if !crate::runtime::supports(&review) || review.settings.budget != 0 {
+                return Err(denied());
+            }
+            let policy = db.grant_policy(plan, &review)?;
+            Ok(Report::complete(
+                json!({"plan":plan}),
+                json!({"policy":policy}),
+                serde_json::to_string_pretty(&policy).map_err(|_| denied())?,
+            ))
+        }
+        ["apply", "--file", file] => {
+            let path = Path::new(file);
+            if path.parent() != Some(&history_path()?.join("operator")) {
+                return Err(denied());
+            }
+            let text = operator_document(file)?;
+            let policy: Policy = serde_json::from_str(&text).map_err(|_| denied())?;
+            // A changed working directory must not turn a file in the original
+            // evaluated tree into operator authority.
+            for parent in path
+                .ancestors()
+                .skip(1)
+                .take_while(|p| p.parent().is_some())
+            {
+                let identity = Root::open(parent)?.identity()?;
+                if policy.input_roots.contains(&identity) {
+                    return Err(denied());
+                }
+            }
+            let plan = policy.plan;
+            let expires = policy.expires;
+            let grant = db.apply_grant(policy).map_err(|_| denied())?;
+            Ok(Report::complete(
+                json!({"grant":grant,"plan":plan}),
+                json!({"expires":expires,"ceiling":0}),
+                format!("Local simulation grant {grant}\nExpires {expires}"),
+            ))
+        }
+        ["revoke", id] => {
+            let grant = id.parse().map_err(|_| usage())?;
+            db.revoke_grant(grant)?;
+            Ok(Report::complete(
+                json!({"grant":grant}),
+                json!({"revoked":true}),
+                format!("Revoked grant {grant}"),
+            ))
+        }
+        _ => Err(usage()),
+    }
 }

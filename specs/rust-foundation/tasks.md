@@ -155,7 +155,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Use an explicitly offline runner to return a bounded recorded deliverable in a fresh context. Check only declared typed values and fixture assertions locally. Separate private checks from inputs. Reject secrets before saving. Persist answer, evidence and outcome in stage order. Never execute fixture code. Mark recorded inputs, verifier observations and results as simulated.
   - **Verify** Run two cases with unique markers. Prove no cross-trial or private input exposure. A wrong answer can score zero. A missing artifact is unscored. Count zero judge and provider calls.
 
-- [ ] **T23 · Manage headless grants**
+- [x] **T23 · Manage headless grants** · [Verified](verification.md#t23)
   - **Needs** T18, T20 · **Req** 4.6, 4.8, 5.1, 5.8
   - **Files** `src/cli.rs`, `src/policy.rs`
   - Add local grant apply and revoke. Check operator ownership, modes, permitted roots, stages, recipients, host partition, cap and expiry outside the checkout. Refuse untrusted CI without proven separation.
