@@ -96,3 +96,18 @@ Reviewed manifests, archive checksums against Cargo.lock and the rustix compiler
 - `cargo tree --locked --offline`
 
 **Limitations** Verified on macOS. Capture currently accepts UTF-8 text, up to 1 MiB per file, 8 MiB total and 128 explicit attachments. It rejects links conservatively. Secret detection covers known patterns, cannot recognize every possible secret and must run again on decoded fields.
+
+## T08
+
+Load a data-only pack · 2026-12-26 · Criteria 2.2, 2.4, 2.5, 4.5, 4.7, 5.2, 7.6, 8.1
+
+Loaded versioned, bounded data-only manifests with source-qualified digests. Six pack tests and 32 Rust tests in total passed. Changed each public, private and transitive dependency under one tag. Only the dependent case changed. Rejected mutable images, commands, missing assets, duplicate keys and measures, cycles, traversal, escaped sensitive strings and a mismatched pin. A public case projection includes shared inputs and excludes unrelated and private files.
+
+Reviewed crates.io manifests, archives against Cargo.lock and compiler probes. serde 1.0.230 with derive and serde_json 1.0.157 parse the closed typed schema. New transitive locks include serde_core and serde_derive 1.0.230, itoa 1.0.19, memchr 2.8.4, proc-macro2 1.0.109, quote 1.0.47, syn 3.0.10, unicode-ident 1.0.27 and zmij 1.0.23. Removal requires a strict replacement decoder and canonical encoder before regenerating the lockfile.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test pack_reader`
+
+**Limitations** Pack loading is local and in memory. Caching policy, activation and execution are separate. The fixture uses synthetic image metadata. No image was pulled or executed.
