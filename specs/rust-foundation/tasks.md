@@ -27,7 +27,7 @@ Design §§1–3, 7. Get the result reader right before building execution.
   - Create a dependency-free entry point and callable core. Reserve the optional `tui` feature. Route help and command errors without opening history. Give a clear install remedy when an interactive launch lacks the renderer.
   - **Verify** Run `mdbench --help` without a TTY. Reject an unknown command. Check bare and path-only launches on a headless build exit nonzero and name the interactive package or feature.
 
-- [ ] **T03 · Describe native measurements**
+- [x] **T03 · Describe native measurements** · [Verified](verification.md#t03)
   - **Needs** T02 · **Req** 3.7, 6.5, 7.4, 7.9
   - **Files** `src/metrics.rs`
   - Carry exact values or missing observations with named units, direction, aggregation, denominators and coverage rules. Represent exact, binary, ten-point and multidimensional policies.

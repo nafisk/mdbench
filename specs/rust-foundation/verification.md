@@ -25,3 +25,15 @@ Added one dependency-free Rust binary and library. Three headless process tests 
 - `target/debug/mdbench --help </dev/null`
 
 **Limitations** The tui feature is reserved. Renderer installation and scripted evaluation commands are separate tasks.
+
+## T03
+
+Describe native measurements · 2026-12-25 · Criteria 3.7, 6.5, 7.4, 7.9
+
+Preserved measure definitions, exact unreduced values, sample counts and observed/planned trial counts independently. All six tests passed, including a three-dimensional in-memory round trip, zero versus absent observations, wide integer comparisons, invalid coverage and direction-aware interpretation.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Native fractions use signed 64-bit numerators and positive unsigned 64-bit denominators. Unsupported external rules remain data only. Import validation and comparison eligibility are separate tasks.
