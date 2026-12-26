@@ -176,3 +176,14 @@ fn statuses_and_unwritable_stdout_are_distinct() {
             .is_err()
     );
 }
+
+#[test]
+fn a_broken_diagnostic_stream_preserves_the_error_envelope() {
+    use mdbench::report::Problem;
+    let result = Report::from_result(Err(Problem::invalid("input", "bad\u{200b}\u{e0041}")));
+    let mut output = Vec::new();
+    assert_eq!(result.emit(true, &mut output, &mut &mut [][..]).unwrap(), 2);
+    assert!(!String::from_utf8_lossy(&output).contains(['\u{200b}', '\u{e0041}']));
+    let decoded: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(decoded["errors"][0]["message"], "bad\u{200b}\u{e0041}");
+}

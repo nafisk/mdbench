@@ -71,13 +71,6 @@ impl Report {
         })
     }
     pub fn emit(&self, json: bool, out: &mut impl Write, err: &mut impl Write) -> io::Result<u8> {
-        for message in self
-            .warnings
-            .iter()
-            .chain(self.errors.iter().map(|e| &e.message))
-        {
-            writeln!(err, "mdbench: {}", inert(message))?;
-        }
         if json {
             let encoded = serde_json::to_string(self)?;
             writeln!(out, "{}", escape_format(&encoded))?;
@@ -85,6 +78,13 @@ impl Report {
             writeln!(out, "{}", escape_format(&self.text))?;
         }
         out.flush()?;
+        for message in self
+            .warnings
+            .iter()
+            .chain(self.errors.iter().map(|e| &e.message))
+        {
+            let _ = writeln!(err, "mdbench: {}", inert(message));
+        }
         Ok(self.status as u8)
     }
 }
@@ -95,12 +95,19 @@ fn escape_format(value: &str) -> String {
     let mut result = String::with_capacity(value.len());
     for c in value.chars() {
         match c {
-            '\u{7f}'..='\u{9f}'
+            '\u{0}'..='\u{8}'
+            | '\u{b}'..='\u{1f}'
+            | '\u{7f}'..='\u{9f}'
             | '\u{061c}'
-            | '\u{200e}'
-            | '\u{200f}'
+            | '\u{200b}'..='\u{200f}'
             | '\u{2028}'..='\u{202e}'
-            | '\u{2066}'..='\u{2069}' => write!(result, "\\u{:04x}", c as u32).unwrap(),
+            | '\u{2060}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{e0000}'..='\u{e007f}' => {
+                for unit in c.encode_utf16(&mut [0; 2]) {
+                    write!(result, "\\u{unit:04x}").unwrap();
+                }
+            }
             _ => result.push(c),
         }
     }

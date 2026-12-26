@@ -89,12 +89,16 @@ impl Store {
             .members()
             .iter()
             .filter(|m| {
-                pack.manifest().cases.iter().any(|c| {
-                    c.id == m.id
-                        && c.checks.iter().any(|check| {
-                            matches!(check.kind, CheckKind::Judged | CheckKind::Combined)
-                        })
-                })
+                draft
+                    .rows()
+                    .iter()
+                    .any(|row| row.id == m.id && row.custom.is_none())
+                    && pack.manifest().cases.iter().any(|c| {
+                        c.id == m.id
+                            && c.checks.iter().any(|check| {
+                                matches!(check.kind, CheckKind::Judged | CheckKind::Combined)
+                            })
+                    })
             })
             .map(|m| m.id.clone())
             .collect();
