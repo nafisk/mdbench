@@ -10,7 +10,7 @@ import oci_probe
 
 CID = "f" * 64
 FOREIGN = "e" * 64
-IMAGE = "sha256:" + "a" * 64
+IMAGE = oci_probe.IMAGE
 
 
 def created(args):
@@ -19,11 +19,11 @@ def created(args):
     nonce = args[args.index("--label") + 1].split("=")[1]
     return dict(
         Id=CID, Image=IMAGE, Name="/" + args[args.index("--name") + 1],
-        Path="/usr/bin/python3", Args=args[-4:],
+        Path=oci_probe.PYTHON, Args=args[-4:], State=dict(Status="created", Running=True),
         Config=dict(User="65534:65534", Labels={"mdbench.probe": nonce},
                     Healthcheck={"Test": ["NONE"]}),
         Mounts=[dict(Type="bind", Source=source, Destination="/probe.txt", RW=False)],
-        HostConfig=dict(Privileged=False, ReadonlyRootfs=True, CapDrop=["ALL"],
+        HostConfig=dict(RestartPolicy=dict(Name="no"), AutoRemove=False, Privileged=False, ReadonlyRootfs=True, CapDrop=["ALL"],
                         SecurityOpt=["no-new-privileges"], NetworkMode="none", IpcMode="none",
                         PidMode="", UTSMode="", UsernsMode="", CgroupnsMode="private", Tmpfs={"/tmp": oci_probe.TMPFS},
                         PidsLimit=16, Memory=67108864, MemorySwap=67108864, NanoCpus=500000000),
@@ -32,7 +32,8 @@ def created(args):
 
 class Probe(unittest.TestCase):
     def run_probe(self, host="linux trusted 2", image=IMAGE, fail=None, change=None,
-                  drift_at=1, change_engine_at=None, returned=CID, residual=False, duplicate=False):
+                  drift_at=1, change_engine_at=None, returned=CID, residual=False, duplicate=False,
+                  rootless=True):
         self.calls = []
         self.containers = {FOREIGN}
         inspections = 0
@@ -67,8 +68,15 @@ class Probe(unittest.TestCase):
                     self.containers.remove(CID)
             if op == "ps":
                 self.assertEqual(args[-1], "id=" + CID)
-            outputs = dict(info="linux different 2" if host_checks == change_engine_at else host,
-                           image=json.dumps([dict(Id=image, Os="linux", Config={})]),
+            security = ["name=seccomp,profile=builtin", "name=cgroupns"]
+            if rootless:
+                security.append("name=rootless")
+            info = dict(ID="different" if host_checks == change_engine_at else host.split()[1],
+                        OSType="linux", CgroupVersion="2", Architecture="x86_64",
+                        CgroupDriver="systemd", ServerVersion="29.1.3", SecurityOptions=security)
+            outputs = dict(info=json.dumps(info),
+                           image=json.dumps([dict(Id=image, Os="linux", Config={},
+                                                  Architecture="amd64", Descriptor=dict(digest=image))]),
                            ps=CID if CID in self.containers else "", create=returned,
                            logs="isolated", wait="137")
             return SimpleNamespace(stdout=outputs.get(op, ""))
@@ -85,6 +93,11 @@ class Probe(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.run_probe(image="unapproved:latest")
         self.assertEqual(self.calls, [])
+        with self.assertRaisesRegex(RuntimeError, "Unqualified image"):
+            self.run_probe(image="sha256:" + "b" * 64)
+        with self.assertRaisesRegex(RuntimeError, "engine"):
+            self.run_probe(rootless=False)
+        self.assertNotIn("create", self.operations)
         with self.assertRaises(RuntimeError):
             self.run_probe(host="linux different 2")
         self.assertEqual(self.operations, ["info"])
@@ -141,6 +154,8 @@ class Probe(unittest.TestCase):
     def test_unsafe_configuration_is_removed_before_start(self):
         bad = [
             lambda r: r["Config"].update(User="0"),
+            lambda r: r["Config"].update(Env=["EXTRA=unreviewed"]),
+            lambda r: r["State"].update(Status="running"),
             lambda r: r["Config"].update(Healthcheck={"Test": ["CMD", "extra"]}),
             lambda r: r["Mounts"].append(dict(Type="volume")),
             lambda r: r["Mounts"][0].update(RW=True),

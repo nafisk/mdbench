@@ -419,7 +419,7 @@ Design §§6, 8–9. No live profile is selectable until its own evidence is com
   - Drive the provider adapter through an instrumented offline transport for authoring, validation, execution and judging. Require a tool-disabled client, clean instruction manifest, stage-specific schema and per-attempt budget. Keep each live capability disabled until separately proven. Test without OCI or renderer libraries.
   - **Verify** Inject an ambient skill, changed model, tool request, redirect, extra billable call and mid-request revocation. Reject each. Confirm a client alias alone cannot establish model identity.
 
-- [ ] **T63 · Check an isolated runtime offline** · [Offline checks, qualification blocked](verification.md#t63) · [Follow-up](verification.md#t63-follow-up)
+- [x] **T63 · Check an isolated runtime offline** · [Verified on rootless Linux](verification.md#t63-host-qualification) · [Initial checks](verification.md#t63) · [Follow-up](verification.md#t63-follow-up)
   - **Needs** T21, T27, T28 · **Req** 4.7, 5.2, 5.5, 5.7, 5.9
   - **Files** `src/runtime/oci.rs`, `tests/isolation.rs`
   - Use a preapproved local Linux OCI engine and pinned image. Probe read-only mounts, ownership, denied access, network isolation, hard resource limits and cleanup. Keep the capability disabled without proof.

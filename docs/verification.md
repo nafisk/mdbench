@@ -133,13 +133,20 @@ control over its configuration, effective tools, model identity or billing.
 Its events are an internal test protocol. They cannot authorize a run or
 settle a real charge.
 
-## Isolated host qualification remains open
+## Offline isolation on Linux
 
-No host profile is enabled. The [operator probe](../tests/oci_probe.py) takes
-four explicit arguments, an absolute Docker executable, a local Unix socket,
-the approved engine ID and an approved local Linux image ID. It requires
-cgroup v2 and an image containing /usr/bin/python3. Never obtain an image
-from a benchmark or start an engine to satisfy this check.
+The [operator probe](../tests/oci_probe.py) qualifies one session on an
+approved, local rootless Docker 29.1.3 engine with systemd cgroup v2, built-in
+seccomp and private cgroup namespaces. The tested Linux x86_64 image is
+the official Python 3.11.18 Alpine 3.25 manifest. Its digest must match the
+local image ID. Supply the socket and engine identity from the approved
+host inventory. There is no installation, pull, daemon startup or fallback.
+
+```sh
+python3 -B tests/oci_probe.py --engine /usr/bin/docker \
+  --socket "$SOCKET" --engine-id "$ENGINE_ID" \
+  --image sha256:7daf79ce858583aa9d034191ef659bb8389b0a6e0782515dd4e91604360de332
+```
 
 The probe checks a synthetic read-only marker, UID and GID, root filesystem,
 loopback-only interfaces, resource limits, a bounded temporary directory,
@@ -155,10 +162,10 @@ checks without accessing an engine. See Docker's
 [container options](https://docs.docker.com/reference/cli/docker/container/run/),
 [network isolation](https://docs.docker.com/engine/network/drivers/none/) and
 [resource controls](https://docs.docker.com/engine/containers/resource_constraints/).
-It never loads a task or mounts history. Passing the probe would provide
-only part of the required evidence. Recheck denied host access, complete
-mounts, engine and image identity, limits and recovery on the approved host
-before any profile change.
+The inert probe also verifies that a neighboring file stays outside the
+mount, the environment is restricted and no host Docker socket is present.
+It confers no persistent capability on the CLI. Repeat the probe in the
+same session as any approved offline checks.
 
 ## Live provider qualification remains open
 
