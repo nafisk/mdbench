@@ -211,7 +211,7 @@ Design §§4, 6. Make fan-out, cancellation and uncertain charges safe before ad
 
 Design §§1, 4, 7. Inspect evidence, replay a saved version and separate comparisons from ancestry.
 
-- [ ] **T31 · Authorize a downstream evidence projection**
+- [x] **T31 · Authorize a downstream evidence projection** · [Verified](verification.md#t31)
   - **Needs** T21, T27 · **Req** 4.8, 5.1, 6.2, 7.6
   - **Files** `src/evidence.rs`, `src/policy.rs`, `src/scheduler.rs`
   - Build only the approved fields for a downstream judge. Check producer, recipient, model, scope, redaction and byte limits and persist the projection digest before transfer.

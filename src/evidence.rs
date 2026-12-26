@@ -1,10 +1,12 @@
 //! Only a verified, audience-specific projection can leave the evidence store.
+mod projection;
 pub(crate) mod structured;
 use crate::{
     identity::{ActivityId, Digest},
     input,
     store::{self, Store},
 };
+pub use projection::JudgePacket;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 

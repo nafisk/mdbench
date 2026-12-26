@@ -467,3 +467,17 @@ All 137 tests passed. SQLite disk-full injection rolled back the failed projecti
 - `cargo test --locked --offline --test admission --test grants`
 
 **Limitations** The write-ahead log limit applies between transactions. Interrupted authority commits can leave history read-only. Whole-host filesystem rollback needs independent billing authority and remains outside the local simulation profile.
+
+## T31
+
+Authorize a downstream evidence projection · 2026-12-26 · Criteria 4.8, 5.1, 6.2, 7.6
+
+All 140 tests passed. The fake recipient saw only the approved patch. A second database connection verified the committed digest, byte count and handoff before reading it. Changed producer, destination, model, redaction, field list, allowance and revoked grants delivered nothing. A payload that exceeded its limit only after JSON escaping kept the complete original answer and sent no excerpt.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib policy::settlement`
+- `cargo test --locked --offline --test artifacts --test review`
+
+**Limitations** This is a local, recorded disclosure boundary. No provider transport or billable judge was used.
