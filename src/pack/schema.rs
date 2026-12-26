@@ -14,6 +14,8 @@ pub struct Manifest {
     /// When declared, select exactly one named split and respect its size constraints.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub splits: Vec<Split>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lineage: Vec<Link>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -116,4 +118,14 @@ pub struct Split {
     pub members: Vec<String>,
     pub minimum: usize,
     pub indivisible: bool,
+}
+
+/// Lineage is separate from case content. An identical case cannot shed its ancestry.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Link {
+    pub case: String,
+    pub parent: crate::identity::Digest,
+    pub replaces: bool,
+    pub changes: String,
 }

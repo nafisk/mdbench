@@ -113,7 +113,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Open an owner-only local SQLite store with bounded artifacts, WAL and schema versioning. Persist related records and their history projection atomically. Keep temporary and journal files private. Use system SQLite where compatible. Include native metric and evidence records.
   - **Verify** Inject a failed write, reopen and check that no partial record became visible. Verify directory and sidecar permissions. Read while another process commits.
 
-- [ ] **T16 · Keep pinned packs and lifecycle notices**
+- [x] **T16 · Keep pinned packs and lifecycle notices** · [Verified](verification.md#t16)
   - **Needs** T08, T13, T14, T15 · **Req** 2.2, 2.5, 2.6, 5.2, 7.6, 8.1
   - **Files** `src/pack.rs`, `src/store.rs`
   - Install, update, list and remove local packs atomically. Retain only fingerprints for assets that cannot be cached. Keep earlier pins, track forks and require explicit `replaces` links. Apply retirement and quarantine to Auto, including affected descendants.

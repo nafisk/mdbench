@@ -217,3 +217,19 @@ Reviewed crates.io archives against Cargo.lock, compiler/link probes and resolve
 - `otool -L <compiled mdbench library test binary>`
 
 **Limitations** Tested in private temporary directories on macOS using synthetic records. Requires SQLite 3.37 or newer. No provider was called.
+
+## T16
+
+Keep pinned packs and lifecycle notices · 2026-12-26 · Criteria 2.2, 2.5, 2.6, 5.2, 7.6, 8.1
+
+Added atomic pack registration, immutable revision lookup and per-asset verification. Updates and removals preserve historical releases. Tests cover changed files under reused tags, noncacheable content and rejected synthetic secret absence in SQLite and sidecars. Confirmed three-generation quarantine through removal and reopen, blocked lineage erasure, separate notices and exact reviewed successors. Release differences distinguish edits from explicit replacements. All 63 tests passed.
+
+Enabled the existing locked rusqlite 0.44.0 backup feature with no new packages. A migration test exposed a conflict between VACUUM INTO and a pre-created private file. The SQLite backup API preserves private permissions and the test verified both the original v1 backup and the upgraded store. Removing the feature needs a verified equivalent before running future migrations.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test registry`
+- `cargo test --locked --offline --lib store::tests::migrating`
+
+**Limitations** Declared ancestry is checked against locally known revisions. Undeclared derivation of genuinely new material cannot be inferred from a name. Operator access and admission-time rechecks are later tasks.
