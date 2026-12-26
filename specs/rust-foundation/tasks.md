@@ -235,7 +235,7 @@ Design §§1, 4, 7. Inspect evidence, replay a saved version and separate compar
   - Match by case IDs and complete control manifests. Require uniform grading, defined direction for improvement labels and sufficient coverage. Show signed per-case and aggregate changes, limitations and ranges. Allow in-place baseline selection with `compare`. Distinguish within-case ranges from variation across cases. Label single trials as observations.
   - **Verify** Reorder rows. Block deltas for mismatched settings, two unknown controls, missing required trials, changed successors or simulated versus measured runs. Preserve +0.4 and −4.0 on row 02 in the historical demo. Verify binary, lower-is-better latency, percentage points and unknown polarity.
 
-- [x] **T35 · Replay a skill or replace it** · [Verified](verification.md#t35)
+- [x] **T35 · Replay a skill or replace it** · [Verified](verification.md#t35) · [Follow-up](verification.md#t35-follow-up)
   - **Needs** T24, T34 · **Req** 1.7, 1.8, 2.6, 7.1, 7.2, 7.3
   - **Files** `src/run.rs`, `src/cli.rs`
   - Add plans for rerun, new version and without skill. Reuse the suite and settings. Load saved bytes on rerun and newly reviewed bytes for replacements. Save parent and skill availability separately from verified use. Preserve historical scores with warnings and replacement notices.

@@ -50,7 +50,7 @@ fn fixture() -> (Home, Value) {
     (h, p)
 }
 
-fn launch(h: &Home, plan: &Value, key: &str) -> Value {
+fn grant(h: &Home, plan: &Value) -> Value {
     let id = plan["ids"]["plan"].as_str().unwrap();
     let mut policy = h.json(&["grant", "template", id], "", 0)["data"]["policy"].clone();
     policy["expires"] = json!(4102444800_i64);
@@ -68,7 +68,11 @@ fn launch(h: &Home, plan: &Value, key: &str) -> Value {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let grant: Value = serde_json::from_slice(&output.stdout).unwrap();
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+fn launch(h: &Home, plan: &Value, key: &str) -> Value {
+    let id = plan["ids"]["plan"].as_str().unwrap();
+    let grant = grant(h, plan);
     h.json(
         &[
             "run",
@@ -170,8 +174,26 @@ fn paste_requires_name_acknowledgment_and_quarantine_preserves_prior_results() {
         .unwrap();
     let pin = draft.rows()[0].origin.unwrap();
     let replay = ["plan", "--from", "1", "--rerun"];
+    let approved = h.json(&replay, "", 0);
+    let id = approved["ids"]["plan"].as_str().unwrap();
+    let g = grant(&h, &approved);
     db.notify_case(pin, Action::Retire, "New revision available")
         .unwrap();
+    let stopped = h.json(
+        &[
+            "run",
+            id,
+            "--grant",
+            g["ids"]["grant"].as_str().unwrap(),
+            "--approve",
+            id,
+            "--request",
+            "retired",
+        ],
+        "",
+        2,
+    );
+    assert_eq!(stopped["errors"][0]["code"], "stale");
     let output = h.output(&["plan", "--from", "1", "--rerun", "--json"], "");
     assert!(output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("retired"));
@@ -223,4 +245,23 @@ fn derived_judging_grant_preserves_the_original_input_boundary() {
         policy["data"]["policy"]["input_roots"],
         json!([p["data"]["review"]["input_root"]])
     );
+}
+
+#[test]
+fn failed_upgrade_keeps_old_scores_readable() {
+    let (h, p) = fixture();
+    let first = launch(&h, &p, "first");
+    let db = rusqlite::Connection::open(h.0.join("history/history.db")).unwrap();
+    let current: i64 = db
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    db.execute_batch("DROP TABLE run_provenance; PRAGMA user_version=19;")
+        .unwrap();
+    drop(db);
+    fs::write(h.0.join(format!("history/failed-v19-to-v{current}")), []).unwrap();
+    let out = h.json(&["show", "1"], "", 0);
+    assert!(out["data"]["provenance"]["app_version"].is_null());
+    assert_eq!(out["data"]["average"], first["average"]);
+    let compared = h.json(&["compare", "1", "--against", "1"], "", 0);
+    assert_eq!(compared["data"]["candidate"]["average"], first["average"]);
 }

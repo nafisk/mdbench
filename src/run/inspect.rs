@@ -133,16 +133,17 @@ impl Store {
         detail: bool,
         set: Option<Digest>,
     ) -> store::Result<Vec<AttemptView>> {
-        let mut stmt = self.db.prepare(
-            "SELECT a.id,a.state,o.answer,
-             CASE WHEN ?2 IS NULL THEN g.result ELSE v.result END,
-             CASE WHEN ?2 IS NULL THEN g.digest ELSE v.digest END FROM trial_bindings t
+        let grades = if set.is_some() {
+            "revised_grades g ON g.job=o.job AND g.grade_set=?2"
+        } else {
+            "trial_grades g ON g.job=o.job AND ?2 IS NULL"
+        };
+        let mut stmt = self.db.prepare(&format!(
+            "SELECT a.id,a.state,o.answer,g.result,g.digest FROM trial_bindings t
              JOIN stage_attempts a USING(run_id,case_id,repetition)
              LEFT JOIN trial_outputs o ON o.job=a.id AND o.trial=t.trial
-             LEFT JOIN trial_grades g ON g.job=o.job
-             LEFT JOIN revised_grades v ON v.job=o.job AND v.grade_set=?2
-             WHERE t.trial=?1 AND a.stage='execution' ORDER BY a.ordinal",
-        )?;
+             LEFT JOIN {grades} WHERE t.trial=?1 AND a.stage='execution' ORDER BY a.ordinal"
+        ))?;
         let mut rows = stmt.query(params![trial.to_string(), set.map(|s| s.to_string())])?;
         let mut attempts = vec![];
         while let Some(row) = rows.next()? {
@@ -218,9 +219,9 @@ impl Store {
             input::check_text(reason)?;
         }
         let plan = parse(plan)?;
-        let provenance=self.db.query_row(
+        let provenance=if self.schema()? < 20 {None}else{self.db.query_row(
             "SELECT schema_version,app_version,skill_available,observed_use FROM run_provenance WHERE run_id=?1",
-            [&key],|r|Ok(Provenance{schema_version:r.get(0)?,app_version:r.get(1)?,skill_available:r.get(2)?,observed_use:r.get(3)?})).optional()?
+            [&key],|r|Ok(Provenance{schema_version:r.get(0)?,app_version:r.get(1)?,skill_available:r.get(2)?,observed_use:r.get(3)?})).optional()?}
             .unwrap_or_else(||Provenance{schema_version:None,app_version:None,skill_available:run.skill.is_some(),observed_use:"unknown".into()});
         if provenance.skill_available != run.skill.is_some()
             || (run.simulated && provenance.observed_use == "verified")

@@ -35,6 +35,8 @@ type Result<T> = std::result::Result<T, Error>;
 #[serde(deny_unknown_fields)]
 pub struct Review {
     pub schema: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retirements: Vec<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparison: Option<crate::compare::Controls>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -119,7 +121,18 @@ impl Store {
         if let Some(parent) = options.parent {
             self.get(parent)?;
         }
+        let mut retirements = vec![];
+        for pin in draft.rows().iter().filter_map(|item| item.origin) {
+            for n in self.case_notices(pin)? {
+                if n.action == crate::pack::registry::Action::Retire {
+                    retirements.push(n.number)
+                }
+            }
+        }
+        retirements.sort_unstable();
+        retirements.dedup();
         let mut review = Review {
+            retirements,
             comparison: None,
             parent: options.parent,
             schema: 2,
@@ -309,10 +322,10 @@ impl Store {
                     |r| r.get(0),
                 )?;
                 if stored != pin.to_string()
-                    || self
-                        .case_notices(pin)?
-                        .iter()
-                        .any(|n| n.action == crate::pack::registry::Action::Quarantine)
+                    || self.case_notices(pin)?.iter().any(|n| {
+                        n.action == crate::pack::registry::Action::Quarantine
+                            || (!frozen && !review.retirements.contains(&n.number))
+                    })
                 {
                     return Err(Error::Stale);
                 }

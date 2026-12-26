@@ -11,7 +11,6 @@ use crate::{
     store::{self, Store},
 };
 use num_rational::BigRational;
-use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
@@ -320,22 +319,33 @@ fn compare(
 
 impl Store {
     fn comparison_controls(&self, view: &RunView) -> Result<Option<Controls>> {
-        let plan = if let Some(set) = view.grade_set {
-            let id: String = self.db.query_row(
-                "SELECT plan FROM grade_sets WHERE id=?1 AND run_id=?2",
-                params![set.to_string(), view.run.id.to_string()],
-                |r| r.get(0),
-            )?;
-            id.parse().map_err(|_| store::Error::Corrupt)?
+        // A fresh grant may finish a partial set with different operational
+        // limits. Only controls from the actual judgments can establish a match.
+        let plans = if let Some(set) = view.grade_set {
+            self.db
+                .prepare(
+                    "SELECT DISTINCT g.plan FROM revised_grades r
+                JOIN stage_attempts a ON a.id=r.judge JOIN stage_grants g ON g.id=a.grant_id
+                WHERE r.grade_set=?1 AND a.state='completed'",
+                )?
+                .query_map([set.to_string()], |row| row.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?
         } else {
-            view.plan
+            vec![view.plan.to_string()]
         };
-        let review = self.review(plan)?;
-        if review.grading_policy()? != view.grading_policy || review.comparison.is_none() {
-            return Ok(None);
+        let mut controls = None;
+        for id in plans {
+            let review = self.review(id.parse().map_err(|_| store::Error::Corrupt)?)?;
+            let actual = Controls::freeze(&review, &view.draft)?;
+            if review.grading_policy()? != view.grading_policy
+                || review.comparison.as_ref() != Some(&actual)
+                || controls.as_ref().is_some_and(|prior| prior != &actual)
+            {
+                return Ok(None);
+            }
+            controls = Some(actual);
         }
-        let actual = Controls::freeze(&review, &view.draft)?;
-        Ok(review.comparison.filter(|saved| *saved == actual))
+        Ok(controls)
     }
 
     pub fn compare(
