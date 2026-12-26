@@ -39,9 +39,18 @@ pub struct AuthorPlan {
     pub skill: Digest,
     pub input_root: Option<Digest>,
     pub tasks: Vec<Task>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation: Option<crate::validate::Preview>,
 }
 
 impl AuthorPlan {
+    pub fn stage(&self) -> &'static str {
+        if self.validation.is_some() {
+            "validation"
+        } else {
+            "authoring"
+        }
+    }
     pub fn id(&self) -> store::Result<Digest> {
         Ok(Digest::document(
             store::encode(&("authoring/v1", self))?.as_bytes(),
@@ -101,6 +110,13 @@ impl Store {
                     .profile
                     .capture(p.provenance.operation, p.provenance.informed_by)?
             || p.tasks.is_empty()
+            || (p.validation.is_some()
+                && (p.revision < 1
+                    || p.validation
+                        != Some(crate::validate::Preview::recorded(
+                            &p.tasks,
+                            &p.provenance.profile.validation,
+                        )?)))
             || !recorded::supported(p.source)
         {
             return Err(store::Error::Corrupt);
@@ -222,6 +238,7 @@ impl Store {
             skill: skill_id,
             input_root: skill.input_root,
             tasks,
+            validation: None,
         };
         let id = self.save_author_plan(plan)?;
         for (name, body) in std::iter::once(("SKILL.md", skill.markdown()))
@@ -365,7 +382,7 @@ impl Store {
             partition: self.partition()?,
             plan: plan.id()?,
             input_roots: plan.input_root.into_iter().collect(),
-            stages: vec!["authoring".into()],
+            stages: vec![plan.stage().into()],
             recipients: vec!["local".into()],
             ceiling: 0,
             expires: 0,
@@ -377,3 +394,4 @@ impl Store {
 mod dispatch;
 #[cfg(test)]
 mod tests;
+mod validation;

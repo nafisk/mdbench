@@ -52,4 +52,5 @@ pub mod judge;
 pub mod run;
 pub mod runtime;
 pub mod scheduler;
+pub mod validate;
 pub mod verify;
