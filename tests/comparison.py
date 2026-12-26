@@ -101,8 +101,45 @@ def seed(key):
     cli("run", plan, "--approve", plan, "--grant", grant, "--request", key)
 
 
+def pilot(master, proc, root, env):
+    def press(key, marker):
+        os.write(master, key)
+        receive(master, proc, marker)
+
+    def counts():
+        return tuple(db.execute("SELECT count(*) FROM " + name).fetchone()[0]
+                     for name in ("requests", "stage_grants", "trial_bindings"))
+
+    press(down, b">  #41")
+    press(enter, b"P Pilot")
+    press(b"p", b"Calibration pilot?")
+    press(enter, b"P Pilot")
+    assert counts() == (2, 2, 2)
+    press(b"p", b"five trials per condition")
+    press(b"\x1b[F", b"Run pilot")
+    press(b"\t", b">  Run pilot")
+    press(enter, b"Pilot findings")
+    assert counts() == (3, 3, 12)
+    press(esc, b"P Findings")
+    press(b"p", b"independence unverified")
+    press(esc, b"P Findings")
+    press(b"m", b"New evaluation")
+    press(down, b">  #43")
+    press(down, b">  #42")
+    press(enter, b"P Pilot")
+    press(b"p", b"unmeasured")
+    press(esc, b"P Pilot")
+    press(b"m", b"New evaluation")
+    press(b"\x1b[F", b">  #41")
+    press(enter, b"P Pilot")
+    press(b"p", b"inconclusive")
+    press(esc, b"P Pilot")
+    press(b"m", b"New evaluation")
+    assert counts() == (3, 3, 12)
+
+
 if __name__ == "__main__":
-    for judged in (False, True):
+    for judged, workflow in ((False, simulate), (True, simulate), (False, pilot)):
         with tempfile.TemporaryDirectory() as d:
             folder = Path(d).resolve()
             work = folder / "work"
@@ -115,6 +152,6 @@ if __name__ == "__main__":
                 seed("first")
                 if not judged:
                     seed("second")
-                exercise([binary], b"q", b"mdBench", str(history), simulate)
+                exercise([binary], b"q", b"mdBench", str(history), workflow)
             finally:
                 db.close()

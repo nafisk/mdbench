@@ -71,6 +71,13 @@ fn disclosure(r: &Review, scope: &Consent) -> String {
         r.estimate.judge_attempts,
         policy.recipients.join(", ")
     );
+    if let Some(pilot) = &r.pilot {
+        let target = match pilot.target {
+            mdbench::calibration::Target::ScoreAtLeastEight => "≥8/10",
+            mdbench::calibration::Target::BinarySuccess => "success = 1",
+        };
+        text.insert_str(0,&format!("Target {target} · five trials per condition\nRandomized pairs · blinded grading\nFresh pilot approval · recorded samples only\n\n"));
+    }
     for condition in c.conditions() {
         match condition {
             Condition::Skill(pin) => writeln!(text, "Reviewed skill  {pin}").unwrap(),

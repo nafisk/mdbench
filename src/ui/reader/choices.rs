@@ -22,6 +22,7 @@ pub(in crate::ui) enum Pick {
     Pair,
     Without,
     Regrade,
+    Pilot,
     Switch(ActivityId),
     Reason,
 }
@@ -245,6 +246,7 @@ impl Screen {
                 v.run.skill.is_some() && !r.context.blocked,
             ),
         };
+        let can_pilot = replayable && set.is_none() && !r.context.pilot;
         let prior = r
             .context
             .baseline
@@ -304,6 +306,35 @@ impl Screen {
                         s.reader = Some(next);
                     }));
                 }
+                Pick::Pilot => {
+                    let history = db.pilot_history(id)?;
+                    let mut summary = history.text();
+                    if !can_pilot {
+                        if set.is_some() {
+                            summary = String::from("Choose original grades to inspect a pilot.");
+                        } else {
+                            summary.push_str(
+                                "\nOpen the original evaluation with a skill to start a new pilot.",
+                            );
+                        }
+                        return Ok(Box::new(move |s| {
+                            s.overlay = Some(Overlay::new("Pilot findings", summary))
+                        }));
+                    }
+                    let digest = db.plan_replay(
+                        id,
+                        Replay::Pilot(mdbench::calibration::Target::ScoreAtLeastEight),
+                    )?;
+                    let approval = plan::Approval::review(&db, digest)?;
+                    let dialog = crate::ui::frame::Confirm::new(
+                        "Calibration pilot?",
+                        format!("{summary}\n\n{}", approval.summary(&db)?),
+                        "Run pilot",
+                    );
+                    return Ok(Box::new(move |s| {
+                        s.confirm = Some((recover::Choice::Launch(Box::new(approval)), dialog))
+                    }));
+                }
                 Pick::Regrade => {
                     let settings = alternative(&db, id)?;
                     let digest = db.plan_regrade(id, settings, false)?;
@@ -314,7 +345,7 @@ impl Screen {
                         "Regrade",
                     );
                     return Ok(Box::new(move |s| {
-                        s.confirm = Some((recover::Choice::Regrade(Box::new(approval)), dialog))
+                        s.confirm = Some((recover::Choice::Launch(Box::new(approval)), dialog))
                     }));
                 }
                 Pick::Repeat | Pick::Without | Pick::Pair => {

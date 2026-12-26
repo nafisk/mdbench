@@ -395,7 +395,7 @@ impl Reader {
         }
         if key == Char('?') {
             let help = if self.tab.is_none() {
-                "Up/Down  Select\nEnter  Inspect\nC  Compare or plan a fresh pair\nG  Grades and regrading\nR  Review rerun\nV  New version\nM  Main\nTab then Left/Right  Conditions\n!  Notices\nK  Continue saved work\nZ  Resolve receipts\nX  Close partial run\nEsc  Back or stop"
+                "Up/Down  Select\nEnter  Inspect\nC  Compare or plan a fresh pair\nG  Grades and regrading\nP  Calibration pilot\nR  Review rerun\nV  New version\nM  Main\nTab then Left/Right  Conditions\n!  Notices\nK  Continue saved work\nZ  Resolve receipts\nX  Close partial run\nEsc  Back or stop"
             } else {
                 "T  Test\nE  Expected\nR  Result after scoring\n1–9  Open source\nS  Next group of sources\nO  Saved answer\nA  Attempts\nP  Prior answer\nLeft/Right  Other test\n[ ]  Other trial\nUp/Down  Scroll\nEsc  Back"
             };
@@ -428,6 +428,9 @@ impl Reader {
                     return Action::Pick(Pick::Compare);
                 }
                 if let Card::Run(..) = &self.card {
+                    if key == Char('p') {
+                        return Action::Pick(Pick::Pilot);
+                    }
                     if key == Char('g') {
                         return Action::Pick(Pick::Grades);
                     }
@@ -752,7 +755,9 @@ impl Reader {
                 "Enter Inspect  K Continue  Esc Back"
             }
             Card::Run(..) if self.context.blocked => "Enter Inspect   ! Notices   M Main",
-            Card::Run(..) => "R Rerun  V Version  G Grades  M Main",
+            Card::Run(..) if self.context.pilot => "P Findings   C Compare   M Main",
+            Card::Run(..) if f.width >= 46 => "R Rerun  V Version  P Pilot  G Grades  M Main",
+            Card::Run(..) => "R Rerun  V Version  P Pilot  M Main",
             Card::Imported(..) => "Enter Open  I Info  C Compare  M Main",
             _ => "Enter Inspect    ? Help    Esc Back",
         });

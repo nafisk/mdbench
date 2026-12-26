@@ -17,7 +17,13 @@ pub(super) struct History {
 impl History {
     pub fn load() -> Self {
         match cli::history().and_then(|db| {
-            let rows = db.history()?;
+            let mut rows = db.history()?;
+            let pilots = db.pilot_runs()?;
+            for row in rows.iter_mut().flatten() {
+                if pilots.contains(&row.id) {
+                    row.title = format!("Pilot · {}", row.title);
+                }
+            }
             let drafts = db
                 .draft_progress()?
                 .into_iter()

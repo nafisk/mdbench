@@ -181,6 +181,16 @@ impl History {
 }
 
 impl Store {
+    pub fn pilot_runs(&self) -> store::Result<std::collections::HashSet<ActivityId>> {
+        if self.schema()? < 21 {
+            return Ok(Default::default());
+        }
+        let mut stmt=self.db.prepare("SELECT run_id FROM launch_runs JOIN comparison_groups USING(request_id) WHERE algorithm=?1")?;
+        Ok(stmt
+            .query_map([ORDER], |r| r.get::<_, String>(0))?
+            .filter_map(|r| r.ok()?.parse().ok())
+            .collect())
+    }
     // Reconstruct from immutable execution grades. Later grade sets never replace a pilot.
     pub fn pilot_history(&self, run: ActivityId) -> Result<History> {
         let _tx = self
