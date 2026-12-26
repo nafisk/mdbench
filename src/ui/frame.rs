@@ -101,6 +101,63 @@ impl<'a> Frame<'a> {
         self.lines.push((format!("{left}{gap}{right}"), active));
     }
 
+    pub fn choice(&mut self, active: bool, label: &str) {
+        let mark = if active { ">" } else { " " };
+        self.pair(&format!("{mark}  {label}"), "", active);
+    }
+
+    pub fn path(&self, name: &str, room: usize) -> String {
+        let name = terminal_line(name);
+        if self.cells(&name) <= room {
+            return name;
+        }
+        let head = self.prefix(&name, room / 3);
+        let mut left = room.saturating_sub(self.cells(head) + 1);
+        let mut tail = name.len();
+        for (i, g) in name.grapheme_indices(true).rev() {
+            let w = self.cells(g);
+            if w > left {
+                break;
+            }
+            left -= w;
+            tail = i;
+        }
+        format!("{head}…{}", &name[tail..])
+    }
+
+    pub fn editor(&mut self, text: &str, cursor: usize, rows: usize) {
+        let (left, right) = text.split_at(cursor);
+        let before = left.rsplit('\n').next().unwrap();
+        let mut start = before.len();
+        let mut room = self.width / 2;
+        for (i, g) in before.grapheme_indices(true).rev() {
+            let n = self.cells(&terminal_line(g));
+            if n > room {
+                break;
+            }
+            room -= n;
+            start = i;
+        }
+        let above = left[..left.len() - before.len()]
+            .lines()
+            .rev()
+            .take(rows / 2)
+            .collect::<Vec<_>>();
+        for line in above.iter().rev() {
+            self.line(&format!("| {line}"));
+        }
+        let more = if start == 0 { "" } else { "…" };
+        let mut rest = right.split('\n');
+        self.pair(
+            &format!("| {more}{}│{}", &before[start..], rest.next().unwrap()),
+            "",
+            true,
+        );
+        for line in rest.take(rows - above.len() - 1) {
+            self.line(&format!("| {line}"));
+        }
+    }
+
     pub fn footer(&mut self, text: &str) {
         self.lines
             .resize(self.height.saturating_sub(1), Default::default());
@@ -207,6 +264,58 @@ impl Overlay {
             "> Cancel    Up Scroll    Esc Back"
         } else {
             "> Cancel    Down More    Esc Back"
+        });
+    }
+}
+
+pub(super) struct Confirm {
+    title: &'static str,
+    action: &'static str,
+    summary: String,
+    offset: usize,
+    at_end: bool,
+    selected: bool,
+}
+
+impl Confirm {
+    pub fn new(title: &'static str, summary: String, action: &'static str) -> Self {
+        Self {
+            title,
+            summary,
+            action,
+            offset: 0,
+            at_end: false,
+            selected: false,
+        }
+    }
+
+    pub fn key(&mut self, key: KeyCode, height: usize) -> Option<bool> {
+        use KeyCode::*;
+        match key {
+            Escape => return Some(false),
+            Enter => return Some(self.selected && self.at_end),
+            Tab | BackTab | Left | Right if self.at_end => self.selected = !self.selected,
+            _ => scroll(key, &mut self.offset, height - 6),
+        }
+        None
+    }
+
+    pub fn draw(&mut self, f: &mut Frame) {
+        f.line(self.title);
+        f.line("");
+        self.at_end = f.prose(&self.summary, &mut self.offset, f.height - 6);
+        if !self.at_end {
+            self.selected = false;
+        }
+        f.line("");
+        f.choice(!self.selected, "Cancel");
+        if self.at_end {
+            f.choice(self.selected, self.action);
+        }
+        f.footer(if self.at_end {
+            "Tab Select   Enter Choose   Esc Back"
+        } else {
+            "Down More    Esc Cancel"
         });
     }
 }

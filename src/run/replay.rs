@@ -19,7 +19,7 @@ pub enum Replay {
 }
 
 // The name is a warning only. Never interpret front matter as configuration.
-fn name(markdown: &str) -> Option<&str> {
+pub fn declared_name(markdown: &str) -> Option<&str> {
     let mut lines = markdown.trim_start_matches('\u{feff}').lines();
     if lines.next()?.trim_end() != "---" {
         return None;
@@ -45,6 +45,12 @@ fn name(markdown: &str) -> Option<&str> {
 }
 
 impl Store {
+    pub fn reviewed_name(&self, plan: Digest, pin: Digest) -> Result<Option<String>> {
+        let files = self.condition_files(plan, pin)?;
+        let markdown = files.get("SKILL.md").ok_or(store::Error::Corrupt)?;
+        Ok(declared_name(markdown).map(str::to_owned))
+    }
+
     pub fn plan_replay(&mut self, parent: ActivityId, action: Replay) -> Result<Digest> {
         let saved = self.inspect(parent, None)?;
         let review = self.review(saved.plan)?;
@@ -91,15 +97,13 @@ impl Store {
             } => {
                 if let Some(pin) = saved.run.skill
                     && !accept_name_change
+                    && self.reviewed_name(saved.plan, pin)?.as_deref()
+                        != declared_name(snapshot.markdown())
                 {
-                    let previous = self.condition_files(saved.plan, pin)?;
-                    let old = previous.get("SKILL.md").and_then(|text| name(text));
-                    if old != name(snapshot.markdown()) {
-                        return Err(Problem::invalid(
-                            "name_changed",
-                            "The declared skill name changed. Check the file or add --accept-name-change to review it.",
-                        ));
-                    }
+                    return Err(Problem::invalid(
+                        "name_changed",
+                        "The declared skill name changed. Check the file or add --accept-name-change to review it.",
+                    ));
                 }
                 Skill::Reviewed(snapshot)
             }

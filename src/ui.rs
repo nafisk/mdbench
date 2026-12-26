@@ -48,16 +48,26 @@ pub fn run(path: Option<OsString>) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+mod editor;
 mod frame;
+mod history;
+mod paths;
 mod reader;
+mod setup;
 
 use frame::{Frame, Overlay};
+use history::History;
+use paths::Paths;
 use reader::{Action, Card, Reader};
+use setup::{Parent, Setup};
 use std::{cell::RefCell, rc::Rc};
 
 #[derive(Default)]
 struct Screen {
-    path: Option<OsString>,
+    history: History,
+    setup: Setup,
+    choosing: bool,
+    version: Option<Setup>,
     reader: Option<Reader>,
     overlay: Option<Overlay>,
 }
@@ -69,19 +79,66 @@ impl Screen {
             f.line("Resize to 40 x 16");
         } else if let Some(dialog) = &mut self.overlay {
             dialog.draw(&mut f);
+        } else if self.choosing {
+            self.chooser().draw(&mut f);
         } else if let Some(reader) = &mut self.reader {
             reader.draw(&mut f);
         } else {
-            f.line(if self.path.is_some() {
-                "New evaluation"
-            } else {
-                "mdBench"
-            });
-            f.line("");
-            f.line(">  Last result");
-            f.footer("Enter Inspect    ? Help    Q Quit");
+            self.history.draw(&mut f);
         }
         f.show(widget, mono);
+    }
+
+    fn chooser(&mut self) -> &mut Setup {
+        self.version.as_mut().unwrap_or(&mut self.setup)
+    }
+
+    fn version(&mut self) {
+        let Some(Reader {
+            card: Card::Run(view, _),
+            ..
+        }) = &self.reader
+        else {
+            return;
+        };
+        if !self
+            .version
+            .as_ref()
+            .and_then(|c| c.parent.as_ref())
+            .is_some_and(|p| p.id == view.run.id)
+        {
+            let name = match view.run.skill {
+                Some(pin) => {
+                    match mdbench::cli::history().and_then(|db| db.reviewed_name(view.plan, pin)) {
+                        Ok(value) => value,
+                        Err(_) => {
+                            self.overlay =
+                                Some(Overlay::new("New version", "Reviewed skill unavailable."));
+                            return;
+                        }
+                    }
+                }
+                None => None,
+            };
+            let parent = Parent {
+                id: view.run.id,
+                number: view.number,
+                name,
+                supplied: view.run.skill.is_some(),
+            };
+            let previous = self
+                .setup
+                .snapshot
+                .as_ref()
+                .filter(|s| s.source().is_some() && Some(s.digest("instruction")) == view.run.skill)
+                .and(self.setup.selected_path.clone());
+            let mut setup = Setup::new(Paths::default(), None, Some(parent));
+            if let Some(path) = previous {
+                setup.path = editor::Editor::new(path);
+            }
+            self.version = Some(setup);
+        }
+        self.choosing = true;
     }
 
     fn key(&mut self, app: &App, key: KeyCode) {
@@ -95,10 +152,23 @@ impl Screen {
             }
             return;
         }
+        if self.choosing {
+            let picker = self.chooser();
+            if key == KeyCode::Char('q') && picker.navigation() {
+                app.quit();
+            } else if picker.key(key, rows.into()) {
+                self.choosing = false;
+            }
+            return;
+        }
         if let Some(reader) = &mut self.reader {
             match reader.key(key, rows.into()) {
                 Action::Stay => {}
-                Action::Back => self.reader = None,
+                Action::Back => {
+                    self.reader = None;
+                    self.version = None;
+                }
+                Action::Version => self.version(),
                 Action::Load(n, t) => {
                     if let Card::Run(v, _) = &reader.card {
                         let detail = mdbench::cli::history()
@@ -123,37 +193,49 @@ impl Screen {
             KeyCode::Char('q') | KeyCode::Escape => app.quit(),
             KeyCode::Char('?') => {
                 self.overlay = Some(Overlay::new(
-                    "Help",
-                    "Enter   Read the last saved result\nQ       Quit",
+                    "Main",
+                    "N  New evaluation\nEnter  Open selection\nUp/Down  Move\nQ  Quit",
                 ))
             }
+            KeyCode::Char('n') => self.choosing = true,
+            KeyCode::Enter if self.history.selected == 0 => self.choosing = true,
             KeyCode::Enter => {
-                let latest = mdbench::cli::history().and_then(|db| {
-                    db.history()?
-                        .into_iter()
-                        .flatten()
-                        .next()
-                        .map(|s| Card::load(&db, s.id, None))
-                        .transpose()
+                let card = self.history.current().and_then(|row| {
+                    let db = mdbench::cli::history().ok()?;
+                    Card::load(&db, row.id, None).ok()
                 });
-                match latest {
-                    Ok(Some(card)) => self.reader = Some(Reader::new(card)),
-                    Ok(None) => self.overlay = Some(Overlay::new("History", "No saved results.")),
-                    Err(_) => {
+                match card {
+                    Some(card) => self.reader = Some(Reader::new(card)),
+                    None => {
                         self.overlay = Some(Overlay::new("History", "Saved result unavailable."))
                     }
                 }
             }
-            _ => {}
+            _ => self.history.navigate(key, rows.into()),
         }
     }
 }
 
 fn mount(app: &App, path: Option<OsString>, mono: bool) {
+    let history = History::load();
+    let choosing = path.is_some() || history.selected == 0;
+    let mut setup = Setup::new(
+        Paths::default(),
+        path.as_ref().and_then(|s| s.to_str().map(String::from)),
+        None,
+    );
+    if path.is_some_and(|p| p.to_str().is_none()) {
+        setup.dialog = Some(Overlay::new(
+            "Invalid path",
+            "Enter a UTF-8 path or paste the skill.",
+        ));
+    }
     attach(
         app,
         Screen {
-            path,
+            history,
+            choosing,
+            setup,
             ..Screen::default()
         },
         mono,
@@ -168,6 +250,20 @@ fn attach(app: &App, state: Screen, mono: bool) {
     let state = screen.clone();
     let text = widget.clone();
     app.on_resize(move |cx, _, _| state.borrow_mut().draw(cx, &text, mono));
+    let state = screen.clone();
+    let text = widget.clone();
+    app.on_paste(move |cx, content| {
+        let mut state = state.borrow_mut();
+        if cx.size().0 >= 40
+            && cx.size().1 >= 16
+            && state.choosing
+            && state.overlay.is_none()
+            && !cx.is_quitting()
+        {
+            state.chooser().put(content);
+            state.draw(cx, &text, mono);
+        }
+    });
     app.on_key(move |cx, key| {
         if key.kind == opentui::input::KeyEventKind::Release
             || cx.is_quitting()
@@ -175,12 +271,16 @@ fn attach(app: &App, state: Screen, mono: bool) {
             || key.modifiers.contains(Modifiers::ALT)
             || key.modifiers.contains(Modifiers::SUPER)
             || key.modifiers.contains(Modifiers::META)
+            || key.modifiers.contains(Modifiers::HYPER)
+            || (key.kind == opentui::input::KeyEventKind::Repeat
+                && matches!(key.code, KeyCode::Enter | KeyCode::Escape | KeyCode::F(_)))
         {
             return;
         }
         let mut state = screen.borrow_mut();
+        let editing = state.choosing && state.chooser().editing();
         let code = match key.code {
-            KeyCode::Char(c) => KeyCode::Char(c.to_ascii_lowercase()),
+            KeyCode::Char(c) if !editing => KeyCode::Char(c.to_ascii_lowercase()),
             other => other,
         };
         state.key(cx, code);
@@ -195,19 +295,23 @@ mod tests {
 
     #[test]
     fn monochrome_entry() {
-        for (path, title) in [
-            (None, "mdBench"),
-            (Some("SKILL.md".into()), "New evaluation"),
-        ] {
-            let app = TestApp::with_options(40, 16, options());
-            mount(&app, path, true);
-            let screen = app.render();
-            assert_eq!(screen.row(0).trim(), title);
-            assert_eq!(screen.cell(1, 0).unwrap().fg, Color::DEFAULT_FOREGROUND);
-            assert!(app.text().contains("Q Quit"));
-            app.press("q");
-            assert!(app.is_quitting());
-        }
+        let app = TestApp::with_options(40, 16, options());
+        attach(
+            &app,
+            Screen {
+                choosing: true,
+                ..Screen::default()
+            },
+            true,
+        );
+        let frame = app.render();
+        assert!(frame.row(0).contains("New evaluation"));
+        assert_eq!(frame.cell(1, 0).unwrap().fg, Color::DEFAULT_FOREGROUND);
+        assert!(frame.row(15).contains("B Paste"));
+        app.press("escape");
+        assert!(app.text().contains("mdBench"));
+        app.press("q");
+        assert!(app.is_quitting());
     }
 
     #[test]

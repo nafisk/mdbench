@@ -3,7 +3,7 @@
 pub mod grade_set;
 mod inspect;
 mod replay;
-pub use replay::Replay;
+pub use replay::{Replay, declared_name};
 #[path = "recovery.rs"]
 pub mod recovery;
 mod stop;

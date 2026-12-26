@@ -51,3 +51,11 @@ Run `target/debug/mdbench` in a terminal. Use `NO_COLOR=1` for monochrome. Scrip
 Keep the release's LICENSE, all LICENSE-* files, AUTHORS-LIBWEBP, PATENTS-LIBWEBP and FFMPEG-SOURCE.md with the native files. The Rust wrapper is MIT. The sys crate declares MIT AND LGPL-2.1-or-later. The native release includes FFmpeg, zlib, Yoga, Zig, LLVM, Ghostty and other components. mdBench does not use media playback. Before distributing any linked binary, review the upstream shipping instructions, include all applicable notices and provide the corresponding sources and relinking materials as required. This repository ships no native binaries.
 
 To switch back, unset `OPENTUI_LIB_DIR` and rebuild with `--no-default-features`. Remove the downloaded ZIP and the matching extracted directory under `target/` to discard the local native kit. `cargo clean` also removes the build cache and the native kit in the default target directory. History and skills are independent of this directory.
+
+## Choose a skill
+
+First use opens New evaluation. With saved work, use the arrows and Enter to reopen a result locally or N for a new evaluation. On a saved scorecard, V opens the same picker for a new version of that run.
+
+Enter on Skill edits the selected path. Type to replace it, or move the cursor to edit. Tab completes a literal path, arrows select a match and Enter captures the file. The default is `~/.agents/skills/`. An explicit `MDBENCH_INPUT_ROOT` confines both completion and selection and starts at `./`. Without that override, relative selections start in the current directory. The picker accepts explicit absolute locations and expands only a leading `~/`. The CLI keeps its existing input-root rules.
+
+B opens Paste. Enter inserts a line. Tab moves to Use text, then to Toggle Vim. F2 toggles Vim directly. In normal mode use h, j, k and l to move, i to insert, a to append and x to delete. Esc leaves insertion before closing the editor. I inspects captured text. The picker keeps the pending edit in memory and never modifies the source. Selecting a file or accepting text cannot launch a run.

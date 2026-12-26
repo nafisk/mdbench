@@ -255,6 +255,7 @@ pub(super) struct Reader {
 pub(super) enum Action {
     Stay,
     Back,
+    Version,
     Load(usize, usize),
 }
 
@@ -291,6 +292,9 @@ impl Reader {
             return Action::Stay;
         }
         if self.tab.is_none() {
+            if key == Char('v') && matches!(self.card, Card::Run(..)) {
+                return Action::Version;
+            }
             if key == Escape {
                 return Action::Back;
             }
@@ -513,7 +517,11 @@ impl Reader {
         } else if n == 0 {
             f.line("No reported measurements.");
         }
-        f.footer("Enter Inspect    ? Help    Esc Back");
+        f.footer(if matches!(self.card, Card::Run(..)) {
+            "Enter Inspect  V New version  Esc Back"
+        } else {
+            "Enter Inspect    ? Help    Esc Back"
+        });
     }
 }
 
