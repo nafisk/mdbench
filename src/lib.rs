@@ -31,6 +31,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, &'static str> {
     }
 }
 
+pub mod author;
 pub mod compare;
 pub mod draft;
 pub mod evidence;

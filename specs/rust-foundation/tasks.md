@@ -291,7 +291,7 @@ Design §§1–3. Connect the approved screens to the same operations used by sc
 
 Design §§4–7. Extend the existing draft and scheduler. No second execution pipeline.
 
-- [ ] **T43 · Version the authoring instructions**
+- [x] **T43 · Version the authoring instructions** · [Verified](verification.md#t43)
   - **Needs** T13, T17, T21 · **Req** 2.3, 2.4, 3.1, 3.2, 3.3, 3.4
   - **Files** `policies/authoring.md`, `src/author.rs`
   - Capture generator, settings and policy revisions for creation, extension and repair. Require a real deliverable, three relevant sources, three interacting rules, a resolvable conflict, boundary and preserved behavior. Flag shortcuts and renamed duplicates. Preserve skill-informed provenance outside validation inputs.

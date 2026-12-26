@@ -681,3 +681,15 @@ Added local baseline and grade pickers, prior answers, condition switching, repl
 - `python3 -B tests/comparison.py`
 
 **Limitations** The available alternative judge uses recorded simulation evidence. External report browsing and native import reconciliation have their own tasks.
+
+## T43
+
+Version the authoring instructions · 2026-12-26 · Criteria 2.3, 2.4, 3.1, 3.2, 3.3, 3.4
+
+Versioned authoring instructions and pinned the generator, settings and policy independently of skill provenance for creation, extension, repair and check proposals. Public assignments exclude the reviewer rationale and held-out controls. The structural check requires cited, connected rules and a conflict with explicit precedence. All 69 headless library tests and Clippy passed. A CLI parsing starter and a dispatch correction exercise conflicting records, copied answers, decorative evidence, disconnected decisions and renamed duplicates.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Structural checks detect exact excerpts and normalized overlap. Semantic correctness still needs control validation and author review.
