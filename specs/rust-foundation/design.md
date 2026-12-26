@@ -2,6 +2,8 @@
 
 **Design for review** · Based on the [approved requirements](requirements.md) at `118cfa7`. All screens, IDs, commands and results below illustrate the proposed product. No benchmark has been run.
 
+For the product decision, read sections 1–2. Sections 3–7 describe the runtime and its contracts. Sections 8–9 map the approved criteria to checks and identify what still needs proof.
+
 ## 1. Start with the decision
 
 **Would I keep this change to my skill?** The average rose by 0.4, yet run 43’s patch accepted conflicting rows that run 41’s patch rejected. Select the second row to inspect the four-point drop. A single historical comparison cannot establish the cause.
@@ -47,7 +49,44 @@
   Esc Back       Left/Right Other test
 ```
 
-The snippet is an excerpt. The full captured patch, failing input, expected rejection, previous answer and evidence per check are available in the reader. The four lost points were two for the missed check and two previously earned bonuses. Other correct implementations can earn full credit. The comparison describes this suite, with one observation per task.
+The patch is an excerpt. The reader keeps the full answer, prior answer and supporting observations one key away. The four lost points were two for the missed check and two previously earned bonuses. An alternate correct implementation can earn full credit.
+
+```text
+  02  Conflicting rows           #43
+  [Test]       Expected       Result
+
+  Repair restore() in import.py.
+  Return a patch. Keep the public API.
+
+  1  import.py        starter
+  2  restore.csv      reproduction
+  3  contract.md      revision rules
+
+  Two rows for A both claim revision 3.
+  The importer keeps the last name.
+
+  1-3 Open source    E Expected
+```
+
+```text
+  02  Conflicting rows           #43
+  Test       [Expected]       Result
+
+  A,3,Ada      A,3,Eva
+  Reject the batch. Neither row wins.
+
+  Keep the newest revision per ID.
+  Ignore identical repeats.
+  Reject conflicting winners.
+  Preserve first-seen customer order.
+
+  Extra   Name both lines in the error.
+          Add a regression test.
+
+  T Test      R Result      Esc Back
+```
+
+The public contract names the two optional improvements. A withheld variation adds a newer revision after two older conflicting rows. The older conflict no longer decides the outcome. The operator can inspect permitted examples, but the executing agent gets only the assignment, approved public files and selected skill condition. During review the same reader has Result disabled.
 
 **Default path** · Choose a skill → review ten tests → run → inspect a score. The numbered list stays in place from review to completion. A new version goes from an existing result to one editable source field and back to that same list.
 
@@ -118,14 +157,14 @@ Rerun reuses saved bytes. New version rereads the source or accepts a replacemen
   Enter Inspect    Esc Stop    ? Help
 ```
 
-- The same rows initially show draft status and a footer with Run, Add and Help. Open with Enter. Test shows the work order, named sources and deliverable. Expected shows permitted references, criteria and reasoning, or explains withheld material. Result unlocks on the first valid score. T/E/R work inside the reader. Outside it R means Run or Rerun according to state.
+- The same rows initially show draft status and a footer with Run, Add and Help. Enter opens the selected row. A numbered source opens in place. Esc closes that source before leaving its test. Test shows the work order, named sources and deliverable. Expected shows permitted references, criteria and reasoning, or explains withheld material. Result unlocks on the first valid score. T/E/R work inside the reader. Outside it R means Run or Rerun according to state.
 - Run accepts the reviewed, validated draft and freezes it. An inline disclosure appears only for uncovered scope, spending or access. Show recipient, data categories, bound, changes and cancel there. Ordinary replay with valid grants needs no settings wizard. The plan and effective settings remain inspectable. Declining never starts affected work.
 - The reader stays usable during execution. Select a trial for its attempts, answer and diagnostics. A failed, timed-out or interrupted trial keeps **View output** under Test if an answer exists, even with Result disabled. Always show its cause. A partial score keeps coverage visible and omits unsupported changes. Completion never steals focus. Esc returns to the originating case, tab and scroll position. On a running list Esc offers Stop and keep work or Continue. Ctrl+C begins controlled cancellation.
 - On return from a crash, history labels the interrupted run. Open it without dispatch. Offer continuation only for a safe unfinished stage with enough saved evidence, settled attempts and renewed authorization where needed. A changed plan starts a new run. Failed imports, unavailable packs and damaged records do not hide other runs.
 
 **Terminal contract.** Use one centered column up to 80 cells, terminal typography, blank lines between groups, a single focus accent and an ASCII marker. Right-align numbers and reserve the sign column. At 40×16 pin a short heading, summary and footer, scroll rows around focus, abbreviate paths in the middle and expand long content only in the reader. Stack metadata before clipping meaningful numbers. Give warnings space before optional hints. Below minimum, preserve edits and selection behind a resize notice. Measure display cells, including wide characters and combining marks. No color, pointer, image or special font is essential. Draw trusted controls separately from bounded plain text. Never interpret embedded terminal controls, links, remote images or pasted key sequences as actions.
 
-At 40×16, one possible scrolled view keeps the comparison visible while the selection moves.
+At 40×16, one possible scrolled view keeps the comparison visible while the selection moves. Use a single 40-cell row for the visible comparison heading and a dedicated coverage line.
 
 ```text
  Ponytail v2               #43 vs #41
@@ -177,7 +216,7 @@ These are ordinary modules in one application. Use concrete local implementation
 
 ## 4. Data flow and durable identity
 
-1. **Inspect.** Capture bounded, reviewed bytes from a file, an explicit folder selection or paste. Reject traversal, symlinks leaving the allowed root, special files, unstable reads, conflicting normalized paths and secret-bearing inputs. Read through verified handles. Hash the captured bytes, never a later reread.
+1. **Inspect.** Capture bounded, reviewed bytes from a file, an explicit folder selection or paste. Reject traversal, symlinks leaving the allowed root, special files, unstable reads, conflicting normalized paths and secret-bearing inputs. Read through verified handles. Hash the captured bytes, never a later reread. Use a separate verified snapshot when the user chooses New version.
 2. **Draft.** Select a compatible source or prepare an authoring request. Authorize any external stage first. Validate cases against the selected policy, retaining failures for repair. A preview or draft never starts trials.
 3. **Freeze.** Human review accepts the exact validated selection. Snapshot both the public and private portions separately. Recheck pack status, capability requirements, material settings, spend and recipients before any dispatch. A change invalidates affected approval.
 4. **Run.** Commit the comparison group, one run per condition, all planned trial slots and randomized schedule before admitting attempts. Send each attempt only its authorized projection. Checkpoint a bounded answer before starting assessment.
@@ -200,7 +239,9 @@ Use opaque IDs for activity and SHA-256 for content identity over versioned cano
 
 **Local store proposal.** Use one private SQLite database under the platform’s per-user data directory. Keep bounded artifacts with their metadata in the same transaction for this first release. Private reviewer evidence is never mounted in trial workspaces. Restrict directory and file access to the owner, including temporary and journal files. One writer per process serializes events. Database transactions arbitrate writers across processes. UI and CLI read consistent snapshots, including while a run is active.
 
-A change to immutable content creates a new record. Mutations advance a draft revision, a lease, the current run projection or a lifecycle notice. Commit an event and its projection together. A missed progress event causes a reread. Use schema versions, explicit migrations with backup and integrity checks, and open incompatible data read-only if supported. An undecodable run remains individually unavailable. On a database-wide integrity error stop writes and offer recovery from a known good copy. Keep credentials, unredacted diagnostics and raw private data out of logs and export files. Restored backups open as history only. Invalidate restored execution grants. Before new work, reconcile outstanding requests and spent authorizations against current records or establish an explicitly independent replacement budget with prior uncertainty disclosed. Never redispatch attempts from a restored queue.
+A change to immutable content creates a new record. Mutations advance a draft revision, a lease, the current run projection or a lifecycle notice. Commit an event and its projection together. A missed progress event causes a reread. Use schema versions, explicit migrations with backup and integrity checks, and open incompatible data read-only if supported. An undecodable run remains individually unavailable. On a database-wide integrity error stop writes and offer recovery from a known good copy. Keep credentials, unredacted diagnostics and raw private data out of logs and export files.
+
+**Backup restore.** Restored backups open as history only. Invalidate restored execution grants. Before new work, reconcile outstanding requests and spent authorizations against current records or establish an explicitly independent replacement budget with prior uncertainty disclosed. Never redispatch attempts from a restored queue.
 
 ### Shared interfaces
 
@@ -221,7 +262,7 @@ Proposed commands illustrate the interface. Identifiers such as `P41` stand for 
 ```text
 mdbench plan --skill ./pony --pack cli-maintenance --tests 10 --json
 mdbench review P41 --json
-mdbench run P41 --approve P41 --grant G9 --request Q1 --json
+mdbench run P41 --approve P41 --grant G9 --request Q41 --json
 mdbench show 41 --case 02 --trial 1 --json
 mdbench plan --from 41 --rerun
 mdbench plan --from 41 --new-version ./pony
@@ -232,10 +273,27 @@ mdbench export 43 --format markdown
 mdbench import ./saved-report.json
 ```
 
-- Plan and review operate locally. If generation is needed, preview a separate authoring plan. An approved authoring invocation returns a draft for review. It cannot implicitly approve the resulting evaluation. Require review of the exact validated suite before launch. The UI may combine review and launch in one deliberate action when all grants already cover it.
+**A generated suite in a script.** Each plan captures its proposed inputs locally and returns an ID. Each run consumes a plan of a specific kind. The caller reviews the corresponding document before supplying approval. In this example an eligible policy grants the relevant authoring, validation and evaluation scopes separately.
+
+```text
+mdbench plan --skill ./pony --generate --tests 10 --json
+mdbench review P1 --json
+mdbench run P1 --approve P1 --grant G1 --request Q1 --json
+mdbench plan --validate D1 --json
+mdbench review P2 --json
+mdbench run P2 --approve P2 --grant G2 --request Q2 --json
+mdbench plan --draft D1 --compare-without-skill --json
+mdbench review P3 --json
+mdbench run P3 --approve P3 --grant G3 --request Q3 --json
+```
+
+Here P1 creates draft D1. P2 validates that exact draft without extra evaluation trials. P3 previews the validated cases and both conditions. Approval of P3 freezes those cases and launches the reviewed comparison. A changed case invalidates P2’s outcome for that case and P3’s approval. A stage that is purely local and needs no extra privilege can be folded into review. Never treat authoring approval as evaluation approval.
+
+- Plan and review operate locally. The UI may combine review and launch in one deliberate action when all grants already cover it.
 - The review document binds the input manifest, selection, condition count, checks, settings, requested capabilities, recipients and budget to the plan ID. An explicit matching approval by the authorized caller records review. A plan ID by itself grants nothing. Grant IDs refer to preauthorized local policy records. Configure or revoke scopes via setup or an explicit local policy operation. Missing grants yield an actionable denial. No implicit trust from imported data.
 - Future answers do not exist at review time. Bind downstream consent to the producing stage, recipient and model, allowed evidence fields, redaction rules and byte limits. Before transmission, build the permitted projection, verify it against the grant and record its digest. Reject undeclared fields. If a required field exceeds that scope, pause for specific renewed consent or retain the answer unscored. The judge never receives the entire workspace by default.
 - For scripts, JSON stdout contains one versioned envelope with status, IDs, data, warnings and structured errors. Diagnostics and progress go to stderr. No terminal initialization or prompts. Exit 0 for a completed operation, 2 for invalid input or missing authority, 3 for partial work, 4 for failed execution and 130 for cancellation. A low score can still exit 0. Showing a saved partial run exits 0 and includes its run status. A CLI failure with no usable stdout still produces a nonzero status.
+- Request IDs are caller-generated and bound to the operation, plan and local principal. Repeating a request with the same payload returns the existing outcome. Reusing its ID for different work is an error. A script can inspect a blocked run with `show`, request a continuation preview with `plan --continue 41` and submit the resulting plan using the same review and run protocol.
 
 ## 5. Cases, packs and imports
 
