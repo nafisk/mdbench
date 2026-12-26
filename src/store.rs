@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/007_recorded.sql"),
     include_str!("../migrations/008_trial_bindings.sql"),
     include_str!("../migrations/009_grant_partitions.sql"),
+    include_str!("../migrations/010_launch.sql"),
 ];
 const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;
@@ -385,6 +386,13 @@ fn read_children<T: DeserializeOwned + Serialize>(
 
 impl Store {
     pub fn save(&mut self, record: &Record) -> Result<i64> {
+        let tx = self.write()?;
+        let number = Self::insert_record(&tx, record)?;
+        tx.commit()?;
+        Ok(number)
+    }
+
+    pub(crate) fn insert_record(tx: &rusqlite::Transaction<'_>, record: &Record) -> Result<i64> {
         let run = &record.run;
         if run.trials == 0
             || run.title.trim().is_empty()
@@ -410,19 +418,18 @@ impl Store {
             group_digest(&evidence),
         ]);
         let id = run.id.to_string();
-        let tx = self.write()?;
         tx.execute(
             "INSERT INTO runs(id,version,record,digest) VALUES(?1,1,?2,?3)",
             params![id, text, digest.to_string()],
         )?;
         insert_children(
-            &tx,
+            tx,
             &id,
             &measurements,
             "INSERT INTO measurements VALUES(?1,?2,?3,?4)",
         )?;
         insert_children(
-            &tx,
+            tx,
             &id,
             &evidence,
             "INSERT INTO evidence VALUES(?1,?2,?3,?4)",
@@ -436,9 +443,7 @@ impl Store {
                 i64::try_from(run.trials).map_err(|_| Error::TooLarge)?
             ],
         )?;
-        let number = tx.last_insert_rowid();
-        tx.commit()?;
-        Ok(number)
+        Ok(tx.last_insert_rowid())
     }
 
     pub fn get(&self, id: ActivityId) -> Result<Record> {

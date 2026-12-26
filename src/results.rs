@@ -44,16 +44,16 @@ pub struct NativeResults {
 }
 
 #[derive(Debug)]
-pub struct Row<'a> {
-    pub case: &'a Case<Points>,
+pub struct Row<'a, G = Points> {
+    pub case: &'a Case<G>,
     pub trials: Coverage,
     pub average: Option<BigRational>,
     pub range: Option<(u8, u8)>,
 }
 
 #[derive(Debug)]
-pub struct Scorecard<'a> {
-    pub rows: Vec<Row<'a>>,
+pub struct Scorecard<'a, G = Points> {
+    pub rows: Vec<Row<'a, G>>,
     pub tests: Coverage,
     pub trials: Coverage,
     pub average: Option<BigRational>,
@@ -63,12 +63,12 @@ fn mean(total: BigRational, count: usize) -> Option<BigRational> {
     (count != 0).then(|| total / BigRational::from_integer(count.into()))
 }
 
-impl Case<Points> {
-    fn row(&self) -> Row<'_> {
+impl<G> Case<G> {
+    fn row(&self, total: fn(&G) -> u8) -> Row<'_, G> {
         let scores = self
             .trials
             .iter()
-            .filter_map(|trial| trial.grade.as_ref().ok().map(Points::total));
+            .filter_map(|trial| trial.grade.as_ref().ok().map(total));
         let mut total = 0u128;
         let mut count = 0;
         let mut range: Option<(u8, u8)> = None;
@@ -90,7 +90,11 @@ impl Case<Points> {
 }
 
 pub fn scorecard(cases: &[Case<Points>]) -> Scorecard<'_> {
-    let rows: Vec<_> = cases.iter().map(Case::row).collect();
+    summarize(cases, Points::total)
+}
+
+pub(crate) fn summarize<G>(cases: &[Case<G>], total: fn(&G) -> u8) -> Scorecard<'_, G> {
+    let rows: Vec<_> = cases.iter().map(|case| case.row(total)).collect();
     let scored = rows.iter().filter_map(|row| row.average.as_ref());
     let count = scored.clone().count();
     let average = mean(scored.sum(), count);

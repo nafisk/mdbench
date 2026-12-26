@@ -231,13 +231,35 @@ impl Store {
         now: i64,
         local: Option<&Root>,
     ) -> Result<Review> {
+        let _snapshot = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
+        self.check_revision(requested, approved, scope, now, local, false)
+    }
+
+    pub(crate) fn check_revision(
+        &self,
+        requested: Digest,
+        approved: Digest,
+        scope: &Scope,
+        now: i64,
+        local: Option<&Root>,
+        frozen: bool,
+    ) -> Result<Review> {
         let review = self.review(requested)?;
         scope
             .check(approved, requested, review.settings.budget, now)
             .map_err(Error::Denied)?;
         let (revision, body): (i64, String) = self.db.query_row(
-            "SELECT revision,document FROM drafts WHERE id=?1 ORDER BY revision DESC LIMIT 1",
-            [review.draft.to_string()],
+            "SELECT revision,document FROM drafts WHERE id=?1 AND (NOT ?2 OR revision=?3)
+             ORDER BY revision DESC LIMIT 1",
+            params![
+                review.draft.to_string(),
+                frozen,
+                i64::try_from(review.candidate.draft_revision()).map_err(|_| Error::Stale)?
+            ],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         if revision as u64 != review.candidate.draft_revision()

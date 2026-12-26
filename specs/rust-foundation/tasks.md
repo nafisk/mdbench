@@ -161,7 +161,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Add local grant apply and revoke. Check operator ownership, modes, permitted roots, stages, recipients, host partition, cap and expiry outside the checkout. Refuse untrusted CI without proven separation.
   - **Verify** Without privileges, reject invalid scopes, pack-provided grants, unsafe policy permissions and expired or revoked grants. Verify zero dispatches for unqualified CI and immediate revocation before handoff.
 
-- [ ] **T24 · Complete the first saved run**
+- [x] **T24 · Complete the first saved run** · [Verified](verification.md#t24)
   - **Needs** T19, T22, T23 · **Req** 2.6, 4.1, 4.6, 4.8, 5.1, 5.10, 6.1, 7.1, 7.5, 7.6
   - **Files** `src/cli.rs`, `src/run.rs`, `tests/offline.rs`
   - Connect `run`, `list`, `show` and request lookup. Atomically check the revision, freeze the approved suite and commit runs and planned slots before handoff. Run the simulated suite sequentially. Duplicate requests attach or return recorded IDs and status. Reject changed payloads.
