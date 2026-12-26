@@ -40,4 +40,18 @@ history:
     status: drafted
     date: 2026-12-25
     design_commit: 4a12b98d5a9b5a146cbc96e3170803a84edcf2d9
+  - phase: tasks_review
+    status: revised
+    date: 2026-12-25
+    reviewed_commit: 72c7362aaa4956ef0397dda716965c4202299e9f
+    reviewers:
+      - {model: gpt-6.3-astra, effort: ultra, completed: 2}
+      - {model: gemini-4-neon, effort: xhigh, completed: 2}
+    changes:
+      - Separate offline, terminal, import and live checks. Use one PR per task.
+      - Verify all ten cases, distinguish simulations and validate native metrics early.
+      - Protect evidence before capture and bind grants to each handoff and projected answer.
+      - Exercise actual pilot dispatch, CLI and keyboard recovery and draft revision races.
+    unresolved: []
+    qualification_pending: [native_packaging, external_fixtures, isolated_verification, provider_access]
 updated: 2026-12-25
