@@ -201,7 +201,41 @@ The producer had a five-second deadline. Repeating the request yielded the
 same IDs and one dispatch. Other tests reject a second installation's grant
 and a copy of both the original database and authority file.
 
-This evidence applies to the local test only. Environment markers do not
-prove separation. A second independent host and an externally enforced
-allowance partition remain unverified. There is no production job endpoint,
-shared budget, or live CI authorization.
+## Two-host offline CI check
+
+On 2026-12-26 the [trusted launcher](../tests/ci_pair.rs) and
+[supervisor](../tests/ci_pair.py) passed on the Mac above and on a separate
+x86-64 Linux host running kernel 7.0.0-48-generic and Bubblewrap 0.11.1.
+The Linux supervisor ran the launcher and job in separate namespaces. Each
+had private temporary storage and no network beyond loopback. The job had
+a read-only temporary filesystem, no effective capabilities, and no mounted
+operator history. The Mac used the pinned sandbox profile above.
+
+To repeat with two trusted operators, use a fresh checkout of the same
+revision on each approved host. Build the headless participant on each host
+and use the executable path printed by Cargo for `PARTICIPANT`.
+
+```sh
+cargo test --locked --offline --no-default-features --test ci_pair --no-run
+python3 -IB tests/ci_pair.py "$PARTICIPANT" target/debug/mdbench
+```
+
+Exchange only the single JSON line printed by each supervisor over a trusted
+channel. Supply the other operator's line on stdin. It contains two synthetic
+identifiers, the installation partition and disposable grant ID. Never send
+this line to the restricted job. The supervisor sends the job's bounded
+request separately. Cross-built Linux binaries can use `--built-root` and
+`--built-cli` for the paths compiled into the CLI and test executable.
+
+Each participant creates its own one-test plan, zero-cost local grant and
+private ledger. Changing only the policy partition to the peer's value must
+fail. Trying the peer's grant with the local plan must also fail. Both
+checks precede any request, attempt or saved run. The restricted job must
+fail to access the protected files, issue a grant or remove the ledger.
+The operator then accepts one request for its reviewed plan. Replay must
+return the same IDs with exactly one request, attempt and run.
+
+This qualifies the two supervised offline fixtures only. It provides no
+shared spending authority, general CI endpoint, live provider access or
+qualification for executing patches. Treat any new host, sandbox or
+permission model as unverified until independently checked.

@@ -453,4 +453,10 @@ history:
     date: 2026-12-26
     status: blocked
     evidence: "verification.md#t66-follow-up"
+  - phase: implementation_review
+    task: T66
+    date: 2026-12-26
+    status: verified
+    scope: [offline, macos_arm64_sandbox, linux_x86_64_bubblewrap, independent_zero_cost_grants]
+    evidence: "verification.md#t66-two-host-check"
 updated: 2026-12-26
