@@ -10,3 +10,4 @@ tui = []
 
 [dependencies]
 num-rational = "=0.4.2"
+sha2 = { version = "=0.11.3", default-features = false }

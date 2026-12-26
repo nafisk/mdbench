@@ -49,7 +49,7 @@ Design §§1–3, 7. Get the result reader right before building execution.
 
 Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
 
-- [ ] **T06 · Identify exact reviewed content**
+- [x] **T06 · Identify exact reviewed content** · [Verified](verification.md#t06)
   - **Needs** T02 · **Req** 1.7, 2.4, 7.1
   - **Files** `src/identity.rs`, `Cargo.toml`, `Cargo.lock`
   - Define versioned canonical records, immutable content digests and opaque activity IDs. Use an approved SHA-256 implementation. Separate suite identity from skill identity and run identity.

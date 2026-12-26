@@ -65,3 +65,18 @@ Reviewed crates.io checksums, manifests, compiler probe and resolved tree. num-r
 - `cargo tree --locked --offline`
 
 **Limitations** These are local scorecard projections over synthetic results. No model or grader ran.
+
+## T06
+
+Identify exact reviewed content · 2026-12-26 · Criteria 1.7, 2.4, 7.1
+
+Implemented versioned SHA-256 records with sorted UTF-8 field names, typed values, exact bytes and ordered member lists. All 18 tests passed. Checked an independent Python hashlib vector, a real file rename, line ending changes, attachments, delivery, map order, suite order and separate activity IDs for identical launches.
+
+Reviewed crates.io manifests, checksums, compiler probes and resolved features. RustCrypto sha2 0.11.3 with default features off provides SHA-256. Cargo.lock pins block-buffer 0.12.3, cfg-if 1.0.5, cpufeatures 0.3.2, crypto-common 0.2.2, digest 0.11.3, hybrid-array 0.4.16, libc 0.2.192 and typenum 1.20.1. To remove sha2, substitute a compatible implementation behind Digest, preserve the independent vector and regenerate the lockfile.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo tree --locked -p sha2 --offline`
+
+**Limitations** Activity IDs use the local Unix entropy device. Verified on macOS. Persistence and uniqueness constraints follow in T15.
