@@ -189,3 +189,20 @@ Prepared read-only suite proposals bound to case revisions, public and private a
 - `cargo test --locked --offline --test plan`
 
 **Limitations** The preview takes capability and validation records from the local caller. It neither grants execution authority nor starts work. Only simulated controls were exercised.
+
+## T15
+
+Create a private local store · 2026-12-26 · Criteria 4.5, 6.5, 7.1, 7.5, 7.6
+
+Added versioned SQLite storage for run metadata, native measurements, permitted evidence and a newest-first history projection in one transaction. All 57 Rust tests passed. An injected failure at history insertion rolled back all four tables through reopen. A second process committed while the reader kept its earlier snapshot. Verified owner-only directory and sidecar modes, memory-only SQLite temp storage, rejection of links, bounded evidence, synthetic secret absence in stored files, damaged rows and read-only access to a future schema.
+
+Reviewed crates.io archives against Cargo.lock, compiler/link probes and resolved features. rusqlite 0.44.0 with defaults off links the system SQLite library as verified with otool. Added fallible-iterator 0.3.0, fallible-streaming-iterator 0.1.9, libsqlite3-sys 0.41.0, pkg-config 0.3.34, smallvec 1.16.7 and vcpkg 0.2.15. Enabled rustix process for owner checks. To remove, replace the storage adapter preserving transactions, modes and the existing schema, then regenerate Cargo.lock.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib store::tests -- --nocapture`
+- `cargo tree --locked --offline -p rusqlite`
+- `otool -L <compiled mdbench library test binary>`
+
+**Limitations** Tested in private temporary directories on macOS using synthetic records. Requires SQLite 3.37 or newer. No provider was called.
