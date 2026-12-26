@@ -940,3 +940,27 @@ Ran the two standalone journey tests, then all 213 locked headless tests in a fr
 - `rmdir "$(dirname "$MDBENCH_HOME")"`
 
 **Limitations** All execution and provider charges were simulated. Alternate runners and storage are exercised only in tests. The separate attributed report extracts are not needed for the standalone journey.
+
+## T61
+
+Verify the complete keyboard journey · 2026-12-26 · Criteria 4.1, 5.4, 6.1, 9.1, 9.2, 9.3, 9.4
+
+Compared two new evaluations in independent headless and OpenTUI histories. Both conditions agreed on the suite, skill, settings, policy, order, coverage, 20 answers, 120 check decisions and averages. Verified 80×24 → 40×16 → 39×15 → 80×24 focus recovery. Made #42 an actual no-skill baseline and checked #43 retained parent #41 before and after switching. All 39 selected Rust tests and seven PTY scripts passed, including the panic harness. Mapped all 19 examples in the verification guide.
+
+- `cargo fmt --all -- --check`
+- `cargo build --locked --offline --no-default-features`
+- `export MDBENCH_HEADLESS="$PWD/target/debug/mdbench-headless"`
+- `cp target/debug/mdbench "$MDBENCH_HEADLESS"`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --quiet --bin mdbench --test cli --test journey --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+- `python3 -B tests/progress.py`
+- `python3 -B tests/comparison.py`
+- `python3 -B tests/authoring.py`
+- `python3 -B tests/imports.py`
+- `python3 -B tests/parity.py`
+
+**Limitations** The PTYs run locally in monochrome. Small-size checks cover state and resize behavior. Provider traffic and executed patches remain outside this rehearsal.

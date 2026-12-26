@@ -59,3 +59,49 @@ use checked-in, attributed extracts. The journey test needs neither dataset.
 The recorded adapter reads bounded saved answers and observations. It never
 executes the supplied patches. A high score says nothing about a real
 provider's skill use, cost controls or isolation.
+
+## Keyboard and headless agreement
+
+After [preparing the pinned native library](build.md), keep a separate
+headless executable so both applications can run during the same test.
+
+```sh
+cargo build --locked --offline --no-default-features
+export MDBENCH_HEADLESS="$PWD/target/debug/mdbench-headless"
+cp target/debug/mdbench "$MDBENCH_HEADLESS"
+export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"
+cargo build --locked --offline --features tui
+cargo test --locked --offline --features tui --bin mdbench --test cli --test journey --test offline
+python3 -B tests/terminal.py
+python3 -B tests/review.py
+python3 -B tests/progress.py
+python3 -B tests/comparison.py
+python3 -B tests/authoring.py
+python3 -B tests/imports.py
+python3 -B tests/parity.py
+```
+
+[Parity](../tests/parity.py) evaluates the same skill in separate private
+histories using Auto and the no-skill baseline. It reopens each case with the
+headless binary and checks both conditions for the same suite, settings,
+grading policy, selection order, coverage, 20 answers, 120 check decisions
+and both averages. IDs, timestamps and randomized dispatch order belong to
+each launch. The terminal starts at 80×24 in monochrome, keeps the selection
+at 40×16, shows a resize notice at 39×15 and restores focus at full size.
+
+[Draft](../src/ui/draft/tests.rs) and [setup](../src/ui/setup/tests.rs) cover
+count changes, source limits, recipients, pasted shortcuts, Vim mode, hostile
+control sequences and path completion. [Reader](../src/ui/reader/tests.rs)
+covers example 7 by preserving the selected test, tab and scroll through a
+refresh. It also checks unscored answers, attempts, hostile labels, imported
+warnings, monochrome cells and small terminals. The PTY scripts above check
+terminal restoration, cancellation under a writer lock, explicit recovery,
+draft approval, prior answers, pilot consent and read-only reports.
+[Comparison](../tests/comparison.py) verifies that #43 retains parent #41
+after choosing no-skill #42 as its baseline. The pilot uses a separate pair
+of skill revisions.
+
+The table above traces all 19 examples across both builds. Most interactive
+scripts run at 80×24. Below the minimum size the intended behavior is a
+resize notice and preserved state. These checks do not qualify live patches,
+model calls or CI.
