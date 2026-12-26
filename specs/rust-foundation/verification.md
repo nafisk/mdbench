@@ -80,3 +80,19 @@ Reviewed crates.io manifests, checksums, compiler probes and resolved features. 
 - `cargo tree --locked -p sha2 --offline`
 
 **Limitations** Activity IDs use the local Unix entropy device. Verified on macOS. Persistence and uniqueness constraints follow in T15.
+
+## T07
+
+Capture safe skill inputs · 2026-12-26 · Criteria 1.2, 1.3, 1.7, 5.2, 7.6
+
+Captured immutable Markdown, directory and multiline stdin inputs with optional reviewed attachments. Added shared guards for bounded reads, decoded text and normalized path conflicts. Astra and Neon suggested testing a swapped ancestor and a sensitive final attachment. All 26 tests passed, including eight input tests rerun serially. A replacement after the first chunk originally returned a generic path error. It now reports that the reviewed file changed. Tests also cover truncation, FIFOs without writers, socket and link rejection, exact bytes after edits, an unchanged draft and inert diagnostics.
+
+Reviewed manifests, archive checksums against Cargo.lock and the rustix compiler probe. crates.io rustix 1.1.7 provides safe openat/statat calls and unicode-normalization 0.1.26 supplies canonical equivalence checks. New transitive locks include bitflags 2.13.2, errno 0.3.15, linux-raw-sys 0.12.1, tinyvec 1.13.3, windows-link 0.2.1 and 0.101.0, and windows-sys 0.61.2 and 0.101.0. Removal requires equivalent handle and Unicode checks before regenerating the lockfile.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline input::tests -- --test-threads=1`
+- `cargo tree --locked --offline`
+
+**Limitations** Verified on macOS. Capture currently accepts UTF-8 text, up to 1 MiB per file, 8 MiB total and 128 explicit attachments. It rejects links conservatively. Secret detection covers known patterns, cannot recognize every possible secret and must run again on decoded fields.

@@ -55,7 +55,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
   - Define versioned canonical records, immutable content digests and opaque activity IDs. Use an approved SHA-256 implementation. Separate suite identity from skill identity and run identity.
   - **Verify** Reorder map keys, move a skill, replace bytes under the same name and reorder suite members. Only material changes affect each digest. Two identical launches have distinct run IDs.
 
-- [ ] **T07 · Capture safe skill inputs**
+- [x] **T07 · Capture safe skill inputs** · [Verified](verification.md#t07)
   - **Needs** T06 · **Req** 1.2, 1.3, 1.7, 5.2, 7.6
   - **Files** `src/input.rs`, `Cargo.toml`, `Cargo.lock`
   - Capture a Markdown file, a directory’s SKILL.md or multiline stdin plus explicitly reviewed files. Check permitted roots and stable file handles. Reject secrets and unsafe paths before retention. Keep no skill explicit. Share this guard with pack, draft, plan and report ingestion before any write or diagnostic.
