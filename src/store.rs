@@ -21,6 +21,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/003_plans.sql"),
     include_str!("../migrations/004_case_assets.sql"),
     include_str!("../migrations/005_attempts.sql"),
+    include_str!("../migrations/006_artifacts.sql"),
 ];
 const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;
@@ -74,7 +75,7 @@ pub struct Run {
 
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct Evidence {
+struct Evidence {
     pub case: String,
     pub trial: usize,
     pub kind: String,
@@ -86,7 +87,18 @@ pub struct Evidence {
 pub struct Record {
     pub run: Run,
     pub measurements: Vec<Measurement>,
-    pub evidence: Vec<Evidence>,
+    evidence: Vec<Evidence>,
+}
+
+impl Record {
+    /// Only the original history format carried inline evidence. New artifacts are scoped.
+    pub fn new(run: Run, measurements: Vec<Measurement>) -> Self {
+        Self {
+            run,
+            measurements,
+            evidence: Vec::new(),
+        }
+    }
 }
 
 pub struct Summary {
