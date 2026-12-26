@@ -26,3 +26,5 @@ pub fn parse(args: &[OsString]) -> Result<Command, &'static str> {
         _ => Err("Invalid arguments. Try mdbench --help."),
     }
 }
+
+pub mod metrics;
