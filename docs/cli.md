@@ -118,3 +118,24 @@ saved answers that need only grading. The original request keeps its exit status
 This permanently prevents continuation and keeps grades and outstanding
 charges. For changed inputs, use `mdbench plan --from 1 --skill ./new/SKILL.md`.
 Running a completed plan with a fresh key also creates a linked run.
+
+### History recovery
+
+An upgrade first writes a private, verified `before-v…db` backup. If the
+upgrade fails, mdBench keeps the old history available for inspection when
+SQLite can read it. A failed migration leaves a version-specific marker so
+reopening the history does not fill the disk with duplicate backups. A
+damaged record can be unavailable while neighboring runs remain readable.
+
+The local history uses a separate `history.authority` file to detect old
+database copies. Moving, restoring or changing these files can make history
+read-only. A crash during the two-file commit can have the same effect.
+Keep the files together for investigation. Never copy an authority file to
+try to reactivate a grant. Use a new private history for independent offline
+work. Preserve outstanding requests and reconcile existing costs before
+authorizing any new spending. Upgrading an older history invalidates its
+grants. An old queue cannot resume under those grants.
+
+The guard covers ordinary local copies and in-place restores. A privileged
+rollback of the entire filesystem requires an independent source of billing
+authority. The current local profile permits only zero-cost simulation.

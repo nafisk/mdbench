@@ -63,7 +63,7 @@ impl Store {
             |r| r.get(0),
         )?;
         interrupt_owner(&tx, &owner, "Stopped by user.", true)?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         self.receipt(id)
     }
 

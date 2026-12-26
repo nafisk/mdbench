@@ -158,7 +158,7 @@ impl Store {
                         "Aggregate time limit exceeded."
                     };
                     interrupt_owner(&tx, &first.owner.to_string(), reason, control.cancelled())?;
-                    tx.commit()?;
+                    store::commit_authority(tx)?;
                     stop = true;
                 }
                 if !stop && self.check_owner(first).is_err() {

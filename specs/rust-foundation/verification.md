@@ -453,3 +453,17 @@ All 129 tests passed. The CLI checked saved receipts without dispatch, reused th
 - `cargo test --locked --offline --test offline -- reconciliation close_preserves repeating_finalized`
 
 **Limitations** Reconciliation is limited to local receipts. It cannot query a live provider. Unknown deliveries remain reserved even after closing a run.
+
+## T30
+
+Protect history across failures and upgrades · 2026-12-26 · Criteria 5.8, 7.5, 7.6
+
+All 137 tests passed. SQLite disk-full injection rolled back the failed projection. A pinned reader bounded WAL admission, and a bad record, failed migration or failed integrity check left healthy records readable. Repeated opens kept one verified pre-upgrade backup. In-place pre-charge restore, restoration of both files and rollback before a draft edit all denied execution. The upgrade retires old grants, releases unsent claims and retains uncertain deliveries for inspection. A legacy receipt check dispatched nothing.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib -- store::tests run::recovery`
+- `cargo test --locked --offline --test admission --test grants`
+
+**Limitations** The write-ahead log limit applies between transactions. Interrupted authority commits can leave history read-only. Whole-host filesystem rollback needs independent billing authority and remains outside the local simulation profile.

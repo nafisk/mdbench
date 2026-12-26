@@ -312,7 +312,7 @@ impl Store {
                 }
             }
         }
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(Some((lock, work)))
     }
 
@@ -368,7 +368,7 @@ impl Store {
             "UPDATE requests SET status=?1,reason=?2 WHERE id=?3 AND status='active'",
             params![status, reason, key.to_string()],
         )?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         self.receipt(key)
     }
 }

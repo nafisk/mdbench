@@ -140,7 +140,7 @@ impl Store {
              ON CONFLICT(source) DO UPDATE SET revision=excluded.revision",
             params![m.source, revision],
         )?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(())
     }
 
@@ -149,7 +149,7 @@ impl Store {
         if tx.execute("DELETE FROM active_packs WHERE source=?1", [source])? == 0 {
             return Err(Error::Missing);
         }
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(())
     }
 
@@ -314,7 +314,7 @@ impl Store {
                 }
             }
         }
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(id)
     }
 
@@ -377,7 +377,7 @@ impl Store {
             "INSERT INTO reviewed_fixes VALUES(?1,?2,?3)",
             params![successor.to_string(), number, review],
         )?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(())
     }
 }

@@ -1,10 +1,12 @@
 //! Private local storage. Admission and projection updates share a SQLite transaction.
+mod authority;
 use crate::{
     identity::{ActivityId, Digest},
     input::{self, FILE_LIMIT},
     metrics::Measurement,
     pack,
 };
+pub(crate) use authority::commit_authority;
 use rusqlite::{Connection, OpenFlags, TransactionBehavior, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
@@ -30,6 +32,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/012_receipts.sql"),
     include_str!("../migrations/013_recovery.sql"),
     include_str!("../migrations/014_operations.sql"),
+    include_str!("../migrations/015_authority.sql"),
 ];
 const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;
@@ -39,6 +42,7 @@ pub enum Error {
     UnsafeLocation,
     Io,
     Database,
+    StorageFull,
     Busy,
     Unsupported,
     Corrupt,
@@ -58,6 +62,7 @@ impl From<rusqlite::Error> for Error {
     fn from(e: rusqlite::Error) -> Self {
         use rusqlite::ErrorCode::*;
         match e.sqlite_error_code() {
+            Some(DiskFull) => Self::StorageFull,
             Some(DatabaseBusy | DatabaseLocked) => Self::Busy,
             Some(DatabaseCorrupt | NotADatabase) => Self::Corrupt,
             _ if matches!(e, rusqlite::Error::QueryReturnedNoRows) => Self::Missing,
@@ -123,7 +128,10 @@ pub struct Store {
 }
 
 fn private(path: &Path, directory: bool) -> Result<()> {
-    let metadata = fs::symlink_metadata(path)?;
+    validate(&fs::symlink_metadata(path)?, directory)
+}
+
+fn validate(metadata: &fs::Metadata, directory: bool) -> Result<()> {
     let regular = if directory {
         metadata.is_dir()
     } else {
@@ -144,10 +152,11 @@ fn check_files(dir: &Path) -> Result<()> {
         "history.db-wal",
         "history.db-shm",
         "history.db-journal",
+        "history.authority",
     ] {
         let path = dir.join(name);
         match fs::symlink_metadata(&path) {
-            Ok(_) => private(&path, false)?,
+            Ok(metadata) => validate(&metadata, false)?,
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(_) => return Err(Error::Io),
         }
@@ -185,14 +194,17 @@ impl Store {
         let mut db = Connection::open_with_flags(&path, flags | OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         configure(&db)?;
         let (application, version) = versions(&db)?;
-        if version > SCHEMA && application == APPLICATION {
-            drop(db);
-            let db = Connection::open_with_flags(path, flags | OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let recovery = || -> Result<Self> {
+            let db = Connection::open_with_flags(&path, flags | OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             configure(&db)?;
-            return Ok(Self {
+            db.execute_batch("PRAGMA query_only=ON;")?;
+            Ok(Self {
                 db,
                 read_only: true,
-            });
+            })
+        };
+        if version > SCHEMA && application == APPLICATION {
+            return recovery();
         }
         if (application, version) != (0, 0) && (application != APPLICATION || version < 1) {
             return Err(Error::Unsupported);
@@ -200,8 +212,27 @@ impl Store {
         if rusqlite::version_number() < 3_037_000 {
             return Err(Error::Unsupported);
         }
-        integrity(&db)?;
+        match integrity(&db) {
+            Ok(()) => {}
+            Err(Error::Corrupt) => return recovery(),
+            Err(e) => return Err(e),
+        }
+        // Recheck a mismatch under the writer lock. A committing writer may
+        // already have replaced the external marker ahead of its SQL commit.
+        if version >= 15 && !authority::matches(&db).unwrap_or(false) {
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            if !authority::matches(&tx).unwrap_or(false) {
+                return recovery();
+            }
+        }
+        if version < 15 && dir.join("history.authority").try_exists()? && versions(&db)?.1 < 15 {
+            return recovery();
+        }
+        let failed = dir.join(format!("failed-v{version}-to-v{SCHEMA}"));
         if version > 0 && version < SCHEMA {
+            if failed.try_exists()? {
+                return recovery();
+            }
             backup(&db, dir, version)?;
         }
         if version < SCHEMA {
@@ -217,18 +248,40 @@ impl Store {
             } else if owner != APPLICATION || !(1..=SCHEMA).contains(&current) {
                 return Err(Error::Unsupported);
             }
+            let _old_locks = if (13..15).contains(&current) {
+                crate::run::recovery::migration_locks(&tx)?
+            } else {
+                Vec::new()
+            };
             for migration in &MIGRATIONS[current as usize..] {
-                tx.execute_batch(migration)?;
+                if let Err(e) = tx.execute_batch(migration) {
+                    if current > 0 {
+                        drop(tx);
+                        // A known failed migration must not write another backup
+                        // every time a reader opens the same version.
+                        fs::OpenOptions::new()
+                            .write(true)
+                            .mode(0o600)
+                            .create_new(true)
+                            .open(&failed)?;
+                        return recovery();
+                    }
+                    return Err(e.into());
+                }
             }
             tx.pragma_update(None, "user_version", SCHEMA)?;
             integrity(&tx)?;
-            tx.commit()?;
+            if current < 15 {
+                commit_authority(tx)?;
+            } else {
+                tx.commit()?;
+            }
         }
         let mode: String = db.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
         if mode != "wal" {
             return Err(Error::Unsupported);
         }
-        db.execute_batch("PRAGMA synchronous=FULL; PRAGMA journal_size_limit=8388608;")?;
+        db.execute_batch("PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=256; PRAGMA journal_size_limit=8388608;")?;
         check_files(dir)?;
         Ok(Self {
             db,
@@ -246,24 +299,21 @@ impl Store {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
-        Ok(rusqlite::Transaction::new_unchecked(
-            &self.db,
-            TransactionBehavior::Immediate,
-        )?)
-    }
-    pub(crate) fn write(&mut self) -> Result<rusqlite::Transaction<'_>> {
-        if self.read_only {
+        authority::checkpoint(&self.db)?;
+        let tx = rusqlite::Transaction::new_unchecked(&self.db, TransactionBehavior::Immediate)?;
+        if versions(&tx)?.1 >= 15 && !authority::matches(&tx)? {
             return Err(Error::ReadOnly);
         }
-        Ok(self
-            .db
-            .transaction_with_behavior(TransactionBehavior::Immediate)?)
+        Ok(tx)
+    }
+    pub(crate) fn write(&mut self) -> Result<rusqlite::Transaction<'_>> {
+        self.immediate()
     }
 }
 
 fn integrity(db: &Connection) -> Result<()> {
     let status: String = db.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
-    if status != "ok" {
+    if status != "ok" || db.prepare("PRAGMA foreign_key_check")?.exists([])? {
         return Err(Error::Corrupt);
     }
     Ok(())
@@ -286,6 +336,12 @@ fn backup(db: &Connection, dir: &Path, version: i32) -> Result<()> {
         if !matches!(copy.step(-1)?, StepResult::Done) {
             return Err(Error::Busy);
         }
+        drop(copy);
+        // Make the verified backup a standalone file, including for WAL sources.
+        let mode: String = target.query_row("PRAGMA journal_mode=DELETE", [], |r| r.get(0))?;
+        if mode != "delete" {
+            return Err(Error::Corrupt);
+        }
     }
     private(&path, false)?;
     let saved = Connection::open_with_flags(
@@ -299,7 +355,7 @@ fn backup(db: &Connection, dir: &Path, version: i32) -> Result<()> {
 }
 
 fn configure(db: &Connection) -> Result<()> {
-    db.busy_timeout(Duration::from_millis(250))?;
+    db.busy_timeout(Duration::from_secs(5))?;
     db.execute_batch(
         "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;",
     )?;

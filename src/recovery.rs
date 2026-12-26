@@ -79,39 +79,57 @@ pub(super) fn completion(tx: &Transaction<'_>, key: Digest) -> Result<&'static s
     }
 }
 
-impl Store {
-    fn owner_lock(&self, plan: Digest, create: bool) -> Result<(File, String)> {
-        let dir = Path::new(self.db.path().ok_or(store::Error::UnsafeLocation)?)
-            .parent()
-            .ok_or(store::Error::UnsafeLocation)?;
-        let path = dir.join(format!("owner-{plan}.lock"));
-        let lock = OpenOptions::new()
-            .create(create)
-            .read(true)
-            .write(true)
-            .mode(0o600)
-            .custom_flags(
-                (rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK).bits() as i32,
-            )
-            .open(path)
-            .map_err(|_| store::Error::UnsafeLocation)?;
-        let meta = lock.metadata().map_err(|_| store::Error::Io)?;
-        if !meta.is_file()
-            || meta.nlink() != 1
-            || meta.uid() != rustix::process::geteuid().as_raw()
-            || meta.mode() & 0o077 != 0
-        {
-            return Err(store::Error::UnsafeLocation.into());
-        }
-        lock.try_lock().map_err(|_| {
-            Problem::invalid(
-                "active",
-                "The coordinator still owns this run. Inspect the active request.",
-            )
-        })?;
-        Ok((lock, format!("{}-{}", meta.dev(), meta.ino())))
+fn owner_lock(db: &rusqlite::Connection, plan: Digest, create: bool) -> Result<(File, String)> {
+    let dir = Path::new(db.path().ok_or(store::Error::UnsafeLocation)?)
+        .parent()
+        .ok_or(store::Error::UnsafeLocation)?;
+    let path = dir.join(format!("owner-{plan}.lock"));
+    let lock = OpenOptions::new()
+        .create(create)
+        .read(true)
+        .write(true)
+        .mode(0o600)
+        .custom_flags((rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK).bits() as i32)
+        .open(path)
+        .map_err(|_| store::Error::UnsafeLocation)?;
+    let meta = lock.metadata().map_err(|_| store::Error::Io)?;
+    if !meta.is_file()
+        || meta.nlink() != 1
+        || meta.uid() != rustix::process::geteuid().as_raw()
+        || meta.mode() & 0o077 != 0
+    {
+        return Err(store::Error::UnsafeLocation.into());
     }
+    lock.try_lock().map_err(|_| {
+        Problem::invalid(
+            "active",
+            "The coordinator still owns this run. Inspect the active request.",
+        )
+    })?;
+    Ok((lock, format!("{}-{}", meta.dev(), meta.ino())))
+}
 
+pub(crate) fn migration_locks(tx: &Transaction<'_>) -> store::Result<Vec<File>> {
+    let mut stmt = tx.prepare(
+        "SELECT plan,lock_id FROM requests JOIN coordinators USING(owner) WHERE status='active'",
+    )?;
+    let mut rows = stmt.query([])?;
+    let mut locks = vec![];
+    while let Some(row) = rows.next()? {
+        let plan = row
+            .get::<_, String>(0)?
+            .parse()
+            .map_err(|_| store::Error::Corrupt)?;
+        let (lock, id) = owner_lock(tx, plan, false).map_err(|_| store::Error::Busy)?;
+        if id != row.get::<_, String>(1)? {
+            return Err(store::Error::UnsafeLocation);
+        }
+        locks.push(lock);
+    }
+    Ok(locks)
+}
+
+impl Store {
     pub(super) fn register_owner(
         &self,
         tx: &Transaction<'_>,
@@ -119,7 +137,7 @@ impl Store {
         key: &str,
         owner: ActivityId,
     ) -> Result<File> {
-        let (lock, id) = self.owner_lock(plan, true)?;
+        let (lock, id) = owner_lock(&self.db, plan, true)?;
         tx.execute(
             "INSERT INTO coordinators VALUES(?1,?2,?3,?4,?5)",
             params![
@@ -133,12 +151,12 @@ impl Store {
         Ok(lock)
     }
 
-    fn abandoned_lock(&self, request: Digest, plan: Digest) -> Result<File> {
-        let (lock, id) = self.owner_lock(plan, false)?;
+    fn abandoned_lock(&self, request: Digest, plan: Digest, inspect_only: bool) -> Result<File> {
+        let (lock, id) = owner_lock(&self.db, plan, false)?;
         let matched:bool=self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM coordinators c JOIN requests r ON r.id=c.request_id
-              WHERE c.owner=r.owner AND r.id=?1 AND c.partition=?2 AND c.lock_id=?3 AND r.principal=?4 AND r.plan=?5)",
-            params![request.to_string(),self.partition()?.to_string(),id,principal(),plan.to_string()],|r|r.get(0))?;
+              WHERE c.owner=r.owner AND r.id=?1 AND (c.partition=?2 OR (?6 AND EXISTS(SELECT 1 FROM legacy_owners WHERE owner=c.owner))) AND c.lock_id=?3 AND r.principal=?4 AND r.plan=?5)",
+            params![request.to_string(),self.partition()?.to_string(),id,principal(),plan.to_string(),inspect_only],|r|r.get(0))?;
         if !matched {
             return Err(blocked());
         }
@@ -223,9 +241,9 @@ impl Store {
     pub fn reconcile(&self, run: ActivityId) -> Result<Recovery> {
         let tx = self.immediate()?;
         let view = self.remaining(run)?;
-        let _lock = self.abandoned_lock(view.previous, view.plan)?;
+        let _lock = self.abandoned_lock(view.previous, view.plan, true)?;
         let updated = self.check_delivery(&tx, view)?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(updated)
     }
 
@@ -312,7 +330,7 @@ impl Store {
         if view.approval()? != launch.approval || view.plan != launch.plan {
             return Err(blocked());
         }
-        let _lock = self.abandoned_lock(view.previous, view.plan)?;
+        let _lock = self.abandoned_lock(view.previous, view.plan, false)?;
         let owner = activity()?;
         let at = ledger::now()?;
         let id = key.to_string();
@@ -363,7 +381,7 @@ impl Store {
                 saved: slot.grade_only,
             });
         }
-        tx.commit()?;
+        store::commit_authority(tx)?;
         self.finish_work(key, &work, control)
     }
 }

@@ -185,3 +185,131 @@ fn two_continuations_cannot_repeat_saved_work_or_take_over_the_same_slot() {
         assert_eq!(f.db.inspect(run, None).unwrap().trials.observed(), 1);
     }
 }
+
+#[test]
+fn in_place_restore_cannot_recreate_authority_or_start_a_saved_queue() {
+    use std::os::unix::fs::MetadataExt;
+    let mut f = fixture();
+    let launch = Launch {
+        key: "original",
+        plan: f.request.plan,
+        approval: f.request.plan,
+        grant: f.request.grant,
+    };
+    let (lock, work) =
+        f.db.freeze(&launch, request_id(launch.key).unwrap())
+            .unwrap()
+            .unwrap();
+    let run = work[0].request.run;
+    let backup = f.dir.join("before-charge.db");
+    f.db.db
+        .backup(
+            rusqlite::MAIN_DB,
+            &backup,
+            None::<fn(rusqlite::backup::Progress)>,
+        )
+        .unwrap();
+    let request = &work[0].request;
+    let job = f.db.reserve(request, None).unwrap().id;
+    f.db.db
+        .execute("UPDATE stage_attempts SET maximum=7,state='sent'", [])
+        .unwrap();
+    let tx = f.db.write().unwrap();
+    settle(
+        &tx,
+        Settlement {
+            job,
+            owner: request.owner,
+            charge: 4,
+            receipt: Digest::text("receipt"),
+            disposition: Disposition::Cancelled,
+        },
+    )
+    .unwrap();
+    store::commit_authority(tx).unwrap();
+    assert_eq!(f.db.charges(launch.plan).unwrap().confirmed, 4);
+    drop(lock);
+    // Close the last live SQLite connection before overwriting this test file.
+    let other = Store::open(&f.dir.join("independent")).unwrap();
+    drop(std::mem::replace(&mut f.db, other));
+    let target = f.dir.join("history.db");
+    let inode = target.metadata().unwrap().ino();
+    std::fs::write(&target, std::fs::read(backup).unwrap()).unwrap();
+    assert_eq!(inode, target.metadata().unwrap().ino());
+    let mut restored = Store::open(&f.dir).unwrap();
+    assert!(restored.read_only());
+    assert_eq!(restored.inspect(run, None).unwrap().trials.observed(), 0);
+    assert!(restored.reconcile(run).is_err());
+    assert!(restored.reserve(request, None).is_err());
+    assert!(
+        restored
+            .launch(&Launch {
+                key: "new",
+                ..launch
+            })
+            .is_err()
+    );
+    assert_eq!(count(&restored, "stage_attempts"), 0);
+}
+
+#[test]
+fn restoring_both_files_or_a_pre_edit_database_cannot_revive_a_grant() {
+    for restore_stamp in [false, true] {
+        let mut f = Fixture::new();
+        let stamp = f.dir.join("history.authority");
+        let previous = std::fs::read(&stamp).unwrap();
+        let copy = f.dir.join("old.db");
+        f.db.db
+            .backup(
+                rusqlite::MAIN_DB,
+                &copy,
+                None::<fn(rusqlite::backup::Progress)>,
+            )
+            .unwrap();
+        if restore_stamp {
+            f.db.revoke_grant(f.request.grant).unwrap();
+        } else {
+            let plan = f.db.review(f.request.plan).unwrap();
+            f.db.edit_draft(plan.draft, 1, crate::draft::Edit::Remove(2))
+                .unwrap();
+        }
+        let other = Store::open(&f.dir.join("independent")).unwrap();
+        drop(std::mem::replace(&mut f.db, other));
+        std::fs::write(f.dir.join("history.db"), std::fs::read(&copy).unwrap()).unwrap();
+        if restore_stamp {
+            std::fs::write(stamp, previous).unwrap();
+        }
+        let mut restored = Store::open(&f.dir).unwrap();
+        assert!(restored.read_only());
+        assert!(restored.reserve(&f.request, None).is_err());
+        assert_eq!(count(&restored, "stage_attempts"), 0);
+    }
+}
+
+#[test]
+fn legacy_recovery_can_check_receipts_but_never_dispatch_the_old_queue() {
+    let (mut f, run) = kill_at("saved");
+    f.db.db
+        .execute_batch(
+            "DROP TABLE legacy_owners; DROP TABLE authority_generation; PRAGMA user_version=14;",
+        )
+        .unwrap();
+    let other = Store::open(&f.dir.join("independent")).unwrap();
+    drop(std::mem::replace(&mut f.db, other));
+    std::fs::remove_file(f.dir.join("history.authority")).unwrap();
+    let mut db = Store::open(&f.dir).unwrap();
+    let view = db.reconcile(run).unwrap();
+    assert!(view.pending.is_empty());
+    assert_eq!(count(&db, "stage_grants WHERE revoked=0"), 0);
+    let launch = Launch {
+        key: "fresh",
+        plan: view.plan,
+        approval: view.approval().unwrap(),
+        grant: f.request.grant,
+    };
+    assert!(
+        db.continue_run(run, &launch, &AtomicBool::new(false))
+            .is_err()
+    );
+    assert_eq!(count(&db, "stage_attempts"), 1);
+}

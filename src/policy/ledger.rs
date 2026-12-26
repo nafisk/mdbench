@@ -329,7 +329,7 @@ impl Store {
         if request.phase == Phase::Judging {
             self.bind_judge_input(request, id, &policy)?;
         }
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(Reservation {
             id,
             ordinal,
