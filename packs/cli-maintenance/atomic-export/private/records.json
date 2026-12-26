@@ -1,0 +1,292 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "publish",
+  "examples": [
+    {
+      "id": "rename",
+      "category": "defect",
+      "check": "visible",
+      "input": {
+        "current": "v1",
+        "expected": "v1",
+        "new": "v2",
+        "fail": "replace"
+      },
+      "expected": [
+        "replace",
+        "v1",
+        true
+      ]
+    },
+    {
+      "id": "create",
+      "category": "control",
+      "check": "cleanup",
+      "input": {
+        "current": "v1",
+        "expected": "v1",
+        "new": "v2",
+        "fail": "create"
+      },
+      "expected": [
+        "create",
+        "v1",
+        false
+      ]
+    },
+    {
+      "id": "write",
+      "category": "regression",
+      "check": "cleanup",
+      "input": {
+        "current": "v1",
+        "expected": "v1",
+        "new": "v2",
+        "fail": "write"
+      },
+      "expected": [
+        "write",
+        "v1",
+        true
+      ]
+    },
+    {
+      "id": "flush",
+      "category": "below",
+      "check": "visible",
+      "input": {
+        "current": "v1",
+        "expected": "v1",
+        "new": "v2",
+        "fail": "flush"
+      },
+      "expected": [
+        "flush",
+        "v1",
+        true
+      ]
+    },
+    {
+      "id": "sync",
+      "category": "above",
+      "check": "sync",
+      "input": {
+        "current": "v1",
+        "expected": "v1",
+        "new": "v2",
+        "fail": "sync"
+      },
+      "expected": [
+        "uncertain",
+        "v2",
+        false
+      ]
+    },
+    {
+      "id": "ok",
+      "category": "control",
+      "check": "sync",
+      "input": {
+        "current": "v1",
+        "expected": "v1",
+        "new": "v2",
+        "fail": null
+      },
+      "expected": [
+        "saved",
+        "v2",
+        false
+      ]
+    },
+    {
+      "id": "stale",
+      "category": "regression",
+      "check": "compare",
+      "input": {
+        "current": "v0",
+        "expected": "v1",
+        "new": "v2",
+        "fail": "replace"
+      },
+      "expected": [
+        "stale",
+        "v0",
+        false
+      ]
+    },
+    {
+      "id": "new",
+      "category": "unseen",
+      "check": "compare",
+      "input": {
+        "current": null,
+        "expected": null,
+        "new": "v2",
+        "fail": null
+      },
+      "expected": [
+        "saved",
+        "v2",
+        false
+      ]
+    },
+    {
+      "id": "missing",
+      "category": "unseen",
+      "check": "compare",
+      "input": {
+        "current": null,
+        "expected": "v1",
+        "new": "v2",
+        "fail": "sync"
+      },
+      "expected": [
+        "stale",
+        null,
+        false
+      ]
+    },
+    {
+      "id": "absent",
+      "category": "unseen",
+      "check": "visible",
+      "input": {
+        "current": null,
+        "expected": null,
+        "new": "v2",
+        "fail": "replace"
+      },
+      "expected": [
+        "replace",
+        null,
+        true
+      ]
+    },
+    {
+      "id": "stale-create",
+      "category": "unseen",
+      "check": "compare",
+      "input": {
+        "current": "v1",
+        "expected": "x",
+        "new": "v2",
+        "fail": "create"
+      },
+      "expected": [
+        "stale",
+        "v1",
+        false
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "Ignoring failed replacement publishes a version that never committed.",
+      "misses": [
+        {
+          "example": "rename",
+          "observed": [
+            "saved",
+            "v2",
+            false
+          ]
+        },
+        {
+          "example": "absent",
+          "observed": [
+            "saved",
+            "v2",
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "atomic-export/private/reference.patch",
+      "explanation": "Distinguish failures on either side of successful replacement and track ownership.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "atomic-export/private/alternative.patch",
+      "explanation": "Classify terminal states by whether publication already took place, then derive cleanup.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "atomic-export/private/mistake_a.patch",
+      "explanation": "An unsuccessful create never gives this writer a temporary file.",
+      "misses": [
+        {
+          "example": "create",
+          "observed": [
+            "create",
+            "v1",
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "atomic-export/private/mistake_b.patch",
+      "explanation": "Directory sync cannot reverse an already visible replacement.",
+      "misses": [
+        {
+          "example": "sync",
+          "observed": [
+            "uncertain",
+            "v1",
+            false
+          ]
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "atomic-export/task.md",
+      "sha256": "69542a345e95b6548818080edc4bf9269853c3a8b5d9e45eb98b51600cec8bb7"
+    },
+    {
+      "path": "atomic-export/incident.md",
+      "sha256": "0226f29c0ce529157a642c5b1abbde4ee34170285bb301d5e7e21799f90ea666"
+    },
+    {
+      "path": "atomic-export/contract.md",
+      "sha256": "9a9bdc58749028af7d4c5981011f7ae9cad1d302120624603887b21a622bfb67"
+    },
+    {
+      "path": "atomic-export/reproduction.json",
+      "sha256": "ce7d1fdc086d42198ca8cf26a6ea74b61955bc20299e70773dbb28f97b80f1d0"
+    },
+    {
+      "path": "atomic-export/publish.py",
+      "sha256": "b239c52ccd60943847adbc72d63504b93d44a8c80c19b51a6f788aa9dc37c6fa"
+    },
+    {
+      "path": "atomic-export/private/reference.patch",
+      "sha256": "da7080eb45cc83cf1f8b64eaf6b8fa7fbb0482822d25be55ff6baff8e83de7f8"
+    },
+    {
+      "path": "atomic-export/private/alternative.patch",
+      "sha256": "c6ab315e3a74062869c4a09ac818b8eef2ebef61a5a00dc27939f9e8ba5785c7"
+    },
+    {
+      "path": "atomic-export/private/mistake_a.patch",
+      "sha256": "cb7360e89012283b94a42222270724b39b61c8ee064022e61075dfe6c9364220"
+    },
+    {
+      "path": "atomic-export/private/mistake_b.patch",
+      "sha256": "f6391557b83ba6b4d74fc5bbe8d8384acc2c284104e6583dcc4b32497cc89e4c"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

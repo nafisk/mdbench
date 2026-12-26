@@ -1,0 +1,6 @@
+{
+  "current": "v1",
+  "expected": "v1",
+  "new": "v2",
+  "fail": "replace"
+}

@@ -279,7 +279,7 @@
     },
     {
       "path": "partial-writes/contract.md",
-      "sha256": "53b6f15ac548be1509ba693b85cef7e33454ddd54065e3a2b5b7aedb6014384c"
+      "sha256": "32786bebd9932673209ebcbe90abf98a0474d06ad398dd66bbfd0b05cb095bac"
     },
     {
       "path": "partial-writes/reproduction.json",

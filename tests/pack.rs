@@ -181,3 +181,60 @@ fn non_ascii_boundaries_and_reordered_events_keep_their_recorded_meaning() {
         assert_eq!(found.expected, expected, "{case} {example}");
     }
 }
+
+#[test]
+fn the_offline_release_is_ordered_and_cannot_certify_live_patches() {
+    use mdbench::pack::{Deliverable, Verifier};
+    let expected = [
+        "export-flags",
+        "conflicting-rows",
+        "retry-budget",
+        "partial-writes",
+        "unicode-labels",
+        "stream-resume",
+        "duplicate-events",
+        "empty-input",
+        "atomic-export",
+        "interrupted-import",
+    ];
+    let p = pack();
+    let cases = &p.manifest().cases;
+    assert_eq!(cases.len(), expected.len());
+    let mut count = 0;
+    for (case, id) in cases.iter().zip(expected) {
+        assert_eq!(case.id, id);
+        assert_eq!(case.deliverable, Deliverable::Patch);
+        assert_eq!(case.verifier, Verifier::RecordedV1);
+        assert!(case.image.is_none());
+        let recording = p.recording(id).unwrap();
+        count += recording.examples.len();
+        let public = p.public_files(id).unwrap();
+        assert!(public.keys().all(|path| !path.contains("/private/")));
+        assert_eq!(
+            recording.examples[0].input,
+            serde_json::from_str::<Value>(public[case.sources[2].as_str()]).unwrap()
+        );
+    }
+    assert!(count >= 112);
+}
+
+#[test]
+fn removing_any_required_finding_blocks_its_case() {
+    let dir = Copy::new();
+    for (i, case) in pack().manifest().cases.iter().enumerate() {
+        for (j, check) in case.checks.iter().enumerate() {
+            if check.improvement {
+                continue;
+            }
+            dir.edit("pack.json", |m| {
+                m["cases"][i]["checks"].as_array_mut().unwrap().remove(j);
+            });
+            assert!(
+                dir.read().recording(&case.id).is_err(),
+                "{} {}",
+                case.id,
+                check.id
+            );
+        }
+    }
+}

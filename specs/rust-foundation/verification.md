@@ -150,3 +150,16 @@ Added three assignments for width-aware Unicode clipping, out-of-order acknowled
 - `cargo test --locked --offline --test pack`
 
 **Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.
+
+## T12
+
+Ship a built-in CLI maintenance pack · 2026-12-26 · Criteria 2.2, 2.3, 3.3, 3.7, 6.3
+
+Completed the ten-case offline release with 112 distinct per-case examples and 50 simulated controls. Added empty input, atomic publication and interrupted import. Strengthened numeric revision, retry limit and flag precedence examples after Astra review. Verified every public reproduction, private boundary, distinct goal and dependency pin. Removed all 40 required checks individually and confirmed the affected recording was rejected. All 40 Rust tests passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test pack`
+
+**Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.

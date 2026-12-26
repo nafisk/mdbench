@@ -85,7 +85,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
   - Write three distinct code assignments for Unicode labels, stream resume and duplicate events. Include starters, realistic conflicting inputs, disclosed improvements, hidden variations and recorded control patches for each. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.
   - **Verify** Run the static pack tests across every case. Alter one control and one public file to prove failures are attributed to the right case. Keep all submissions inert. Reject fewer than nine inputs or an omitted category without executing the patch.
 
-- [ ] **T12 · Ship a built-in CLI maintenance pack**
+- [x] **T12 · Ship a built-in CLI maintenance pack** · [Verified](verification.md#t12)
   - **Needs** T11 · **Req** 2.2, 2.3, 3.3, 3.7, 6.3
   - **Files** `packs/cli-maintenance/`, `tests/fixtures/maintenance`
   - Complete the pack with empty input, atomic export and interrupted import. Mark all recorded findings as simulated and store examples outside public inputs. Keep a separate capability for actual patch execution. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.

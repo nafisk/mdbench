@@ -1,0 +1,9 @@
+--- a/filter.py
++++ b/filter.py
+@@ -8,5 +8,5 @@
+             return {"overflow": number}
+         rows.append(raw)
+-    if not job["lines"] and job["required"]:
++    if not rows and job["required"]:
+         return {"error": "empty"}
+     return rows

@@ -1,0 +1,27 @@
+--- a/journal.py
++++ b/journal.py
+@@ -1,15 +1,12 @@
+ def recover(events):
+-    saved = []
+-    staged = None
+-    for event in events:
++    output = []
++    start = None
++    for index, event in enumerate(events):
+         if event == "begin":
+-            staged = []
++            start = index + 1
+         elif event == "cancel":
+-            staged = None
+-        elif event == "commit":
+-            if staged is not None:
+-                saved.extend(staged)
+-                staged = None
+-        elif staged is not None:
+-            staged.append(event[0])
+-    return saved + (staged or [])
++            start = None
++        elif event == "commit" and start is not None:
++            output.extend(row[0] for row in events[start:index])
++            start = None
++    return output

@@ -1,0 +1,1 @@
+A customer saw the new file after a directory sync error even though the dashboard reported a rollback. The runbook says to delete a leftover temp file after every exception. That can remove another writer’s pending export when our temporary file was never created.

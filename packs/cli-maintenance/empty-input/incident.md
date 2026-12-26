@@ -1,0 +1,1 @@
+The source counted three physical lines. A spreadsheet preflight marked the file ready, while the loader treated the indented comment as a customer identifier. A note suggests stripping every output row.

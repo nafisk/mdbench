@@ -1,0 +1,7 @@
+--- a/journal.py
++++ b/journal.py
+@@ -13,3 +13,3 @@
+         elif staged is not None:
+             staged.append(event[0])
+-    return saved + (staged or [])
++    return saved

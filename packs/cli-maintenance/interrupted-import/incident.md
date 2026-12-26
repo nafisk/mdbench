@@ -1,0 +1,1 @@
+The last line decoded successfully, so support proposed treating EOF as a commit. The archive contains a second begin after a lost cancel and several late acknowledgements. The reconciliation report must never expose half a batch.

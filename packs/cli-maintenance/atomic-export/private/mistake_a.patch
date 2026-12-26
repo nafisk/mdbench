@@ -1,0 +1,12 @@
+--- a/publish.py
++++ b/publish.py
+@@ -2,7 +2,7 @@
+     if job["current"] != job["expected"]:
+         return ["stale", job["current"], False]
+-    for phase in ("create", "write", "flush"):
++    for phase in ("create", "write", "flush", "replace"):
+         if job["fail"] == phase:
+-            return [phase, job["current"], phase != "create"]
++            return [phase, job["current"], True]
+     if job["fail"] == "sync":
+         return ["uncertain", job["new"], False]

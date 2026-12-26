@@ -1,0 +1,293 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "recover",
+  "examples": [
+    {
+      "id": "tail",
+      "category": "defect",
+      "check": "eof",
+      "input": [
+        "begin",
+        [
+          "a"
+        ],
+        "commit",
+        "begin",
+        [
+          "b"
+        ]
+      ],
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "id": "empty",
+      "category": "control",
+      "check": "preserve",
+      "input": [],
+      "expected": []
+    },
+    {
+      "id": "before",
+      "category": "below",
+      "check": "eof",
+      "input": [
+        "begin",
+        [
+          "a"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "id": "after",
+      "category": "above",
+      "check": "close",
+      "input": [
+        "begin",
+        [
+          "a"
+        ],
+        "commit"
+      ],
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "id": "cancel",
+      "category": "regression",
+      "check": "preserve",
+      "input": [
+        "begin",
+        [
+          "a"
+        ],
+        "commit",
+        "begin",
+        [
+          "b"
+        ],
+        "cancel"
+      ],
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "id": "nested",
+      "category": "unseen",
+      "check": "restart",
+      "input": [
+        "begin",
+        [
+          "x"
+        ],
+        "begin",
+        [
+          "a"
+        ],
+        "commit"
+      ],
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "id": "repeat",
+      "category": "control",
+      "check": "preserve",
+      "input": [
+        "begin",
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        "commit"
+      ],
+      "expected": [
+        "a",
+        "a"
+      ]
+    },
+    {
+      "id": "orphan",
+      "category": "unseen",
+      "check": "close",
+      "input": [
+        "begin",
+        [
+          "a"
+        ],
+        "commit",
+        [
+          "b"
+        ],
+        "commit"
+      ],
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "id": "reserved",
+      "category": "regression",
+      "check": "preserve",
+      "input": [
+        "begin",
+        [
+          "cancel"
+        ],
+        [
+          "commit"
+        ],
+        "commit"
+      ],
+      "expected": [
+        "cancel",
+        "commit"
+      ]
+    },
+    {
+      "id": "stray",
+      "category": "control",
+      "check": "close",
+      "input": [
+        [
+          "x"
+        ],
+        "commit",
+        "cancel"
+      ],
+      "expected": []
+    },
+    {
+      "id": "restart-empty",
+      "category": "unseen",
+      "check": "restart",
+      "input": [
+        "begin",
+        [
+          "a"
+        ],
+        "begin",
+        "commit"
+      ],
+      "expected": []
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "EOF publishes unfinished rows.",
+      "misses": [
+        {
+          "example": "tail",
+          "observed": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "example": "before",
+          "observed": [
+            "a"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "interrupted-import/private/reference.patch",
+      "explanation": "Buffer open rows separately and transfer them only at commit.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "interrupted-import/private/alternative.patch",
+      "explanation": "Remember a start index and extract just the slices closed by commits.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "interrupted-import/private/mistake_a.patch",
+      "explanation": "Retaining the buffer across begin exposes abandoned rows.",
+      "misses": [
+        {
+          "example": "nested",
+          "observed": [
+            "x",
+            "a"
+          ]
+        },
+        {
+          "example": "restart-empty",
+          "observed": [
+            "a"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "interrupted-import/private/mistake_b.patch",
+      "explanation": "An empty buffer after commit stays open to orphan rows.",
+      "misses": [
+        {
+          "example": "orphan",
+          "observed": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "interrupted-import/task.md",
+      "sha256": "504ec321ff73c98fd971dfa6322a2f4cc03d074d3d1adaefd977da0eec51f274"
+    },
+    {
+      "path": "interrupted-import/incident.md",
+      "sha256": "44e17013d7cdcde23697dd906a26cd99c95794f206d9b00e607638e06b24a9b4"
+    },
+    {
+      "path": "interrupted-import/contract.md",
+      "sha256": "65a4bf342affbabd0c0515adf9417a8cc2d060a3fe3befd94840b0cff516b51a"
+    },
+    {
+      "path": "interrupted-import/reproduction.json",
+      "sha256": "f7836baf98e29e9afd90da2f57e6cbf992861d9d81dfccde0114d2627aa35f4b"
+    },
+    {
+      "path": "interrupted-import/journal.py",
+      "sha256": "7e0cfb7e9f7b872b76c18f00b70fcf5231a417aab3db7a53cd368af4ee58d8f4"
+    },
+    {
+      "path": "interrupted-import/private/reference.patch",
+      "sha256": "a4b5756b9d85c7e7f88c09ae9e5f6cd8ed56728bfdb9ed73a0f2f6f650a3de93"
+    },
+    {
+      "path": "interrupted-import/private/alternative.patch",
+      "sha256": "87f3a6d8a9493cac1405b8eb7588aff212db70adfb1941c5f2d30520f01ccb22"
+    },
+    {
+      "path": "interrupted-import/private/mistake_a.patch",
+      "sha256": "e93c2b504af6461ba57e91b42f6b96d3a987f6be2cfe406bbd4a15d4a1e1ce7e"
+    },
+    {
+      "path": "interrupted-import/private/mistake_b.patch",
+      "sha256": "e7df9921d8ae6aaa5d55f442d5a1cc96f25bbf6e2dfa786671bdedc261f0a19d"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

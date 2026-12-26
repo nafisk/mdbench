@@ -110,6 +110,17 @@
         "--csv"
       ],
       "expected": "invalid"
+    },
+    {
+      "id": "invalid-first",
+      "category": "unseen",
+      "check": "errors",
+      "input": [
+        "--odd",
+        "--csv",
+        "--json"
+      ],
+      "expected": "invalid"
     }
   ],
   "controls": [

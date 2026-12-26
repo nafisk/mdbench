@@ -1,0 +1,275 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "select",
+  "examples": [
+    {
+      "id": "notes",
+      "category": "defect",
+      "check": "empty",
+      "input": {
+        "lines": [
+          " ",
+          "\t# archived",
+          ""
+        ],
+        "required": true,
+        "limit": 4
+      },
+      "expected": {
+        "error": "empty"
+      }
+    },
+    {
+      "id": "none",
+      "category": "control",
+      "check": "empty",
+      "input": {
+        "lines": [],
+        "required": false,
+        "limit": 0
+      },
+      "expected": []
+    },
+    {
+      "id": "strict",
+      "category": "regression",
+      "check": "empty",
+      "input": {
+        "lines": [],
+        "required": true,
+        "limit": 1
+      },
+      "expected": {
+        "error": "empty"
+      }
+    },
+    {
+      "id": "below",
+      "category": "below",
+      "check": "limit",
+      "input": {
+        "lines": [
+          "a"
+        ],
+        "required": true,
+        "limit": 2
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "id": "at",
+      "category": "control",
+      "check": "limit",
+      "input": {
+        "lines": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "limit": 2
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "over",
+      "category": "above",
+      "check": "location",
+      "input": {
+        "lines": [
+          "#",
+          "a",
+          " ",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "limit": 1
+      },
+      "expected": {
+        "overflow": 4
+      }
+    },
+    {
+      "id": "zero",
+      "category": "unseen",
+      "check": "limit",
+      "input": {
+        "lines": [
+          "#",
+          "a"
+        ],
+        "required": false,
+        "limit": 0
+      },
+      "expected": {
+        "overflow": 2
+      }
+    },
+    {
+      "id": "inline",
+      "category": "unseen",
+      "check": "data",
+      "input": {
+        "lines": [
+          " a#b\t"
+        ],
+        "required": true,
+        "limit": 2
+      },
+      "expected": [
+        " a#b\t"
+      ]
+    },
+    {
+      "id": "unicode",
+      "category": "unseen",
+      "check": "data",
+      "input": {
+        "lines": [
+          " "
+        ],
+        "required": true,
+        "limit": 1
+      },
+      "expected": [
+        " "
+      ]
+    },
+    {
+      "id": "zeroes",
+      "category": "regression",
+      "check": "data",
+      "input": {
+        "lines": [
+          "0",
+          " #2",
+          "0"
+        ],
+        "required": false,
+        "limit": 3
+      },
+      "expected": [
+        "0",
+        "0"
+      ]
+    },
+    {
+      "id": "optional",
+      "category": "control",
+      "check": "empty",
+      "input": {
+        "lines": [
+          "#"
+        ],
+        "required": false,
+        "limit": 5
+      },
+      "expected": []
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "Physical lines hide an empty record set.",
+      "misses": [
+        {
+          "example": "notes",
+          "observed": []
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "empty-input/private/reference.patch",
+      "explanation": "Classify each line without editing payloads and enforce the limit at the source position.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "empty-input/private/alternative.patch",
+      "explanation": "Collect indexed data and select the first out-of-quota pair before projecting values.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "empty-input/private/mistake_a.patch",
+      "explanation": "Returning classification text strips significant spacing.",
+      "misses": [
+        {
+          "example": "inline",
+          "observed": [
+            "a#b"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "empty-input/private/mistake_b.patch",
+      "explanation": "A logical record index does not identify the input line.",
+      "misses": [
+        {
+          "example": "over",
+          "observed": {
+            "overflow": 2
+          }
+        },
+        {
+          "example": "zero",
+          "observed": {
+            "overflow": 1
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "empty-input/task.md",
+      "sha256": "4a8f99e558981854b16c4af13e5913f6d286d0a8b4ef6a37c7bd87fd1b0109b2"
+    },
+    {
+      "path": "empty-input/incident.md",
+      "sha256": "653973da5652fc71afa66302e94a12d0cc36561de34e74e9977b4db54d92fd31"
+    },
+    {
+      "path": "empty-input/contract.md",
+      "sha256": "b213e099f36a20dcbb3905e2b0e002e252c81d8e2f1be822f731f8dfb258162d"
+    },
+    {
+      "path": "empty-input/reproduction.json",
+      "sha256": "b58f594c53dc8f5865b5774d194441b9fc970e0d5a80aee8891b99e30e49c7ba"
+    },
+    {
+      "path": "empty-input/filter.py",
+      "sha256": "7d2515cffed3f51c8efd28e5c7f72d928994318c22e5a10c1b5c5533f0b7a836"
+    },
+    {
+      "path": "empty-input/private/reference.patch",
+      "sha256": "1c9267bd9f57db780d12f8003fbf6668ea5472cd1f9391c8103bae7f297602c3"
+    },
+    {
+      "path": "empty-input/private/alternative.patch",
+      "sha256": "fdb4a6f07a3e82651e12bc2f0ac223e428892c26318c799a0a4c14b38ff63b1d"
+    },
+    {
+      "path": "empty-input/private/mistake_a.patch",
+      "sha256": "92c5a7ed8a525c35991917b3a76736a0f5c4dfed5a5343e10b1e25c2d77e0312"
+    },
+    {
+      "path": "empty-input/private/mistake_b.patch",
+      "sha256": "da09e90e50a26729d22b1359a40f77e64d56f2356a6f9e73b517d1a8a553d748"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}
