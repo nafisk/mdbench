@@ -283,3 +283,16 @@ Added local pack management, trusted lifecycle notices, Auto selection across co
 - `cargo test --offline --locked --test manage`
 
 **Limitations** Operator notices require a private external file in a trusted local context. Same-account CI is not a separate security principal. Unvalidated custom work remains editable pending the authoring and validation tasks.
+
+## T20
+
+Authorize and reserve one stage · 2026-12-26 · Criteria 5.1, 5.3, 5.8, 5.9
+
+Implemented atomic stage claims with persisted owners, request keys, exact charges and resource bounds. All 83 Rust tests passed. Two processes with different grants shared a two-unit plan with one unresolved unit. Only one more unit was reserved. Confirmed judge charges limited execution. Tested duplicate claims, exhausted processes, oversized memory, unknown prices, expiry, revocation and quarantine rollback.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test admission`
+
+**Limitations** Grants and prior settlement states were seeded in isolated test databases. No real charges or dispatches occurred. T23 provisions operator grants and later tasks manage handoff and settlement.

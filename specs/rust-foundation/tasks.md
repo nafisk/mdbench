@@ -137,7 +137,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Add `pack add/update/list/remove`, trusted retirement and quarantine notices, plus `draft show` and `draft edit` with expected revisions for local packs. Keep history separate from the active registry.
   - **Verify** Script a local pack install, update and removal. Record retirement and quarantine as a trusted operator. Check Auto selection, edit a subset and reject a stale edit while preserving prior cases. Inject a synthetic credential through a custom edit. Verify rejection and absence from storage, WAL and diagnostics.
 
-- [ ] **T20 · Authorize and reserve one stage**
+- [x] **T20 · Authorize and reserve one stage** · [Verified](verification.md#t20)
   - **Needs** T17 · **Req** 5.1, 5.3, 5.8, 5.9
   - **Files** `src/policy.rs`, `src/store.rs`
   - Atomically recheck scope, revision, pins and lifecycle, claim the logical stage and reserve exact resource and charge maxima. Claims survive changes of launch key. Count confirmed, active and unresolved costs once across stages. Store owner and request key before handoff.
