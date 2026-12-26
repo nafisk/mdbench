@@ -1,0 +1,23 @@
+feature: rust-foundation
+phase: design
+approved:
+  requirements: true
+  design: false
+  tasks: false
+current_task: null
+history:
+  - phase: requirements_review
+    status: revised
+    date: 2026-12-25
+    reviewed_commit: f330ad687d637123cc19606622cde3a75f7e9176
+    scope: [scoring, comparisons, isolation, recovery]
+  - phase: requirements_review
+    status: revised
+    date: 2026-12-25
+    reviewed_commit: b23b5e388cac51627fcc6ec59a880c95314f1682
+    scope: [benchmark_compatibility, report_fidelity, terminal_workflow, headless_workflow]
+  - phase: requirements_review
+    status: approved
+    date: 2026-12-25
+    reviewed_commit: 118cfa77f5cda02e65602d2d0bf5bc8d83900c2f
+updated: 2026-12-25
