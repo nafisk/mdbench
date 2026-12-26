@@ -12,7 +12,7 @@ A **pack** is a versioned collection of tasks. A **suite** is the exact selectio
 
 As a skill author, I want to try a file immediately and adjust the breadth of the evaluation in place.
 
-- **1.1** WHEN I open mdBench, THE SYSTEM SHALL offer one new evaluation action and saved runs newest first. A supplied file or skill directory shall take me directly to setup.
+- **1.1** WHEN I open the terminal UI, THE SYSTEM SHALL offer one new evaluation action and saved runs newest first. A supplied file or skill directory takes me directly to setup.
 - **1.2** WHEN I choose a source, THE SYSTEM SHALL accept a Markdown file, a directory containing SKILL.md or multiline pasted text. The editable path starts at the previous file or `~/.agents/skills/`, supports completion and can be replaced entirely. Treat paths as data, never shell commands.
 - **1.3** WHEN input is empty, unreadable or outside permitted access, THE SYSTEM SHALL preserve my draft and offer a correction or paste without changing the source or a saved version.
 - **1.4** WHEN I start a fresh evaluation without overrides, THE SYSTEM SHALL select Auto and request **10 distinct tests**, with one trial per test. Offer −, + and direct entry during setup and draft review. Keep the count independent of trials per test and worker capacity. Accept the same count through the CLI.
@@ -25,7 +25,7 @@ As a skill author, I want to try a file immediately and adjust the breadth of th
 As an evaluator, I want to use generated work, my own examples and established benchmarks with the same review and comparison flow.
 
 - **2.1** WHEN Auto is selected, THE SYSTEM SHALL propose a relevant, compatible local benchmark or offer generation if none fits. Show the source, revision or generation policy and selection size before use. An explicit choice takes precedence.
-- **2.2** WHEN I choose a built-in, local, community or external pack, THE SYSTEM SHALL load its tasks without requiring generation, preserve upstream identifiers and rules, and distinguish a full benchmark from a sample or modified variant.
+- **2.2** WHEN I choose a built-in, local, community or external pack, THE SYSTEM SHALL load tasks without generation and preserve upstream IDs and rules. Label the full release, a subset or a modified variant accurately. Edits to upstream tasks or grading rules create a separate variant with a link to its source.
 - **2.3** WHEN I review a suite, THE SYSTEM SHALL show numbered cases, their distinct goals, required inputs and expected deliverables. For generated suites, cover different decisions the skill should improve. Flag cases that merely rename inputs. Never alter an imported benchmark to increase variety.
 - **2.4** WHEN I approve a suite, THE SYSTEM SHALL freeze the source revision, ordered case IDs, assignments, starting files, environment requirements, criteria, checks and scoring rules. Record how the cases were selected, including skill-informed generation or prior calibration. Changing skills leaves the suite and its identity intact.
 - **2.5** WHEN I add, update or remove one pack, THE SYSTEM SHALL preserve other packs and historical results. Resolve files and environment requirements from the selected revision and verify their integrity without a compiled list of fixtures. If a required asset or version is missing, identify it and block only the affected operation. Never silently run a newer revision.
@@ -51,7 +51,7 @@ As a maintainer, I want to change the benchmark, agent or grading method without
 - **4.3** WHEN a pack can be graded entirely by deterministic checks, THE SYSTEM SHALL run it without a model judge. Support rubric-based and mixed grading where required. Estimate work from the selected stages, retry policy and trial counts. Enforce user spending limits independently.
 - **4.4** WHEN I import a report, THE SYSTEM SHALL validate it offline without running supplied code or fetching references. Preserve provenance, native metrics and coverage. Identify missing evidence and subsets. Never invent answers or label a sample as a full benchmark. Explain when replay or regrading is unavailable.
 - **4.5** WHEN a second pack, runner, grader or storage option is introduced, THE SYSTEM SHALL preserve the existing review, history and comparison flow for supported operations. A data-only pack shall require no UI changes or executable extension.
-- **4.6** WHEN running headlessly, THE SYSTEM SHALL never open a UI or prompt. If inputs, review or authorization are missing, stop before the affected action with an actionable error. Return documented statuses for complete, partial, cancelled and failed operations. Keep diagnostics out of versioned JSON output.
+- **4.6** WHEN running headlessly, THE SYSTEM SHALL never open a UI or prompt. If inputs, review or authorization are missing, stop before the affected action with an actionable nonzero exit. Document exit statuses for complete, partial, cancelled and failed operations. Keep diagnostics out of versioned JSON output.
 
 ## 5. Run independent trials safely
 
@@ -60,7 +60,7 @@ As an operator, I want every permitted worker busy without one task influencing 
 - **5.1** WHEN any stage would share data, incur charges, execute checks or expand access, THE SYSTEM SHALL verify approval covers the exact inputs, recipient, actions, limits and capabilities. Show changes before use. Stop if permissions or isolation cannot be enforced.
 - **5.2** WHEN starting a trial, THE SYSTEM SHALL use fresh context and an isolated workspace with only the approved inputs and assigned skill, if any. Exclude grader material, other trials, prior sessions and ambient skills. Deny access to personal files, credentials and the network by default. Treat packs, instructions and outputs as untrusted data.
 - **5.3** WHEN work is ready, THE SYSTEM SHALL fill and refill slots within current provider, workspace, resource, budget and user limits. Bound execution and judging independently, honor rate limits and record actual concurrency separately from policy.
-- **5.4** WHEN work progresses, THE SYSTEM SHALL show queued, running, scoring and completed or interrupted states on the corresponding row without moving focus, even for out-of-order results. Keep progress and cancellation available during generation, execution and scoring.
+- **5.4** WHEN work progresses, THE SYSTEM SHALL keep progress and cancellation available during generation, execution and scoring. Show queued, running, scoring, completed and interrupted states in place. Let me read tests while workers run. Out-of-order results must never move focus or switch tabs.
 - **5.5** WHEN work stops or times out, THE SYSTEM SHALL stop affected dispatch and owned processes, preserve completed evidence, mark unfinished work and ignore late updates. Treat uncertain external completion and charges as unresolved.
 - **5.6** WHEN planning trials, THE SYSTEM SHALL fix the retry rules and retain every attempt against its original trial. Distinguish a wrong answer from execution and grading errors. Retry only eligible failures within budget. Never retry for a better answer or count a retry as an extra trial.
 - **5.7** WHEN validating or grading untrusted work, THE SYSTEM SHALL isolate its execution from private answers, grading logic, unrelated evidence and score records. Expose only the input needed for the current check. Refuse checks that require breaking isolation.
@@ -72,11 +72,11 @@ As an operator, I want every permitted worker busy without one task influencing 
 
 As an author, I want to see the answer, the expectation and the evidence behind each point.
 
-- **6.1** WHEN I open a test, THE SYSTEM SHALL separate Test, Expected and Result. Show the assignment and sources under Test, then the permitted reference, reasoning and checks under Expected. Explain withheld references. Enable Result only after a valid score exists.
+- **6.1** WHEN I open a test, THE SYSTEM SHALL show the assignment and sources under Test and the permitted reference, reasoning and checks under Expected. Explain withheld references. Enable Result only after a valid score exists. If grading fails, keep any saved answer accessible through View output under Test and explain why it is unscored.
 - **6.2** WHEN a model judge is used, THE SYSTEM SHALL give a fresh judge only the relevant rubric and bounded evidence for that trial. Validate its response against the selected versioned schema. Require one valid rating per applicable criterion, a reason and evidence from that trial. Reject missing, extra, duplicate or unsupported ratings. Compute totals from validated ratings and verified checks. A judge cannot overwrite a deterministic finding or the captured answer.
 - **6.3** WHEN the initial mdBench rubric applies, THE SYSTEM SHALL award two points for each of four required checks met. Only after all four are met can two disclosed improvements earn one point each. The reference and calibration target are 8/10. Show the answer, evidence and reasons for every point awarded or withheld.
 - **6.4** WHEN displaying results under the initial mdBench rubric, THE SYSTEM SHALL average valid trials per test and then scored tests equally, with rounding only for display. Show every score, the average and coverage for both tests and trials. Count genuine zeros. Mark missing scores separately and show no average if none were scored. If grading fails, retain a way to read the answer.
-- **6.5** WHEN an external benchmark defines its own metric, THE SYSTEM SHALL preserve its units, denominator, missing-data rules and aggregation. Keep incompatible metrics separate. Never impose a universal pass/fail label or convert an external score to the mdBench scale.
+- **6.5** WHEN an external benchmark defines its own metrics, THE SYSTEM SHALL preserve each metric’s units, denominator, aggregation, missing-data rules and whether higher or lower is better. Keep incompatible metrics separate. Never infer a preferred direction, impose a universal pass/fail label or convert native scores to the mdBench scale.
 - **6.6** WHEN a pack supports regrading saved evidence, THE SYSTEM SHALL keep the original grading intact, link the new result to that evidence and record the changed grader or rules. Refuse regrading if required evidence is missing.
 
 ## 7. Repeat and compare fairly
@@ -86,7 +86,7 @@ As a returning user, I want to know whether the change I made helped, including 
 - **7.1** WHEN a run begins, THE SYSTEM SHALL assign a unique ID and record the parent, time, schema and app versions, skill snapshot or absence, suite revision, effective settings and planned trials. Link evidence by run, case and trial ID. Reuse the skill version when only its path changes.
 - **7.2** WHEN I choose Rerun, THE SYSTEM SHALL use the saved skill bytes, suite and settings. New version shall let me reread or replace the file or paste a revision, warn about a different declared skill and reuse the selected run's tests without a second picker. Both actions create a new run linked to the selected parent.
 - **7.3** WHEN I choose a no-skill baseline or compare skill versions, THE SYSTEM SHALL reuse the same frozen suite and vary only the skill condition. Match case IDs, inputs, resolved agent and model versions, tools, environment, trial and retry rules, budgets, verifier and judge versions, scoring rules and metrics. Record skill availability separately from observed use. Show unknown when use cannot be verified.
-- **7.4** WHEN all required outcomes are present and settings match, THE SYSTEM SHALL show signed changes per test and overall where defined, including regressions. A partial or unverifiable comparison shows the underlying results and reason, without a delta. Under the initial rubric, every planned trial must have a valid score.
+- **7.4** WHEN all required outcomes are present and settings match, THE SYSTEM SHALL show signed changes from the named baseline per test and overall where defined. Identify improvements and regressions only for metrics with a known direction. For incomplete or unverifiable comparisons, show the results and reason without a delta. The initial rubric requires a valid score for every planned trial.
 - **7.5** WHEN I reopen history, THE SYSTEM SHALL read local records without model calls or installed packs. Preserve earlier records through pack changes, invalid imports and interrupted writes. Identify a damaged or unsupported record without hiding valid runs.
 - **7.6** WHEN displaying, saving or exporting evidence, THE SYSTEM SHALL redact sensitive values, exclude credentials and mark omissions and truncation. Reject unsafe inputs before retaining a replayable snapshot. Provide versioned JSON results and Markdown reports with provenance and limitations.
 - **7.7** WHEN I plan a comparison, THE SYSTEM SHALL balance or randomize condition order, withhold condition labels from graders and record any unavailable controls. Label comparisons of separately collected results as historical.
@@ -105,9 +105,9 @@ As a benchmark maintainer, I want harder work for newer models and stable compar
 
 As a keyboard user, I want the next action to be obvious and the evidence easy to reach.
 
-- **9.1** WHEN browsing a run, THE SYSTEM SHALL keep one focused list, stable numbering, aligned scores and short contextual controls. Offer Rerun, New version and Main after completion. Keep logs and long explanations in the reader. Returning restores the selected row and scroll position.
-- **9.2** WHEN color, icons or a large terminal are unavailable, THE SYSTEM SHALL preserve focus, scores, warnings and actions in plain text. Keep selection and pending text through resizing. Never require a pointer.
-- **9.3** WHEN editing pasted instructions, THE SYSTEM SHALL start in ordinary text mode, expose a keyboard toggle for optional Vim controls and preserve text and cursor across mode changes. Typing must never trigger run shortcuts.
+- **9.1** WHEN reviewing tests, THE SYSTEM SHALL keep one numbered list through execution and results. Align scores and show the average and coverage as results arrive. Keep controls brief and logs in the reader. Returning restores the row and scroll position. Offer Rerun, New version and Main on completion when applicable.
+- **9.2** WHEN using the terminal UI at 40 columns by 16 rows or larger, THE SYSTEM SHALL keep focus, warnings, scores and primary actions legible without color or icons. Make all actions keyboard accessible. Preserve selection and pending text across resizes. Below that size, explain how to restore the view.
+- **9.3** WHEN editing pasted instructions, THE SYSTEM SHALL start in ordinary text mode, expose a keyboard toggle for optional Vim controls and preserve text and cursor across mode changes. Typing must never trigger run shortcuts. Backing out to the picker keeps the draft available without applying it.
 - **9.4** WHEN displaying untrusted text in the terminal or CLI, THE SYSTEM SHALL render control sequences inert, distinguish supplied content from trusted controls and prevent it from concealing warnings, changing focus or triggering actions.
 
 ## Acceptance examples
@@ -116,6 +116,8 @@ As a keyboard user, I want the next action to be obvious and the evidence easy t
 | --- | --- |
 | Start at 10, reduce to 8, then request 13 on a capable source | 13 distinct cases. The retained eight keep their content. Two workers still run at most two trials concurrently. |
 | A fixed pack has eight eligible tasks and the request is ten | Explain the limit and offer eight or a different source. No duplicates, silent fallback or spending. |
+| A headless run lacks approval for a new data recipient | Return an actionable nonzero status without prompting or sending the input. |
+| A result arrives while I am reading the next test’s expected answer | Update the score in the list. Keep the selected test, tab and scroll position. |
 | Four required checks pass without bonuses, then one breaks on a hidden example | The first answer earns 8. The second earns 6 if the other three hold, even if both improvements are present. |
 | Run the calibration pilot on ten cases | 100 planned trials across two conditions and ten distinct cases. Retries do not increase those counts. |
 | Score three tests with 0, 8 and a grading error | Average 4.0 across 2 of 3. The third answer remains readable. |
@@ -124,6 +126,7 @@ As a keyboard user, I want the next action to be obvious and the evidence easy t
 | Restart after saving an answer but before grading it | Reopen the answer as unscored. No automatic agent or judge calls. |
 | Edit a file after run 41, then select run 41 again | Rerun uses the old bytes. New version uses the reviewed edit. Both point to run 41. |
 | Reorder an imported report or change its verifier | Reordering preserves matches by ID. Changing the verifier prevents a direct score delta. |
+| A benchmark reports error rate falling from 12% to 9% | Show a change of −3 percentage points. Mark it as an improvement if lower is better. |
 
 ## Scope and open questions
 
