@@ -33,7 +33,7 @@ Design §§1–3, 7. Get the result reader right before building execution.
   - Carry exact values or missing observations with named units, direction, aggregation, denominators and coverage rules. Represent exact, binary, ten-point and multidimensional policies.
   - **Verify** Round-trip structured values in memory. Keep latency, success and an undeclared measure separate. Unknown polarity never implies improvement.
 
-- [ ] **T04 · Calculate the initial score**
+- [x] **T04 · Calculate the initial score** · [Verified](verification.md#t04)
   - **Needs** T03 · **Req** 3.7, 6.2, 6.3, 6.4, 6.5
   - **Files** `src/score.rs`
   - Model four required findings and two disclosed improvements. Award two points per met requirement. Unlock extras only at eight. Keep wrong, inapplicable and missing evidence distinct. Apply binary and exact policies separately.
