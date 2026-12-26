@@ -9,7 +9,7 @@ For the product decision, read sections 1–2. Sections 3–7 describe the runti
 **Would I keep this change to my skill?** The average rose by 0.4, yet run 43’s patch accepted conflicting rows that run 41’s patch rejected. Select the second row to inspect the four-point drop. A single historical comparison cannot establish the cause.
 
 ```text
-  Ponytail v2                  #43 vs #41
+  Ponytail v2   #43          [C vs #41]
   CLI maintenance              Historical
 
     01  Export flags          10.0   +2.0
@@ -97,11 +97,11 @@ The public contract names the two optional improvements. A withheld variation ad
 ```text
   mdBench                         ? Help
 
-  > New evaluation
+    New evaluation
 
-    #43   Ponytail v2         8.4   Today
-    #42   Without skill       7.3   Today
-    #41   Ponytail v1         8.0   Mon
+  > #43   Ponytail v2       8.4   Today
+    #42   Without skill     7.3   Today
+    #41   Ponytail v1       8.0   Mon
 ```
 
 ```text
@@ -112,21 +112,24 @@ The public contract names the two optional improvements. A withheld variation ad
   Tests       -  10  +
   Compare     Off
 
-  Enter Review tests     B Paste
+  > Review tests      B Paste    ? Help
 ```
 
-- First use opens setup with the path focused. Main always offers New evaluation above newest-first history. Returning users land on their most recent run. Enter reopens it locally. An explicit source skips Main. No recent item is required.
-- Resolve a directory to `SKILL.md`. Start at the prior path or `~/.agents/skills/`. Select the existing text for replacement. Expand a leading home prefix, complete with Tab, move among matches with arrows and accept the highlighted match with Enter even after clearing the field. Never execute the field. Missing or invalid input keeps the draft. Do not scan unrelated roots.
-- B switches to multiline paste outside an editor. Enter inserts a newline, Ctrl+Enter accepts, Esc backs out with the draft intact. Show F2 Vim on/off beside the active editor. Start off. Toggle without losing text or cursor. In normal mode support movement, insert, append and delete. Esc leaves insert mode first. Editor keys never trigger global actions. Keep the original file untouched.
-- Select the filename to inspect the exact captured contents and included files. An edited source stays on the reviewed copy until refreshed. Only explicitly included, root-confined regular files travel with the skill. Show unsupported attachments before use. Changing a declared skill name on New version requires acknowledgment.
+- First use opens setup with the path row focused. Main keeps New evaluation above newest-first history. Returning users start on their latest run. Enter reopens it locally. A supplied path skips Main. Esc returns to Main without losing edits. The setup example shows focus after choosing a file.
+- In navigation, `>` marks focus. Tab or arrows move, Enter activates only the focused control and Esc goes back. Select Skill or File to edit or B to paste. In an editor, printable keys always enter text or Vim commands. Esc leaves editing before navigation shortcuts become active. Tab and Shift+Tab move between fields outside text entry. Help lists only bindings for the current context.
+- Resolve a directory to `SKILL.md`. Start at the last path or `~/.agents/skills/` with existing text selected. Expand a leading home prefix. Tab completes a path, arrows move among matches and Enter selects the highlighted match even from an empty field. The selection returns to navigation with the action focused. The same keystroke can never launch work. Never execute the field. Preserve invalid input for correction. No unrelated root scans.
+- In the paste editor, Enter inserts a newline. Tab moves focus to **Use text** and Enter on that control accepts. Ctrl+Enter is an optional shortcut only when distinguishable. Tab also reaches a labeled Vim toggle. F2 toggles directly. Start off and retain text and cursor across modes. In normal mode support movement, insert, append and delete. Esc leaves insert mode first. Leaving Paste retains its pending draft without applying it. Never write to the source.
+- Use I from navigation to inspect the exact captured contents and included files. An edited source stays on the reviewed copy until refreshed. Only explicitly included, root-confined regular files travel with the skill. Show unsupported attachments before use. Changing a declared skill name on New version requires acknowledgment.
 - The count is editable with −, + or direct integer entry during setup and review. It counts distinct tasks. Changing it leaves repetitions and workers alone. Increase by adding only the difference. Before removing edited rows, identify them and let the user change the selection or cancel. A limit shows the available count and source alternatives in place. Never silently clamp or fill from another source.
-- Auto shows the resolved pack, revision and selection or the proposed generation policy. Enter reads **Review tests** for available work and **Create tests** for generation. A custom row accepts the assignment, setup and optional expected answer. Missing checks stay visible in the draft with an option to propose them. Keep the other edits intact on failure or cancellation.
+- Auto shows the resolved pack, revision and selection or the proposed generation policy. The action reads **Review tests** for available work and **Create tests** for generation. A custom row accepts the assignment, setup and optional expected answer. Missing checks stay visible in the draft with an option to propose them. Keep the other edits intact on failure or cancellation.
 
 ### Comparing without another menu
 
 **Compare** is optional. In setup choose skill alone, without skill alone, or a planned comparison of selected conditions. Without skill is an explicit condition and needs a selected suite or a task brief. A missing file never turns into that condition. The review shows the work before launch, for example **10 tests × 2 conditions × 1 trial = 20 trials**. Authoring happens once. Both conditions use that exact frozen selection.
 
-On a replayable run, the focusable comparison heading opens the same choices inline. Select a compatible saved baseline for an immediate local comparison or explicitly plan fresh runs. Show incompatibility reasons alongside unavailable baselines. No fourth permanent footer action. A fresh comparison reruns all selected conditions. Pairing a new run with an old one is historical.
+On any saved result, C or Enter on **[C Compare]** opens a baseline picker over the list, including on imported reports. When paired, show **[C vs #41]**. Selecting a saved baseline is local. Show incompatibility reasons on disabled rows. Offer new runs only for replayable inputs, behind a distinct launch action. A fresh comparison reruns all selected conditions. Pairing existing results is historical.
+
+During a planned comparison, a pinned line gives both conditions and total progress. For example, **Skill 4/10 · None 3/10 · 7/20 trials**. Tab to that line and use Left/Right to switch conditions while retaining the selected case. Enter opens that condition’s trial reader. Show per-condition counts and average with no delta until both sides qualify. For more conditions, show the focused condition, position and total with the full breakdown in the picker.
 
 ```text
   New version          From #41 · v1
@@ -134,12 +137,29 @@ On a replayable run, the focusable comparison heading opens the same choices inl
   File   ~/.agents/skills/pony/SKILL.md
          Ponytail v2
 
-  Enter Run       B Paste       Esc Back
+  Codex    $2.00 max     S Plan
+  > Run      B Paste     I Inspect
 ```
 
-Rerun reuses saved bytes. New version rereads the source or accepts a replacement and inherits the frozen suite and settings. The parent is fixed at creation. A compatible parent is the default baseline, which can change independently. For example #43 can be compared with #42 without rewriting its parent #41. A report missing replay inputs shows the reason in place of an unusable action.
+Rerun reuses saved bytes. New version rereads the source or accepts a replacement and inherits the frozen suite and settings. Changing a file or accepting pasted text returns to the Run control. Only a new Enter on Run starts work. The parent is fixed at creation. A compatible parent is the default baseline, which can change independently. For example #43 can be compared with #42 without rewriting its parent #41. A report missing replay inputs shows the reason in place of an unusable action.
 
 ### Review, execution and exceptions
+
+```text
+  CLI maintenance             10 tests
+
+    01  Export flags             Ready
+  > 02  Conflicting rows        Checks
+    03  Retry budget             Ready
+                          7 more below
+
+  Review checks on 02 before running.
+  Codex   10 trials   $2.00 max  S Plan
+
+  E Edit       A Add        ? Help
+```
+
+Once the last gap is resolved, the footer offers **R Run**, **A Add** and **? Help**. In a reader R selects Result. Dollar amounts illustrate a user-selected ceiling.
 
 ```text
   Ponytail v2                3/10 scored
@@ -150,25 +170,40 @@ Rerun reuses saved bytes. New version rereads the source or accepts a replacemen
     03  Retry budget             Running
     04  Partial writes              8.0
     05  Unicode labels            Queued
-    06  Stream resume            Unscored
+    06  Stream resume           Unscored
+                            4 more below
 
   Average  3/10 tests                9.0
   3/10 trials                  Partial
   Enter Inspect    Esc Stop    ? Help
 ```
 
-- The same rows initially show draft status and a footer with Run, Add and Help. Enter opens the selected row. A numbered source opens in place. Esc closes that source before leaving its test. Test shows the work order, named sources and deliverable. Expected shows permitted references, criteria and reasoning, or explains withheld material. Result unlocks on the first valid score. T/E/R work inside the reader. Outside it R means Run or Rerun according to state.
-- Run accepts the reviewed, validated draft and freezes it. An inline disclosure appears only for uncovered scope, spending or access. Show recipient, data categories, bound, changes and cancel there. Ordinary replay with valid grants needs no settings wizard. The plan and effective settings remain inspectable. Declining never starts affected work.
-- The reader stays usable during execution. Select a trial for its attempts, answer and diagnostics. A failed, timed-out or interrupted trial keeps **View output** under Test if an answer exists, even with Result disabled. Always show its cause. A partial score keeps coverage visible and omits unsupported changes. Completion never steals focus. Esc returns to the originating case, tab and scroll position. On a running list Esc offers Stop and keep work or Continue. Ctrl+C begins controlled cancellation.
-- On return from a crash, history labels the interrupted run. Open it without dispatch. Offer continuation only for a safe unfinished stage with enough saved evidence, settled attempts and renewed authorization where needed. A changed plan starts a new run. Failed imports, unavailable packs and damaged records do not hide other runs.
+- In the draft, Enter opens a test, A adds a case, E edits or replaces the selection, and D removes it. Tab to the count for −, + or direct entry. The edit surface includes the assignment, setup and checks. **Propose checks** previews authoring scope. **Review checks** accepts a validated revision. Run stays unavailable with a reason while checks are missing. Show secondary commands in ? Help.
+- In the reader, T/E/R switch Test, Expected and Result. Use a source number to open its contents. Label the locked tab **Result (none)** until the first valid score. Left/Right moves between tests. `[` and `]` move between trials. A opens that trial’s attempts, ordered by stage and ordinal. Use arrows and Enter to inspect diagnostics. O opens saved output and P opens the selected baseline’s answer when available. Bindings are scoped to the current surface.
+- Run accepts the reviewed, validated draft and freezes it. Keep a short plan line above the footer before launch. New version inherits the selected suite and shows its bound without repeating the test count. For example, **Codex · 10 trials · $2.00 max**. S opens the effective settings and stage bounds. A disclosure appears only for uncovered scope, spending or access. Show recipient, data categories, bound, changes and cancel there. Ordinary replay with valid grants needs no settings wizard. The plan and effective settings remain inspectable. Declining never starts affected work.
+- The reader stays usable during work. Pin the trial count, status and **O Output** when applicable. Saved answers remain available from Test via **View output** even when grading fails. Show the cause of any error, including exhausted limits. Keep scored and unscored attempts distinguishable. Esc closes one layer at a time, returning from output to the prior tab and then to the same row and scroll position. On the running list Esc offers Stop and keep work or Continue. Ctrl+C begins controlled cancellation.
+- Interrupted runs open with **K Continue** in place of Rerun. K previews the remaining work from the first safe incomplete stage. If a charge or delivery is uncertain, show **Resolve** with the outstanding request and reserved amount. Resolution checks existing receipts or asks approval for a provider status query. It never resubmits the original work. Without proof, retain the reservation and block that stage. The user can close the run with partial results. A changed plan starts a linked run.
 
-**Terminal contract.** Use one centered column up to 80 cells, terminal typography, blank lines between groups, a single focus accent and an ASCII marker. Right-align numbers and reserve the sign column. At 40×16 pin a short heading, summary and footer, scroll rows around focus, abbreviate paths in the middle and expand long content only in the reader. Stack metadata before clipping meaningful numbers. Give warnings space before optional hints. Below minimum, preserve edits and selection behind a resize notice. Measure display cells, including wide characters and combining marks. No color, pointer, image or special font is essential. Draw trusted controls separately from bounded plain text. Never interpret embedded terminal controls, links, remote images or pasted key sequences as actions.
+A trial can have an answer even when its judge fails. This example shows an unscored trial before any valid score has arrived.
+
+```text
+  02  Conflicting rows             ?
+  [Test]   Expected    Result (none)
+
+  Trial 3/5    Judge timeout
+  Answer saved. No score yet.
+
+  O View output        A Attempts
+  [ ] Trials           Esc Back
+```
+
+**Terminal contract.** Use one centered column up to 80 cells, terminal typography, blank lines between groups, a single focus accent and an ASCII marker. Right-align numbers and reserve the sign column. At 40×16 pin a short heading, summary and footer, scroll rows around focus, abbreviate paths in the middle and expand long content only in the reader. For long warnings, approval details and pickers use a scrollable overlay with a pinned title and actions, defaulting to Cancel. Esc restores the previous view. Keep critical values fully readable before acceptance. Stack metadata before clipping meaningful numbers. Give warnings space before optional hints. Below minimum, preserve edits and selection behind a resize notice. Measure display cells, including wide characters and combining marks. No color, pointer, image or special font is essential. Draw trusted controls separately from bounded plain text. Never interpret embedded terminal controls, links, remote images or pasted key sequences as actions.
 
 At 40×16, one possible scrolled view keeps the comparison visible while the selection moves. Use a single 40-cell row for the visible comparison heading and a dedicated coverage line.
 
 ```text
- Ponytail v2               #43 vs #41
- Historical   1 per test   10/10 trials
+ Ponytail v2   #43   [C vs #41]    ?
+ CLI maintenance  History  10/10 trials
 
    01  Export flags         10.0  +2.0
  > 02  Conflicting rows      6.0  -4.0
@@ -178,7 +213,7 @@ At 40×16, one possible scrolled view keeps the comparison visible while the sel
    06  Stream resume         8.0   0.0
    07  Duplicate events     10.0  +2.0
    08  Empty input          8.0   0.0
-                         2 more below
+ 1 trial/test · Observed   2 more below
 
  Average  10/10 tests        8.4  +0.4
 
@@ -293,7 +328,7 @@ Here P1 creates draft D1. P2 validates that exact draft without extra evaluation
 - The review document binds the input manifest, selection, condition count, checks, settings, requested capabilities, recipients and budget to the plan ID. An explicit matching approval by the authorized caller records review. A plan ID by itself grants nothing. Grant IDs refer to preauthorized local policy records. Configure or revoke scopes via setup or an explicit local policy operation. Missing grants yield an actionable denial. No implicit trust from imported data.
 - Future answers do not exist at review time. Bind downstream consent to the producing stage, recipient and model, allowed evidence fields, redaction rules and byte limits. Before transmission, build the permitted projection, verify it against the grant and record its digest. Reject undeclared fields. If a required field exceeds that scope, pause for specific renewed consent or retain the answer unscored. The judge never receives the entire workspace by default.
 - For scripts, JSON stdout contains one versioned envelope with status, IDs, data, warnings and structured errors. Diagnostics and progress go to stderr. No terminal initialization or prompts. Exit 0 for a completed operation, 2 for invalid input or missing authority, 3 for partial work, 4 for failed execution and 130 for cancellation. A low score can still exit 0. Showing a saved partial run exits 0 and includes its run status. A CLI failure with no usable stdout still produces a nonzero status.
-- Request IDs are caller-generated and bound to the operation, plan and local principal. Repeating a request with the same payload returns the existing outcome. Reusing its ID for different work is an error. A script can inspect a blocked run with `show`, request a continuation preview with `plan --continue 41` and submit the resulting plan using the same review and run protocol.
+- Request IDs are caller-generated and bound to the operation, plan and local principal. Repeating a request with the same payload returns the existing outcome. Reusing its ID for different work is an error. A script can inspect a blocked run with `show`, request a continuation preview with `plan --continue 41` and submit the resulting plan using the same review and run protocol. Use `plan --reconcile 41` for a status-only check of ambiguous requests under the same approval rules. Record the evidence and settlement once. Reconciliation cannot start a trial or replace the recorded answer.
 
 ## 5. Cases, packs and imports
 
@@ -412,7 +447,7 @@ These are planned tests for the implementation. They use local fixtures, determi
 | 7.1–7.5, 7.10 | 2, 4, 7 | Compare #43 to #42 while retaining parent #41. Reorder rows, change the judge or alias, reopen offline and isolate an unreadable record. |
 | 7.6–7.8 | 4, 6, 7 | Check redaction, historical labels, condition ordering, blind judges, trial counts and variability. Verify no provider call on read or export. |
 | 8.1–8.4 | 5, 7 | Run simulated pilots at 3/5 and 4/5, no successes and missing outcomes. Change model and check prior evidence survives without a stale rating. |
-| 9.1–9.4 | 2, 3 | Test keyboard, paste, Vim, monochrome, focus, terminal escapes, output isolation and restoration at 80×24, 40×16 and 39×15. |
+| 9.1–9.4 | 2, 3 | Test keyboard, paste without distinct Ctrl+Enter, Vim, focus, terminal escapes and restoration at 80×24, 40×16 and 39×15 in monochrome. Enter on a file never runs it. Reopen a saved answer after a failed grade. |
 
 **Review fixtures.** The walkthrough’s ten candidate scores sum to 84 against 80. Its live list shows only the visible rows of a partial run. A separate scripted run with one 10 and four timeouts retains 1/5 coverage and suppresses the delta. Validate a full read → edit → compare → reopen cycle with one built-in pack and a separate permitted report fixture. Live behavior requires independent environment and provider checks with explicit authorization.
 
