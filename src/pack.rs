@@ -241,7 +241,7 @@ fn validate(case: &Case) -> Result<()> {
 
 /// Digest a typed object after decoding. The schema uses structs and ordered arrays only.
 /// Serde rejects duplicate struct keys and provides deterministic declaration order.
-fn screened(value: &impl serde::Serialize) -> Result<Digest> {
+pub(crate) fn screened(value: &impl serde::Serialize) -> Result<Digest> {
     let data = serde_json::to_value(value).map_err(|_| Error::Schema)?;
     fn visit(v: &serde_json::Value) -> Result<()> {
         match v {
