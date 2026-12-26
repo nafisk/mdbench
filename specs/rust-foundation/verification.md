@@ -322,3 +322,14 @@ Added an offline recorded runner and typed fixture comparisons with reviewer evi
 - `cargo test --locked --offline --lib runtime::tests`
 
 **Limitations** The current adapter is pinned to the bundled release. Authored sample patches and observations simulate the pipeline, use the same samples in both conditions and cannot measure skill quality. No fixtures were executed and no providers were contacted.
+
+### T22 follow-up
+
+2026-12-26 · Criteria 4.3, 4.7, 5.2, 5.6, 5.7, 6.2
+
+Rechecked case membership against the verified manifest and bound trial IDs to logical slots. Validated edits cannot inherit an upstream recording. Failed handoff releases only the matching unsent reservation. Corrected the Unicode observation and applied the rubric when locked improvements are missing. All 96 tests passed including mutated indexes, cross-trial IDs, revoked authority, edited assignments and an expected Unicode score of 6/10.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --lib runtime::tests`
