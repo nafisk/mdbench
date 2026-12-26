@@ -125,7 +125,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Persist a canonical plan and SHA-256 review ID. Bind draft revision, pins, settings, limits, permissions and future projections by producer, recipient, model, fields, redaction and bytes. Estimate stage work including retries independently of the spending cap.
   - **Verify** Ten tests across two conditions with one retry allow 40 execution attempts. Adding mixed judgments can add 40 judge attempts. Preserve the cap. Changed checks, settings, recipients, revoked grants or expired scope invalidate launch. A moved source never replaces saved bytes. Inject a synthetic credential through a plan field. Verify rejection and absence from storage, WAL and diagnostics.
 
-- [ ] **T18 · Expose local review to scripts**
+- [x] **T18 · Expose local review to scripts** · [Verified](verification.md#t18)
   - **Needs** T17 · **Req** 1.2, 1.4, 4.1, 4.6, 4.8, 9.4
   - **Files** `src/cli.rs`, `src/report.rs`, `Cargo.toml`, `Cargo.lock`
   - Implement `plan` and `review` with literal paths, stdin, test count, fresh `--without-skill` on a named pack and stage settings. Share a versioned JSON envelope, stderr diagnostics, inert text and exit statuses across commands.
