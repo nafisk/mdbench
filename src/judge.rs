@@ -3,14 +3,14 @@ use crate::{
     identity::Digest,
     policy::{Field, Projection, Settings},
 };
-pub(crate) const SOURCE: &str = "mdbench/cli-judged";
+pub const SOURCE: &str = "mdbench/cli-judged";
 pub(crate) fn revision() -> Digest {
     "2ba83d60d8b6950ed6c7369dc99ab7536ed4f43c0fdef3a5c80f5034d3d3de9b"
         .parse()
         .expect("recorded judge revision")
 }
 
-pub(crate) fn defaults() -> Settings {
+pub fn defaults() -> Settings {
     let mut settings = Settings::default();
     let mut judge = settings.execution.clone();
     judge.agent = "recorded-judge-v1".into();

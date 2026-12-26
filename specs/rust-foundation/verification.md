@@ -625,3 +625,21 @@ Choose a skill without launching · 2026-12-26 · Criteria 1.1, 1.2, 1.3, 1.7, 7
 - `cargo test --locked --offline --features tui --test replay`
 
 **Limitations** A configured input root takes priority over the home shortcut. Last-file hints remain in memory so older history without a path starts at the skills folder. Selection stops at review. T40 adds list editing and launch.
+
+## T40
+
+Edit the numbered list and approve work · 2026-12-26 · Criteria 1.4, 1.5, 1.6, 1.8, 2.1, 2.3, 3.6, 4.2, 4.8, 5.1, 9.1
+
+Added a numbered draft with in-place count, source, comparison, stage and edit controls. Reviewed launch uses the shared immutable plan and verifies the local operator, exact scope, stage allowances and expiry. Headless and focused UI suites, both Clippy configurations and ten PTY exercises passed. Keyboard tests covered an eight-case limit, preserving edits on resize, alternate pack selection controls, no-skill mode and a 20-trial comparison. A real terminal declined approval with zero grants and requests, then launched through both explicit confirmation and pre-existing permission in separate histories. Each launched once.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+- `python3 -B tests/review.py`
+
+**Limitations** The profile is an offline simulation. Edited cases remain local and unscored pending authoring and validation. External recipients are shown in settings and blocked before admission.

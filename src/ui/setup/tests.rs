@@ -70,7 +70,7 @@ fn completion_obeys_the_root_and_selects_frozen_bytes() {
     }
     for path in ["empty.md", "missing.md", ".env.md"] {
         if chooser.focus == Focus::Review {
-            chooser.key(Up, 16);
+            chooser.key(Tab, 16);
         }
         chooser.key(Enter, 16);
         chooser.put(path);

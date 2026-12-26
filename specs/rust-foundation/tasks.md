@@ -269,7 +269,7 @@ Design §§1–3. Connect the approved screens to the same operations used by sc
   - Wire bare and path-only startup, first use, newest-first history and isolated damaged records. Share prefilled path completion, inspect and paste with New version. Support Vim movement, editing and safe cancellation.
   - **Verify** Invalid, empty or forbidden files retain edits and allow paste. Inspect frozen bytes and acknowledge changed skill names. Tab to Use text without Ctrl+Enter. Paste shortcuts and escape sequences inertly. F2 keeps cursor and text. Esc leaves insert before editing. Selecting a file cannot run.
 
-- [ ] **T40 · Edit the numbered list and approve work**
+- [x] **T40 · Edit the numbered list and approve work** · [Verified](verification.md#t40)
   - **Needs** T13, T17, T23, T36, T39 · **Req** 1.4, 1.5, 1.6, 1.8, 2.1, 2.3, 3.6, 4.2, 4.8, 5.1, 9.1
   - **Files** `src/ui/draft.rs`, `src/ui/plan.rs`
   - Keep count, comparison, pack and edit controls in place. S opens stage settings, counts and limits. Review uncovered scope with Cancel selected. Create or reuse suitable grants. Keep Result locked before any score.

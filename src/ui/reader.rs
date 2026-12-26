@@ -113,15 +113,15 @@ fn metric_detail(m: &Measurement) -> String {
     body
 }
 
-struct Brief<'a> {
-    assignment: &'a str,
-    expected: String,
+pub(super) struct Brief<'a> {
+    pub assignment: &'a str,
+    pub expected: String,
     checks: Vec<(&'a str, &'a str)>,
-    sources: Vec<(&'a str, &'a str)>,
+    pub sources: Vec<(&'a str, &'a str)>,
 }
 
 impl<'a> Brief<'a> {
-    fn new(item: &'a Item, pack: Option<&'a Pack>) -> Self {
+    pub fn new(item: &'a Item, pack: Option<&'a Pack>) -> Self {
         if let Some(custom) = &item.custom {
             let mut expected = custom.expected.clone().unwrap_or_default();
             for c in &custom.checks {

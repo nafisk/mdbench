@@ -248,6 +248,7 @@ pub enum Skill {
 }
 
 /// Intentionally no Debug implementation. Readers explicitly request permitted fields.
+#[derive(Clone)]
 pub struct Snapshot {
     pub(crate) input_root: Option<Digest>,
     source: Option<String>,
