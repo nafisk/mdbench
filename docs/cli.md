@@ -410,3 +410,14 @@ self-reported version. Neither file establishes the task revision or a full
 benchmark total. Unknown numeric rewards retain their names and values without
 a preference. Results stay read-only. A text response cannot substitute for
 the offer-letter task's required DOCX file.
+
+## Harbor results
+
+Use `mdbench import DIRECTORY --format harbor-v1` with a single evaluation
+group. Include the job's `result.json` and one `result.json` per direct
+trial directory. The reader accepts [v1 results and the documented unversioned
+form](../tests/fixtures/reports/harbor/README.md) up to 1 MiB combined. It
+never follows a URI or reads logs. A supplied subset shows its own coverage
+alongside the original totals. Retries belong to the job. They do not increase
+the number of trials. Missing IDs, missing controls and unknown metric rules
+prevent comparison. The report cannot launch a run.

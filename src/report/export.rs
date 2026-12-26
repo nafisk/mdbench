@@ -39,6 +39,8 @@ pub struct Source {
     pub name: String,
     pub version: Option<String>,
     pub run: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retries: Option<usize>,
     pub parent: Option<String>,
     pub started: Option<i64>,
     pub revision: Option<String>,
@@ -319,6 +321,9 @@ impl Document {
             number(self.selection.total)
         )
         .unwrap();
+        if let Some(n) = self.source.retries {
+            writeln!(out, "    Job retries  {n}").unwrap();
+        }
         for (kind, coverage) in [("Tests", self.tests), ("Trials", self.trials)] {
             if let Some(c) = coverage {
                 writeln!(out, "    {kind}  {} of {}", c.observed(), c.planned()).unwrap();

@@ -1,0 +1,15 @@
+{
+  "config": {
+    "job_id": "46c343c5-a9a1-4814-8726-641627e9108b"
+  },
+  "id": "d5bded75-6917-441d-bdce-3cd0ad8ac41e",
+  "trial_name": "crash-safe-ledger__KfnBigW",
+  "task_name": "crash-safe-ledger",
+  "task_checksum": "240356d3770e38ad50f993eaf31a9567159c9e9dc5c76b304cb298a58eeda993",
+  "verifier_result": {
+    "rewards": {
+      "reward": 0.0
+    }
+  },
+  "exception_info": null
+}

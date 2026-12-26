@@ -908,3 +908,19 @@ Verified two BenchFlow profiles against the attributed SkillsBench selected rows
 - `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
 
 **Limitations** Only the documented dataset selection and pinned raw schema are supported. No pack, replay, or assumption about omitted source revisions.
+
+## T59
+
+Read saved Harbor reports · 2026-12-26 · Criteria 4.4, 4.5, 6.5, 7.9
+
+Exercised the pinned Harbor v1 job and five trial results, including a two-record subset. Moving directories kept the same records. One job retry stayed separate. Missing IDs, verifier errors, unsupported values and the original totals remained visible. Rejected duplicate keys, future versions and linked result files. All 31 focused tests passed across both builds.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib import::`
+- `cargo test --locked --offline --no-default-features --test reports --test offline`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo test --locked --offline --features tui --bin mdbench ui::reader::`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+
+**Limitations** Single-group result directories only, at most 1 MiB combined. These records provide no per-trial retry mapping or comparable control fingerprint. No report code was executed.

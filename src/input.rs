@@ -182,7 +182,6 @@ impl Root {
     }
 
     /// List only direct Markdown or directory matches under a verified handle.
-    #[cfg(feature = "tui")]
     pub fn matches(&self, folder: &str, prefix: &str) -> Result<Vec<String>> {
         let dir = self.directory(folder)?;
         let mut names = Vec::new();
