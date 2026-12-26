@@ -18,10 +18,19 @@ pub(super) fn operator_document(path: &str) -> Result<String> {
         )
     };
     let path = Path::new(path);
+    use std::os::unix::fs::MetadataExt;
     let cwd = env::current_dir().map_err(|_| denied())?;
+    let inputs = input_root()?;
+    Root::open(&inputs).map_err(|_| denied())?;
+    for dir in path.ancestors().skip(1) {
+        let info = dir.symlink_metadata().map_err(|_| denied())?;
+        if !info.is_dir() || (info.mode() & 0o022 != 0 && info.mode() & 0o1000 == 0) {
+            return Err(denied());
+        }
+    }
     if !path.is_absolute()
         || path.starts_with(&cwd)
-        || path.starts_with(input_root()?)
+        || path.starts_with(inputs)
         || crate::policy::grant::untrusted_job()
         || path
             .ancestors()
@@ -101,6 +110,12 @@ pub(super) fn registry(args: &[&str]) -> Result<Report> {
             ))
         }
         [op @ ("retire" | "quarantine"), "--file", file] => {
+            if Path::new(file).starts_with(history_path()?) {
+                return Err(Problem::invalid(
+                    "operator",
+                    "Keep lifecycle notices outside history.",
+                ));
+            }
             let request: NoticeRequest = serde_json::from_str(&operator_document(file)?)
                 .map_err(|_| Problem::invalid("notice", "Supply a case digest and a reason."))?;
             let action = if *op == "retire" {
@@ -208,11 +223,18 @@ pub(super) fn drafts(args: &[&str]) -> Result<Report> {
     if !notices.is_empty() {
         write!(text, "\nNotices {}", json!(notices)).unwrap();
     }
+    let mut cases = json!(draft.rows());
+    for row in cases.as_array_mut().ok_or(store::Error::Corrupt)? {
+        if let Some(custom) = row["custom"].as_object_mut() {
+            let present = custom.remove("expected").is_some_and(|v| !v.is_null());
+            custom.insert("expected_present".into(), json!(present));
+        }
+    }
     Ok(Report::complete(
         json!({"draft":id}),
         json!({
             "revision":draft.revision(),"source":draft.source(),"label":draft.label(),
-            "count":draft.rows().len(),"cases":draft.rows(),"notices":notices
+            "count":draft.rows().len(),"cases":cases,"masked":["custom_expected"],"notices":notices
         }),
         text,
     ))

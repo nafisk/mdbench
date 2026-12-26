@@ -300,6 +300,7 @@ fn catalog(db: &mut Store, setup: &Setup, local: Option<&Root>) -> Result<Catalo
 }
 
 fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Result<Report> {
+    let _snapshot = db.db.unchecked_transaction().map_err(store::Error::from)?;
     let review = db.review(id)?;
     let files = db.reviewed_files(id)?;
     let candidate = &review.candidate;
@@ -307,8 +308,10 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
     if Digest::document(store::encode(&draft)?.as_bytes()) != review.draft_digest {
         return Err(store::Error::Corrupt.into());
     }
-    let stale = db.draft(review.draft, None)?.revision() != draft.revision();
+    let changed = db.draft(review.draft, None)?.revision() != draft.revision();
     let notices = manage::lifecycle(db, &draft)?;
+    let quarantined = notices.iter().any(|n| n["action"] == "quarantined");
+    let stale = changed || quarantined;
     let pack = db
         .pinned_pack(candidate.source().revision, local)
         .map_err(|_| {
@@ -341,6 +344,35 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
         })
         .collect();
     for (i, m) in candidate.members().iter().enumerate() {
+        let row = draft
+            .rows()
+            .get(i)
+            .filter(|r| r.id == m.id)
+            .ok_or(store::Error::Corrupt)?;
+        if let Some(custom) = &row.custom {
+            write!(text, "\n{:02}  {}  (edited)", i + 1, inert(&row.title)).unwrap();
+            if detail {
+                write!(
+                    text,
+                    "\n    Task  {}\n    Setup  {}",
+                    inert(&custom.assignment),
+                    inert(&custom.setup)
+                )
+                .unwrap();
+                for check in &custom.checks {
+                    write!(text, "\n    Check  {}", inert(check)).unwrap();
+                }
+                for check in &custom.improvements {
+                    write!(text, "\n    Improvement  {}", inert(check)).unwrap();
+                }
+            }
+            cases.push(
+                json!({"id":row.id,"title":row.title,"assignment":custom.assignment,
+                "setup":custom.setup,"checks":custom.checks,"improvements":custom.improvements,
+                "expected_present":custom.expected.is_some()}),
+            );
+            continue;
+        }
         let case = pack
             .manifest()
             .cases
@@ -389,7 +421,10 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
         )
         .unwrap();
     }
-    if stale {
+    if quarantined {
+        text.push_str("\nQuarantined case. Select an active replacement before launch.");
+    }
+    if changed {
         text.push_str("\nDraft changed. Create a new plan before approval.");
     }
     if !notices.is_empty() {
@@ -407,6 +442,9 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         .map(|s| s.to_str().ok_or_else(usage))
         .collect::<Result<Vec<_>>>()?;
     if let Some(index) = args.iter().position(|s| *s == "--json") {
+        if index != 0 && index + 1 != args.len() {
+            return Err(usage());
+        }
         args.remove(index);
         if args.contains(&"--json") || args.is_empty() {
             return Err(usage());

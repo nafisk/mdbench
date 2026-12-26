@@ -347,3 +347,14 @@ Added local operator grant templates, application, revocation and handoff rechec
 - `cargo tree --locked --offline -p rustix --depth 1`
 
 **Limitations** Only zero-cost bundled simulation is eligible. The local trust boundary requires operator-owned storage outside the evaluated tree. Untrusted shared accounts and CI are unsupported.
+
+### T19 follow-up
+
+2026-12-26 · Criteria 1.6, 2.5, 2.6, 4.6, 4.8, 5.2, 7.6
+
+Rejected misplaced JSON switches before mutations, preserved JSON stdout on diagnostic failures, masked expected references and rendered edited cases from the reviewed snapshot. Limited replacement suggestions to eligible active successors from the same source. Tightened operator paths and showed quarantine as a stale review. All 103 tests passed, including broken diagnostics, invisible Unicode, masked expectations, option placement and symlinked input roots.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test manage --test headless --test grants`

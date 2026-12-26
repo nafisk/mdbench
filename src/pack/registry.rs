@@ -299,11 +299,19 @@ impl Store {
 
     pub fn successors(&self, digest: Digest) -> Result<Vec<Digest>> {
         let mut stmt = self.db.prepare(
-            "SELECT digest FROM case_pins WHERE parent=?1 AND replaces=1 ORDER BY digest",
+            "SELECT DISTINCT p.digest FROM case_pins p JOIN pack_members m ON p.digest=m.digest
+             JOIN active_packs a ON a.revision=m.revision
+             WHERE p.parent=?1 AND p.replaces=1 AND p.source=(SELECT source FROM case_pins WHERE digest=?1)
+             ORDER BY p.digest",
         )?;
-        stmt.query_map([digest.to_string()], |r| r.get::<_, String>(0))?
-            .map(|id| id?.parse().map_err(|_| Error::Corrupt))
-            .collect()
+        let mut allowed = vec![];
+        for row in stmt.query_map([digest.to_string()], |r| r.get::<_, String>(0))? {
+            let id = row?.parse().map_err(|_| Error::Corrupt)?;
+            if self.case_notices(id)?.is_empty() {
+                allowed.push(id);
+            }
+        }
+        Ok(allowed)
     }
 
     pub fn case_notices(&self, digest: Digest) -> Result<Vec<Notice>> {

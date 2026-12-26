@@ -131,7 +131,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Implement `plan` and `review` with literal paths, stdin, test count, fresh `--without-skill` on a named pack and stage settings. Share a versioned JSON envelope, stderr diagnostics, inert text and exit statuses across commands.
   - **Verify** Run without a TTY. Parse stdout as exactly one JSON value. Check invalid input exits 2 and no terminal controls, credential values or prompts leak. Verify stage counts, masked fields and a no-skill preview without dispatch.
 
-- [x] **T19 · Expose pack management and draft edits** · [Verified](verification.md#t19)
+- [x] **T19 · Expose pack management and draft edits** · [Verified](verification.md#t19) · [Follow-up](verification.md#t19-follow-up)
   - **Needs** T16, T18 · **Req** 1.6, 2.5, 2.6, 4.6, 4.8, 5.2, 7.6
   - **Files** `src/cli.rs`, `src/draft.rs`, `src/store.rs`
   - Add `pack add/update/list/remove`, trusted retirement and quarantine notices, plus `draft show` and `draft edit` with expected revisions for local packs. Keep history separate from the active registry.
