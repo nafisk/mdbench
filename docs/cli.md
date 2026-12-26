@@ -154,3 +154,32 @@ saves the patch and deterministic findings and exits 3. Issue a fresh grant for
 the original plan with one judgment allowed, then use `plan --continue` as
 above. The resumed worker grades the saved evidence without rerunning the test.
 All answers and ratings in this example are simulations.
+
+### Grade saved answers with another judge
+
+For a completed `cli-judged` run, save the original plan's
+`data.review.settings` object as `grading.json`. Change `judge.model` and
+`projection.model` to `simulation-judge-v2`. This second recorded judge
+deliberately disagrees with the first on a required check.
+
+```sh
+mdbench plan --regrade 1 --settings grading.json
+mdbench review "$REGRADE_PLAN"
+mdbench grant template "$REGRADE_PLAN" --json
+# Apply the reviewed judging-only policy as described above.
+mdbench run "$REGRADE_PLAN" --approve "$REGRADE_PLAN" --grant "$JUDGE_GRANT" --request second-opinion
+mdbench show 1 --grade-set "$GRADE_SET" --case 1
+mdbench show 1
+```
+
+The last command shows the original and lists available grade sets. Each set
+uses one grading policy. Missing judgments stay empty. To finish a set after
+exhausting the allowance, use a fresh grant and request key for its plan.
+Repeating an accepted judgment reuses the score, including a low one.
+Unchanged deterministic counts are scored under the selected policy.
+
+Add `--reverify` to the planning command to repeat the recorded verifier
+checks under approval. This requires all pinned starter and environment assets.
+The default uses saved findings and intact evidence. Older plans without a
+separate manifest digest need the original pack to authenticate the checks.
+Neither mode executes the patch or contacts a provider.

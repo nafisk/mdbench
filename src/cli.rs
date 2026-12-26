@@ -24,13 +24,14 @@ const BUILTIN: &str = "mdbench/cli-maintenance";
 pub const HELP: &str = "mdbench [SKILL.md | DIRECTORY]
 mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
+mdbench plan --regrade RUN --settings FILE [--reverify]
 mdbench plan --continue RUN | --reconcile RUN
 mdbench plan --from RUN --skill FILE_OR_DIRECTORY [--tests N]
 mdbench close RUN
 mdbench review PLAN_ID [--json]
 mdbench run PLAN_ID --approve PLAN_ID --grant GRANT_ID --request KEY
 mdbench list
-mdbench show RUN [--case N [--trial N]]
+mdbench show RUN [--grade-set ID] [--case N [--trial N]]
 mdbench request show KEY
 mdbench request stop KEY
 mdbench pack add|update DIRECTORY | list | remove SOURCE
@@ -361,6 +362,30 @@ fn catalog(db: &mut Store, setup: &Setup, local: Option<&Root>) -> Result<Catalo
 fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Result<Report> {
     let _snapshot = db.db.unchecked_transaction().map_err(store::Error::from)?;
     let review = db.review(id)?;
+    if let Some(spec) = &review.regrade {
+        let mode = if spec.reverify {
+            "Repeat recorded verification and judge"
+        } else {
+            "Judge saved findings"
+        };
+        let model = review
+            .settings
+            .judge
+            .as_ref()
+            .ok_or(store::Error::Corrupt)?;
+        let text = format!(
+            "{mode} · run {}\n{} · {} judge attempts · no execution\nGrade set {}\nPlan {id}",
+            spec.run,
+            inert(&model.model),
+            review.estimate.judge_attempts,
+            spec.id
+        );
+        return Ok(Report::complete(
+            json!({"plan":id,"run":spec.run,"grade_set":spec.id}),
+            json!({"review":review,"dispatched":false}),
+            text,
+        ));
+    }
     let files = db.reviewed_files(id)?;
     let candidate = &review.candidate;
     let draft = db.draft(review.draft, Some(candidate.draft_revision()))?;
@@ -513,6 +538,16 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         }
     }
     match args.as_slice() {
+        ["plan", "--regrade", name, "--settings", file, flags @ ..]
+            if matches!(flags, [] | ["--reverify"]) =>
+        {
+            let db = history()?;
+            let settings = serde_json::from_str(&read_file(file)?).map_err(|_| {
+                Problem::invalid("settings", "Supply a valid stage settings JSON file.")
+            })?;
+            let plan = db.plan_regrade(db.resolve_run(name)?, settings, !flags.is_empty())?;
+            show_plan(&db, plan, false, None)
+        }
         ["plan", "--continue", run] => runs::plan_recovery(run, false),
         ["plan", "--reconcile", run] => runs::plan_recovery(run, true),
         ["close", run] => runs::close(run),

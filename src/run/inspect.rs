@@ -14,9 +14,17 @@ pub struct TrialView {
     pub trial: ActivityId,
     pub repetition: usize,
     pub attempts: Vec<AttemptView>,
+    pub judging: Vec<JudgeAttempt>,
     pub score: Option<u8>,
     pub reason: Option<&'static str>,
 }
+#[derive(Serialize)]
+pub struct JudgeAttempt {
+    pub job: ActivityId,
+    pub state: String,
+    pub reason: Option<&'static str>,
+}
+
 #[derive(Serialize)]
 pub struct AttemptView {
     pub job: ActivityId,
@@ -37,6 +45,10 @@ pub struct RunView {
     pub run: Run,
     pub number: i64,
     pub plan: Digest,
+    pub grade_set: Option<Digest>,
+    pub grading_policy: Digest,
+    pub policy: crate::metrics::Policy,
+    pub measurements: Vec<crate::metrics::Measurement>,
     pub status: String,
     pub reason: Option<String>,
     pub cases: Vec<TestView>,
@@ -67,15 +79,62 @@ impl Store {
         Ok(parse(key)?)
     }
 
-    fn attempts(&self, trial: ActivityId, detail: bool) -> store::Result<Vec<AttemptView>> {
+    fn judging(
+        &self,
+        trial: ActivityId,
+        policy: Digest,
+        original: Option<Digest>,
+    ) -> store::Result<Vec<JudgeAttempt>> {
+        let mut stmt=self.db.prepare(
+            "SELECT a.id,a.state,r.disposition FROM stage_attempts a
+             JOIN judge_inputs i ON i.job=a.id JOIN trial_outputs o ON o.job=i.source_job
+             JOIN stage_grants g ON g.id=a.grant_id LEFT JOIN attempt_receipts r ON r.job=a.id
+             WHERE o.trial=?1 AND ((?3 IS NULL AND a.grading_policy=?2) OR g.plan=?3) ORDER BY a.ordinal")?;
+        let mut rows = stmt.query(params![
+            trial.to_string(),
+            policy.to_string(),
+            original.map(|id| id.to_string())
+        ])?;
+        let mut list = Vec::new();
+        while let Some(row) = rows.next()? {
+            let state: String = row.get(1)?;
+            let disposition: Option<String> = row.get(2)?;
+            let reason = match (state.as_str(), disposition.as_deref()) {
+                ("failed", Some("\"limit\"")) => Some("Judge output limit exceeded"),
+                ("failed", Some("\"malformed\"")) => Some("Judge returned an invalid rating"),
+                ("failed", _) => Some("Judge attempt ended without a grade"),
+                ("released", _) => {
+                    Some("Judge input was not sent. Check disclosure limits and permission.")
+                }
+                ("unresolved", _) => Some("Judge delivery unconfirmed"),
+                _ => None,
+            };
+            list.push(JudgeAttempt {
+                job: parse(row.get(0)?)?,
+                state,
+                reason,
+            });
+        }
+        Ok(list)
+    }
+
+    fn attempts(
+        &self,
+        trial: ActivityId,
+        detail: bool,
+        set: Option<Digest>,
+    ) -> store::Result<Vec<AttemptView>> {
         let mut stmt = self.db.prepare(
-            "SELECT a.id,a.state,o.answer,g.result,g.digest FROM trial_bindings t
+            "SELECT a.id,a.state,o.answer,
+             CASE WHEN ?2 IS NULL THEN g.result ELSE v.result END,
+             CASE WHEN ?2 IS NULL THEN g.digest ELSE v.digest END FROM trial_bindings t
              JOIN stage_attempts a USING(run_id,case_id,repetition)
              LEFT JOIN trial_outputs o ON o.job=a.id AND o.trial=t.trial
              LEFT JOIN trial_grades g ON g.job=o.job
+             LEFT JOIN revised_grades v ON v.job=o.job AND v.grade_set=?2
              WHERE t.trial=?1 AND a.stage='execution' ORDER BY a.ordinal",
         )?;
-        let mut rows = stmt.query([trial.to_string()])?;
+        let mut rows = stmt.query(params![trial.to_string(), set.map(|s| s.to_string())])?;
         let mut attempts = vec![];
         while let Some(row) = rows.next()? {
             let job = parse(row.get(0)?)?;
@@ -122,12 +181,22 @@ impl Store {
     }
 
     pub fn inspect(&self, id: ActivityId, focus: Option<(usize, usize)>) -> Result<RunView> {
+        self.inspect_set(id, focus, None)
+    }
+
+    pub fn inspect_set(
+        &self,
+        id: ActivityId,
+        focus: Option<(usize, usize)>,
+        set: Option<Digest>,
+    ) -> Result<RunView> {
         let _snapshot = self
             .db
             .is_autocommit()
             .then(|| self.db.unchecked_transaction())
             .transpose()?;
-        let run = self.get(id)?.run;
+        let record = self.get(id)?;
+        let run = record.run;
         let key = id.to_string();
         let (number, plan, status, reason): (i64, String, String, Option<String>) =
             self.db.query_row(
@@ -141,6 +210,31 @@ impl Store {
         }
         let plan = parse(plan)?;
         let review = self.review(plan)?;
+        let grading_policy = if let Some(selected) = set {
+            let (derived, policy): (String, String) = self
+                .db
+                .query_row(
+                    "SELECT plan,policy FROM grade_sets WHERE run_id=?1 AND id=?2",
+                    params![key, selected.to_string()],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?
+                .ok_or_else(|| {
+                    Problem::invalid("grade_set", "Select a grade set belonging to this run.")
+                })?;
+            let saved = self.review(parse(derived)?)?;
+            let p = saved.grading_policy()?;
+            if p.to_string() != policy
+                || !saved.regrade.is_some_and(|s| {
+                    s.id == selected && s.source == plan && s.run == id && s.policy == p
+                })
+            {
+                return Err(store::Error::Corrupt.into());
+            }
+            p
+        } else {
+            review.grading_policy()?
+        };
         let draft = self.draft(review.draft, Some(review.candidate.draft_revision()))?;
         if review.candidate.suite() != run.suite
             || Digest::document(store::encode(&draft)?.as_bytes()) != review.draft_digest
@@ -176,12 +270,17 @@ impl Store {
                 let trial = slots
                     .remove(&(item.id.clone(), repetition as i64))
                     .ok_or(store::Error::Corrupt)?;
-                let attempts = self.attempts(trial, focus == Some((i + 1, repetition)))?;
+                let attempts = self.attempts(trial, focus == Some((i + 1, repetition)), set)?;
+                let judging = self.judging(trial, grading_policy, set.is_none().then_some(plan))?;
                 let last = attempts.last();
                 let outcome = last.and_then(|a| a.outcome.as_ref());
                 let score = outcome.and_then(|o| o.grade.as_ref()).map(|g| g.score);
                 let reason = if score.is_some() {
                     None
+                } else if let Some(reason) = judging.last().and_then(|j| j.reason) {
+                    Some(reason)
+                } else if set.is_some() {
+                    Some("Missing grade in this set")
                 } else {
                     Some(match outcome.map(|o| o.capture) {
                         Some(crate::evidence::State::Missing) => "Missing answer",
@@ -210,6 +309,7 @@ impl Store {
                     trial,
                     repetition,
                     attempts,
+                    judging,
                     score,
                     reason,
                 });
@@ -241,7 +341,15 @@ impl Store {
             run,
             number,
             plan,
-            status,
+            grade_set: set,
+            grading_policy,
+            policy: review.candidate.policy().clone(),
+            measurements: record.measurements,
+            status: if set.is_some() && !card.trials.complete() {
+                "partial".into()
+            } else {
+                status
+            },
             reason,
             cases,
             average: card.average.as_ref().map(|x| results::display(Some(x))),

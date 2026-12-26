@@ -73,7 +73,10 @@ pub(crate) fn supported(review: &crate::plan::review::Review) -> bool {
     };
     judge.recipient == "local"
         && judge.agent == "recorded-judge-v1"
-        && judge.model == "simulation-judge-v1"
+        && matches!(
+            judge.model.as_str(),
+            "simulation-judge-v1" | "simulation-judge-v2"
+        )
         && judge.max_cost == Some(0)
         && policy.fields == [Field::Patch, Field::PublicChecks].into()
         && judge.resources == settings.execution.resources
@@ -137,7 +140,7 @@ pub(crate) struct Findings {
 type Result<T> = std::result::Result<T, Error>;
 
 // Each call accepts one bounded projection. No runner, files or past judgments.
-fn recorded(input: &str) -> Option<&'static str> {
+fn recorded(model: &str, input: &str) -> Option<&'static str> {
     let fields: BTreeMap<Field, serde_json::Value> = serde_json::from_str(input).ok()?;
     if fields.len() != 2
         || fields.get(&Field::PublicChecks)?.as_array()?.len() != 2
@@ -148,7 +151,11 @@ fn recorded(input: &str) -> Option<&'static str> {
     {
         return None;
     }
-    Some(include_str!("../tests/fixtures/recorded/judgment.json"))
+    match model {
+        "simulation-judge-v1" => Some(include_str!("../tests/fixtures/recorded/judgment.json")),
+        "simulation-judge-v2" => Some(include_str!("../tests/fixtures/recorded/judgment-v2.json")),
+        _ => None,
+    }
 }
 
 impl Store {
@@ -201,9 +208,8 @@ impl Store {
             .projection
             .as_ref()
             .ok_or(Error::Unsupported)?;
-        let pack = self.pinned_pack(review.candidate.source().revision, None)?;
-        let case = pack
-            .manifest()
+        let manifest = self.grading_manifest(&review)?;
+        let case = manifest
             .cases
             .iter()
             .find(|c| c.id == request.case)
@@ -216,7 +222,7 @@ impl Store {
         }
         let job = self.reserve(&request, None)?.id;
         let packet = self.judge_packet(&request, job, policy)?;
-        let response = recorded(packet.payload()).unwrap_or_default();
+        let response = recorded(&judge.model, packet.payload()).unwrap_or_default();
         let limited = response.len() as u64 > judge.resources.output_bytes;
         let ratings = if !limited && packet.source == source && packet.answer == outcome.answer {
             validate(response, case, &answer)
@@ -225,6 +231,10 @@ impl Store {
         };
         let tx = self.immediate()?;
         let stopped = control.cancelled()
+            || review
+                .regrade
+                .as_ref()
+                .is_some_and(|spec| self.check_regrade_input(spec, job).is_err())
             || control.expired(review.settings.aggregate.seconds)
             || start.elapsed().as_secs() >= judge.resources.seconds
             || self
@@ -251,15 +261,28 @@ impl Store {
                         Digest::document(response.as_bytes()).to_string()
                     ],
                 )?;
-                tx.execute(
-                    "INSERT INTO trial_grades VALUES(?1,?2,?3,?4)",
-                    params![
-                        source.job.to_string(),
-                        outcome.evidence.map(|id| id.to_string()),
-                        grade,
-                        digest.to_string()
-                    ],
-                )?;
+                if let Some(spec) = &review.regrade {
+                    tx.execute(
+                        "INSERT INTO revised_grades VALUES(?1,?2,?3,?4,?5)",
+                        params![
+                            spec.id.to_string(),
+                            source.job.to_string(),
+                            job.to_string(),
+                            grade,
+                            digest.to_string()
+                        ],
+                    )?;
+                } else {
+                    tx.execute(
+                        "INSERT INTO trial_grades VALUES(?1,?2,?3,?4)",
+                        params![
+                            source.job.to_string(),
+                            outcome.evidence.map(|id| id.to_string()),
+                            grade,
+                            digest.to_string()
+                        ],
+                    )?;
+                }
                 disposition = Disposition::Accepted(digest);
             }
         }

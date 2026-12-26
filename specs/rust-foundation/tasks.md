@@ -223,7 +223,7 @@ Design §§1, 4, 7. Inspect evidence, replay a saved version and separate compar
   - Scope a fresh recorded judge to frozen criteria and permitted evidence. Validate the versioned rating schema. Implement deterministic, judged and combined rules. Record conflicts and explain gated improvements. Checkpoint deterministic findings before requesting a judge.
   - **Verify** Reject duplicate, missing, foreign or unsupported ratings. A missing prerequisite is unscored. A wrong recommendation with a correct figure earns no credit. Deterministic checks can veto and need no judge. Exhaust the judge budget and resume from the saved answer and findings. Use plan --continue and count zero repeated execution or deterministic verification.
 
-- [ ] **T33 · Keep regrades separate**
+- [x] **T33 · Keep regrades separate** · [Verified](verification.md#t33)
   - **Needs** T29, T32 · **Req** 4.2, 5.6, 6.5, 6.6, 7.4, 7.10
   - **Files** `src/grade_set.rs`, `src/cli.rs`, `src/store.rs`
   - Bind grade sets to full policy identity and immutable evidence. Add regrade planning and grade-set selection. Distinguish judge-only prerequisites from re-verification inputs. Preserve the default original. Carry each native policy and metric without conversion. Claim a grade by trial, evidence digest and canonical grading policy regardless of caller request ID.

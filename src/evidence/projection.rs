@@ -69,6 +69,9 @@ impl Store {
         let review = self
             .authorize_stage(request, None, ledger::now().map_err(|_| Error::Restricted)?)
             .map_err(|_| Error::Restricted)?;
+        if let Some(spec) = &review.regrade {
+            self.check_regrade_input(spec, job)?;
+        }
         let settings = &review.settings;
         let policy = settings.projection.as_ref().ok_or(Error::Restricted)?;
         let judge = settings.judge.as_ref().ok_or(Error::Restricted)?;
@@ -98,9 +101,8 @@ impl Store {
             trial: trial.parse().map_err(|_| Error::WrongScope)?,
         };
         let answer = answer.parse().map_err(|_| Error::Changed)?;
-        let pack = self.pinned_pack(review.candidate.source().revision, None)?;
-        let case = pack
-            .manifest()
+        let manifest = self.grading_manifest(&review)?;
+        let case = manifest
             .cases
             .iter()
             .find(|c| c.id == request.case)

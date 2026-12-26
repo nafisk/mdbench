@@ -89,7 +89,7 @@ pub(super) fn completion(tx: &Transaction<'_>, key: Digest) -> Result<&'static s
     }
 }
 
-fn owner_lock(db: &rusqlite::Connection, plan: Digest, create: bool) -> Result<(File, String)> {
+fn lock_file(db: &rusqlite::Connection, plan: Digest, create: bool) -> Result<(File, String)> {
     let dir = Path::new(db.path().ok_or(store::Error::UnsafeLocation)?)
         .parent()
         .ok_or(store::Error::UnsafeLocation)?;
@@ -110,13 +110,26 @@ fn owner_lock(db: &rusqlite::Connection, plan: Digest, create: bool) -> Result<(
     {
         return Err(store::Error::UnsafeLocation.into());
     }
+    Ok((lock, format!("{}-{}", meta.dev(), meta.ino())))
+}
+
+// Serialize equal regrades before taking the SQLite writer lock. The second
+// caller can then inspect the accepted result under its own request key.
+pub(super) fn grade_lock(db: &rusqlite::Connection, set: Digest) -> Result<File> {
+    let (lock, _) = lock_file(db, set, true)?;
+    lock.lock().map_err(|_| store::Error::Io)?;
+    Ok(lock)
+}
+
+fn owner_lock(db: &rusqlite::Connection, plan: Digest, create: bool) -> Result<(File, String)> {
+    let (lock, id) = lock_file(db, plan, create)?;
     lock.try_lock().map_err(|_| {
         Problem::invalid(
             "active",
             "The coordinator still owns this run. Inspect the active request.",
         )
     })?;
-    Ok((lock, format!("{}-{}", meta.dev(), meta.ino())))
+    Ok((lock, id))
 }
 
 pub(crate) fn migration_locks(tx: &Transaction<'_>) -> store::Result<Vec<File>> {
@@ -161,7 +174,12 @@ impl Store {
         Ok(lock)
     }
 
-    fn abandoned_lock(&self, request: Digest, plan: Digest, inspect_only: bool) -> Result<File> {
+    pub(super) fn abandoned_lock(
+        &self,
+        request: Digest,
+        plan: Digest,
+        inspect_only: bool,
+    ) -> Result<File> {
         let (lock, id) = owner_lock(&self.db, plan, false)?;
         let matched:bool=self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM coordinators c JOIN requests r ON r.id=c.request_id
@@ -201,7 +219,10 @@ impl Store {
                AND a.stage='execution' AND a.state NOT IN ('released','retryable')
             LEFT JOIN trial_outputs o ON o.job=a.id AND o.trial=b.trial
             LEFT JOIN trial_grades g ON g.job=a.id
-            WHERE l.request_id=?1 AND g.job IS NULL ORDER BY s.position")?;
+            WHERE l.request_id=?1 AND g.job IS NULL AND NOT EXISTS(
+                SELECT 1 FROM judge_inputs i JOIN stage_attempts j ON j.id=i.job
+                WHERE i.source_job=a.id AND j.state IN ('failed','completed'))
+            ORDER BY s.position")?;
         let mut rows = slots.query([&previous])?;
         let mut remaining = vec![];
         while let Some(row) = rows.next()? {

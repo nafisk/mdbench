@@ -36,6 +36,10 @@ type Result<T> = std::result::Result<T, Error>;
 pub struct Review {
     pub schema: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grading_manifest: Option<Digest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regrade: Option<crate::run::grade_set::Regrade>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<ActivityId>,
     pub draft: ActivityId,
     pub draft_digest: Digest,
@@ -116,6 +120,8 @@ impl Store {
         let review = Review {
             parent: options.parent,
             schema: 2,
+            grading_manifest: Some(Digest::document(store::encode(pack.manifest())?.as_bytes())),
+            regrade: None,
             input_root: match skill {
                 Skill::Reviewed(snapshot) if !files.is_empty() => snapshot.input_root,
                 _ => None,
@@ -255,6 +261,11 @@ impl Store {
         frozen: bool,
     ) -> Result<Review> {
         let review = self.review(requested)?;
+        let frozen = frozen || review.regrade.is_some();
+        let judge_only = review.regrade.as_ref().is_some_and(|g| !g.reverify);
+        if judge_only {
+            self.grading_manifest(&review)?;
+        }
         scope
             .check(approved, requested, review.settings.budget, now)
             .map_err(Error::Denied)?;
@@ -273,7 +284,9 @@ impl Store {
         {
             return Err(Error::Stale);
         }
-        self.reviewed_files(requested)?;
+        if review.regrade.is_none() {
+            self.reviewed_files(requested)?;
+        }
         let draft: Draft = store::decode(&body)?;
         let source = review.candidate.source().revision;
         if draft.source().revision != source
@@ -299,7 +312,9 @@ impl Store {
                 {
                     return Err(Error::Stale);
                 }
-                self.pinned_case(source, &member.id, local)?;
+                if !judge_only {
+                    self.pinned_case(source, &member.id, local)?;
+                }
             }
         }
         Ok(review)

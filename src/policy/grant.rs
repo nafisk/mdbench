@@ -68,7 +68,9 @@ impl Store {
             plan,
             partition: self.partition()?,
             input_roots: review.input_root.into_iter().collect(),
-            stages: if review.settings.judge.is_some() {
+            stages: if review.regrade.is_some() {
+                vec!["judging".into()]
+            } else if review.settings.judge.is_some() {
                 vec!["execution".into(), "judging".into()]
             } else {
                 vec!["execution".into()]
@@ -80,7 +82,16 @@ impl Store {
                 .map(|_| u32::try_from(review.estimate.judge_attempts))
                 .transpose()
                 .map_err(|_| store::Error::TooLarge)?,
-            recipients: vec![review.settings.execution.recipient.clone()],
+            recipients: {
+                let mut recipients = std::collections::BTreeSet::new();
+                if review.regrade.is_none() {
+                    recipients.insert(review.settings.execution.recipient.clone());
+                }
+                if let Some(j) = &review.settings.judge {
+                    recipients.insert(j.recipient.clone());
+                }
+                recipients.into_iter().collect()
+            },
             ceiling: review.settings.budget,
             expires: 0,
         })
@@ -117,9 +128,9 @@ impl Store {
         let id = ActivityId::new()?;
         tx.execute(
             "INSERT INTO stage_grants(id,plan,principal,expires,ceiling,execution,judging,partition)
-             VALUES(?1,?2,?3,?4,0,1,?6,?5)",
+             VALUES(?1,?2,?3,?4,0,?7,?6,?5)",
             params![id.to_string(),policy.plan.to_string(),i64::from(policy.principal),
-                policy.expires,policy.partition.to_string(),policy.max_judgments.is_some()])?;
+                policy.expires,policy.partition.to_string(),policy.max_judgments.is_some(),review.regrade.is_none()])?;
         if let Some(limit) = policy.max_judgments {
             tx.execute(
                 "INSERT INTO judgment_limits VALUES(?1,?2)",
