@@ -401,7 +401,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
 
 Design §§6, 8–9. No live profile is selectable until its own evidence is complete.
 
-- [ ] **T60 · Rehearse the offline product**
+- [x] **T60 · Rehearse the offline product** · [Verified](verification.md#t60)
   - **Needs** T30, T49, T53, T56 · **Req** 4.1, 4.5, 4.6, 7.5
   - **Files** `tests/journey.rs`, `docs/verification.md`
   - Rehearse the headless acceptance cases with no renderer, OCI engine or third-party fixtures. Exercise alternate test implementations for source, storage, runner and grader. Document simulation boundaries.

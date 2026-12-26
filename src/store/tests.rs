@@ -420,3 +420,59 @@ fn interrupted_publication_uses_only_the_committed_nonce() {
         reopened.save(&record()).unwrap();
     }
 }
+
+#[test]
+fn read_only_memory_snapshot_keeps_the_review_pair_and_deltas() {
+    use crate::{
+        draft::{Conditions, Setup},
+        run::Launch,
+        runtime::tests::Fixture,
+    };
+    let mut f = Fixture::with_setup(Setup {
+        conditions: Conditions::Compare,
+        count: 1,
+        ..Setup::default()
+    });
+    let plan = f.request.plan;
+    let mut policy =
+        f.db.grant_policy(plan, &f.db.review(plan).unwrap())
+            .unwrap();
+    policy.expires = i64::MAX;
+    let grant = f.db.apply_grant(policy).unwrap();
+    let receipt =
+        f.db.launch(&Launch {
+            plan,
+            approval: plan,
+            grant,
+            key: "snapshot",
+        })
+        .unwrap();
+    assert_eq!(receipt.status, "complete");
+    let (a, b) = (receipt.runs[0], receipt.runs[1]);
+    let snapshot = |s: &Store| {
+        assert_eq!(s.history().unwrap().len(), 2);
+        assert_eq!(s.review(plan).unwrap().estimate.judge_attempts, 0);
+        let pair = s.compare(a, b, None, None).unwrap();
+        assert!(pair.reasons.is_empty());
+        serde_json::json!([
+            s.inspect(a, None).unwrap(),
+            s.inspect(b, None).unwrap(),
+            pair
+        ])
+    };
+    let expected = snapshot(&f.db);
+    let mut db = Connection::open_in_memory().unwrap();
+    rusqlite::backup::Backup::new(&f.db.db, &mut db)
+        .unwrap()
+        .step(-1)
+        .unwrap();
+    drop(f);
+    db.pragma_update(None, "query_only", true).unwrap();
+    let mut copy = Store {
+        db,
+        read_only: true,
+        writer: Default::default(),
+    };
+    assert_eq!(snapshot(&copy), expected);
+    assert_eq!(copy.save(&record()), Err(Error::ReadOnly));
+}
