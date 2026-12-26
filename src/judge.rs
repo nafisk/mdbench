@@ -63,6 +63,15 @@ use std::{
     time::Instant,
 };
 
+pub(crate) fn recorded_identity(judge: &crate::policy::Stage) -> bool {
+    judge.recipient == "local"
+        && judge.agent == "recorded-judge-v1"
+        && matches!(
+            judge.model.as_str(),
+            "simulation-judge-v1" | "simulation-judge-v2"
+        )
+}
+
 pub(crate) fn supported(review: &crate::plan::review::Review) -> bool {
     let settings = &review.settings;
     if review.judged.is_empty() {
@@ -71,12 +80,7 @@ pub(crate) fn supported(review: &crate::plan::review::Review) -> bool {
     let (Some(judge), Some(policy)) = (&settings.judge, &settings.projection) else {
         return false;
     };
-    judge.recipient == "local"
-        && judge.agent == "recorded-judge-v1"
-        && matches!(
-            judge.model.as_str(),
-            "simulation-judge-v1" | "simulation-judge-v2"
-        )
+    recorded_identity(judge)
         && judge.max_cost == Some(0)
         && policy.fields == [Field::Patch, Field::PublicChecks].into()
         && judge.resources == settings.execution.resources

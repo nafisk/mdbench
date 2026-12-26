@@ -141,3 +141,18 @@ It never loads a task or mounts history. Passing the probe would provide
 only part of the required evidence. Recheck denied host access, complete
 mounts, engine and image identity, limits and recovery on the approved host
 before any profile change.
+
+## Live provider qualification remains open
+
+A provider setting can be saved for review. The CLI marks an unsupported
+profile as preview only. It cannot obtain a grant, reserve a provider call
+or launch even if a grant row already exists. Only pinned recorded profiles
+can be approved. The nonzero amounts in ledger tests are synthetic.
+
+The [offline checks](#provider-contract) leave the packaged client, effective
+instruction inventory, tool denial, transport controls and real usage
+accounting unverified. First qualify the host and verifier. A separate
+authorization is needed for credentials and instrumented endpoints. After
+those probes, a separately approved bounded pair would still need receipts
+for resolved model, instruction delivery, observed use or unknown, actual
+usage and reconciled charges. No live pair has run.

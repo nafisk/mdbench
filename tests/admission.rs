@@ -310,3 +310,54 @@ fn an_edit_invalidates_new_runs_but_does_not_change_a_frozen_one() {
         Err(Error::Review(mdbench::plan::review::Error::Stale))
     ));
 }
+
+#[test]
+fn a_stored_grant_cannot_turn_a_preview_into_provider_access() {
+    for i in 0..3 {
+        let (home, request) = setup(|settings| {
+            settings.budget = 0;
+            settings.execution.max_cost = Some(0);
+            match i {
+                0 => settings.execution.recipient = "provider.invalid".into(),
+                1 => settings.execution.agent = "codex-offline".into(),
+                _ => settings.execution.model = "unresolved-alias".into(),
+            }
+        });
+        let id = request.plan.to_string();
+        let review = home.json(&["review", &id], "", 0);
+        assert!(
+            review["data"]["launch_blocked"]
+                .to_string()
+                .contains("Preview only")
+        );
+        home.json(&["grant", "template", &id], "", 2);
+        let mut db = store(&home);
+        assert_eq!(
+            db.reserve(&request, None),
+            Err(Error::Permission(Denial::InvalidScope))
+        );
+        home.json(
+            &[
+                "run",
+                &id,
+                "--approve",
+                &id,
+                "--grant",
+                &request.grant.to_string(),
+                "--request",
+                "denied",
+            ],
+            "",
+            2,
+        );
+        let c = sql(&home);
+        for table in ["stage_attempts", "run_bindings", "requests", "history"] {
+            assert_eq!(
+                c.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                0
+            );
+        }
+    }
+}
