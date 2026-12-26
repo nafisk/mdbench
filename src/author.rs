@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_normalization::UnicodeNormalization;
 
+pub mod discovery;
 mod jobs;
 mod recorded;
 pub use jobs::{AuthorDraft, AuthorPlan, Slot, Task};

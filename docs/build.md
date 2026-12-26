@@ -46,6 +46,23 @@ python3 tests/opentui_build.py
 
 Run `target/debug/mdbench` in a terminal. Use `NO_COLOR=1` for monochrome. Scripts, JSON and help stay outside the renderer. The terminal test drives the executable plus a test-only panic handler through a pseudoterminal. A forced kill cannot run terminal cleanup.
 
+## On-device skill review
+
+On Apple Silicon with macOS 26 or later, a compatible Swift compiler and
+the local Apple Intelligence model available, enable `on-device`. With the
+OpenTUI directory set as above, build the combined app using this command.
+
+```sh
+cargo build --locked --offline --features tui,on-device
+```
+
+For a headless reviewer use `--features on-device` alone. The build uses
+the system Swift compiler and FoundationModels framework. No additional
+Rust dependency, downloaded model or network service is required. Rebuild
+without `on-device` to remove the adapter. On other hosts the preview and
+saved records remain readable and local model generation is unavailable.
+See [skill review](cli.md#create-tests-from-a-skill) for controls and limits.
+
 ## Notices and removal
 
 Keep the release's LICENSE, all LICENSE-* files, AUTHORS-LIBWEBP, PATENTS-LIBWEBP and FFMPEG-SOURCE.md with the native files. The Rust wrapper is MIT. The sys crate declares MIT AND LGPL-2.1-or-later. The native release includes FFmpeg, zlib, Yoga, Zig, LLVM, Ghostty and other components. mdBench does not use media playback. Before distributing any linked binary, review the upstream shipping instructions, include all applicable notices and provide the corresponding sources and relinking materials as required. This repository ships no native binaries.

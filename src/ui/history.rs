@@ -10,6 +10,7 @@ use opentui::input::KeyCode;
 pub(super) struct History {
     rows: Vec<store::Result<Summary>>,
     drafts: Vec<(ActivityId, String)>,
+    discoveries: Vec<ActivityId>,
     pub selected: usize,
     pub error: bool,
 }
@@ -35,11 +36,12 @@ impl History {
                     )
                 })
                 .collect();
-            Ok((rows, drafts))
+            Ok((rows, drafts, db.discoveries()?))
         }) {
-            Ok((rows, drafts)) => Self {
+            Ok((rows, drafts, discoveries)) => Self {
                 drafts,
-                selected: usize::from(!rows.is_empty()),
+                selected: usize::from(!rows.is_empty() || !discoveries.is_empty()),
+                discoveries,
                 rows,
                 error: false,
             },
@@ -54,6 +56,14 @@ impl History {
         self.rows.get(self.selected.checked_sub(1)?)?.as_ref().ok()
     }
 
+    pub fn current_discovery(&self) -> Option<ActivityId> {
+        self.discoveries
+            .get(
+                self.selected
+                    .checked_sub(self.rows.len() + self.drafts.len() + 1)?,
+            )
+            .copied()
+    }
     pub fn current_draft(&self) -> Option<ActivityId> {
         self.drafts
             .get(self.selected.checked_sub(self.rows.len() + 1)?)
@@ -71,7 +81,9 @@ impl History {
             other => other,
         };
         scroll(key, &mut self.selected, height - 6);
-        self.selected = self.selected.min(self.rows.len() + self.drafts.len());
+        self.selected = self
+            .selected
+            .min(self.rows.len() + self.drafts.len() + self.discoveries.len());
     }
 
     pub fn draw(&self, f: &mut Frame) {
@@ -94,6 +106,15 @@ impl History {
             let i = self.rows.len() + index;
             if (start..start + f.height - 6).contains(&i) {
                 f.choice(self.selected == i + 1, label)
+            }
+        }
+        for (index, id) in self.discoveries.iter().enumerate() {
+            let i = self.rows.len() + self.drafts.len() + index;
+            if (start..start + f.height - 6).contains(&i) {
+                f.choice(
+                    self.selected == i + 1,
+                    &format!("Skill tests {}   Unverified", &id.to_string()[..6]),
+                );
             }
         }
         f.footer("Enter Open     N New     Q Quit");

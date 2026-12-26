@@ -50,6 +50,7 @@ pub fn run(path: Option<OsString>) -> ExitCode {
 }
 
 mod controller;
+mod discovery;
 mod draft;
 mod editor;
 mod events;
@@ -71,6 +72,7 @@ use std::{cell::RefCell, rc::Rc};
 #[derive(Default)]
 struct Screen {
     history: History,
+    discovery: Option<discovery::Panel>,
     job: Option<events::Job>,
     feed: events::Feed,
     confirm: Option<(recover::Choice, frame::Confirm)>,
@@ -90,6 +92,8 @@ impl Screen {
             f.line("Resize to 40 x 16");
         } else if let Some(dialog) = &mut self.overlay {
             dialog.draw(&mut f);
+        } else if let Some(panel) = &mut self.discovery {
+            panel.draw(&mut f);
         } else if let Some((_, dialog)) = &mut self.confirm {
             dialog.draw(&mut f);
         } else if let Some(active) = &self.active {
@@ -195,6 +199,10 @@ impl Screen {
             }
             return;
         }
+        if self.discovery.is_some() {
+            self.discovery_key(key, rows.into());
+            return;
+        }
         if self.job.is_some() {
             return;
         }
@@ -253,6 +261,13 @@ impl Screen {
             } else if picker.key(key, rows.into()) {
                 self.choosing = false;
             } else if std::mem::take(&mut picker.requested) {
+                if picker.creates_skill_tests()
+                    && let Some(skill) = picker.snapshot.clone()
+                {
+                    let count = picker.config.count;
+                    self.propose_discovery(skill, count, None);
+                    return;
+                }
                 let setup = std::mem::take(picker);
                 self.defer(move || {
                     let review = draft::Review::open(&setup);
@@ -300,6 +315,15 @@ impl Screen {
             }
             KeyCode::Char('n') => self.choosing = true,
             KeyCode::Enter if self.history.selected == 0 => self.choosing = true,
+            KeyCode::Enter if self.history.current_discovery().is_some() => {
+                let id = self.history.current_discovery().unwrap();
+                self.defer(move || {
+                    let draft = mdbench::cli::history()?.discovery(id)?;
+                    Ok(Box::new(move |s| {
+                        s.discovery = Some(discovery::Panel::list(draft))
+                    }))
+                })
+            }
             KeyCode::Enter if self.history.current_draft().is_some() => {
                 let id = self.history.current_draft().unwrap();
                 self.defer(move || {
@@ -376,6 +400,7 @@ fn attach(app: &App, state: Screen, mono: bool) {
             && cx.size().1 >= 16
             && state.active.is_none()
             && state.job.is_none()
+            && state.discovery.is_none()
             && state.confirm.is_none()
             && (state.choosing || state.review.is_some())
             && state.overlay.is_none()
@@ -392,7 +417,10 @@ fn attach(app: &App, state: Screen, mono: bool) {
     app.on_key(move |cx, key| {
         if key.kind == opentui::input::KeyEventKind::Press && key.matches("ctrl+c") {
             let mut state = screen.borrow_mut();
-            if state.active.is_some() {
+            if matches!(state.discovery, Some(discovery::Panel::Busy(..))) {
+                state.discovery_key(KeyCode::Escape, cx.size().1.into());
+                state.draw(cx, &widget, mono);
+            } else if state.active.is_some() {
                 state.interrupt();
                 state.draw(cx, &widget, mono);
             } else {

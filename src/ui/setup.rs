@@ -4,6 +4,7 @@ use super::{
     paths::Paths,
 };
 use mdbench::{
+    author::discovery,
     cli,
     draft::{self, Conditions},
     identity::ActivityId,
@@ -279,6 +280,9 @@ impl Setup {
                     self.error = None;
                 }
                 Enter => match draft::count(&self.number.text) {
+                    Ok(count) if self.creates_skill_tests() && count > discovery::MAX_TESTS => {
+                        self.error = Some("Choose 1 to 12 skill tests.".into());
+                    }
                     Ok(count) => {
                         self.config.count = count;
                         self.focus = Focus::Count;
@@ -330,6 +334,8 @@ impl Setup {
                         && self.config.source.is_none()
                     {
                         self.error = Some("Choose a benchmark with P first.".into());
+                    } else if self.skill_warning().is_some() {
+                        self.error = None;
                     } else {
                         self.requested = true;
                     }
@@ -344,11 +350,9 @@ impl Setup {
                 Enter | Left | Right if self.focus == Focus::Source => self.source(),
                 Char('c') => self.compare(),
                 Enter | Left | Right if self.focus == Focus::Mode => self.compare(),
-                Char('+') => self.config.count = self.config.count.saturating_add(1),
+                Char('+') => self.increase(),
                 Char('-') => self.config.count = self.config.count.saturating_sub(1).max(1),
-                Right if self.focus == Focus::Count => {
-                    self.config.count = self.config.count.saturating_add(1)
-                }
+                Right if self.focus == Focus::Count => self.increase(),
                 Left if self.focus == Focus::Count => {
                     self.config.count = self.config.count.saturating_sub(1).max(1)
                 }
@@ -363,6 +367,33 @@ impl Setup {
             },
         }
         false
+    }
+
+    fn increase(&mut self) {
+        if !self.creates_skill_tests() || self.config.count < discovery::MAX_TESTS {
+            self.config.count = self.config.count.saturating_add(1);
+        }
+    }
+
+    fn skill_warning(&self) -> Option<&'static str> {
+        if !self.creates_skill_tests() {
+            return None;
+        }
+        if self
+            .snapshot
+            .as_ref()
+            .is_some_and(|s| !s.files().is_empty())
+        {
+            return Some("Choose just SKILL.md or press P for a recorded pack.");
+        }
+        (self.config.count > discovery::MAX_TESTS).then_some("Choose 1 to 12 skill tests.")
+    }
+
+    pub fn creates_skill_tests(&self) -> bool {
+        discovery::ENABLED
+            && self.parent.is_none()
+            && self.config.source.is_none()
+            && self.config.conditions == Conditions::Skill
     }
 
     fn source(&mut self) {
@@ -411,7 +442,12 @@ impl Setup {
                     f.line(&format!("   Reviewed   {}", label(s)));
                 }
                 if self.parent.is_none() {
-                    let name = self.config.source.as_deref().unwrap_or("Auto");
+                    let default_pack = if self.creates_skill_tests() {
+                        "From skill · on device"
+                    } else {
+                        "Auto · recorded"
+                    };
+                    let name = self.config.source.as_deref().unwrap_or(default_pack);
                     f.choice(self.focus == Focus::Source, &format!("Pack   {name}"));
                     f.choice(
                         self.focus == Focus::Count,
@@ -427,8 +463,10 @@ impl Setup {
                     self.focus == Focus::Review,
                     if self.parent.is_some() {
                         "Review version"
-                    } else {
+                    } else if self.creates_skill_tests() {
                         "Create tests"
+                    } else {
+                        "Review tests"
                     },
                 );
                 if self.snapshot.is_some() {
@@ -472,7 +510,7 @@ impl Setup {
                 }
             }
         };
-        if let Some(error) = &self.error {
+        if let Some(error) = self.error.as_deref().or_else(|| self.skill_warning()) {
             f.line("");
             f.prose(error, &mut 0, 2);
         }

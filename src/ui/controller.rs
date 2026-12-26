@@ -170,7 +170,11 @@ impl Screen {
     }
     pub fn poll(&mut self) -> bool {
         if self.job.is_some() {
-            return self.drain_job();
+            let done = self.drain_job();
+            if done && matches!(self.discovery, Some(super::discovery::Panel::Busy(..))) {
+                self.discovery = None;
+            }
+            return done || self.discovery.is_some();
         }
         if let Some(result) = self.active.as_mut().and_then(plan::Active::finished) {
             self.completed(result);

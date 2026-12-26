@@ -20,7 +20,7 @@ For custom stage limits, save the complete `data.review.settings` object as JSON
 
 ## Review at the keyboard
 
-With the [terminal build](build.md), open a skill and choose **Create tests**. Use
+With the [terminal build](build.md), open a skill. Choose **Create tests** for [on-device authoring](#create-tests-from-a-skill) or **Review tests** for recorded work. Use
 + or − to change the count, Tab to enter it directly, C to compare with the
 no-skill baseline, or P to change packs. Enter opens a test. E shows Expected
 inside the test and edits the selected row on the list. A adds a row. Use Tab
@@ -286,7 +286,76 @@ IDs in actual dispatch order. Retries keep their trial ID. The judge receives
 only the authorized evidence and checks. Matching runs from separate launches
 remain historical. A successful simulation demonstrates the workflow only.
 
-### Create tests from the recorded library
+## Create tests from a skill
+
+With the [on-device build](build.md#on-device-skill-review), select a file,
+folder or pasted skill. For a fresh **Skill only** setup leave **Pack** on
+**From skill**. Choose **Create tests**, inspect the local scope, then use Tab
+and Enter to approve. Esc leaves the skill untouched. To use an existing
+benchmark, press **P** and choose a pack. Comparisons and new versions keep
+their fixed suites. The recorded author is still available on the recorded
+CLI maintenance list.
+
+Three independent, tool-free sessions of Apple's local system model read the
+same captured Markdown. They consider core work, boundaries and regressions.
+Each can suggest five decisions. The app checks the quoted text against the
+skill and consolidates repeated suggestions. If there is too little coverage,
+up to two more sessions look for gaps using the existing titles.
+
+Priority is **5 × impact + frequency + 2 × additional reviewers**. Impact
+and frequency are each 1 to 5. A group's strongest individual assessment
+sets the base, and a reviewer counts once per group. Ties use higher impact
+and then title. Grouping uses words in the titles, cited phrases and failure
+descriptions. Paraphrases can still slip through. Inspect the reasoning with
+**I** and open a test with **Enter**. Priority is independent of any
+performance score.
+
+Fresh sessions turn the highest priorities into private drafts. Each has a
+setup, assignment, expected result, three suggested checks and a plausible
+counterexample. **Unverified** means a person still needs to check whether
+the inputs support the answer. A note flags numerical values used in a check
+or expected result that do not appear in the task or setup. They might be
+derived values or invented facts. These drafts have no validated controls.
+They cannot start an evaluation, reach a grader or change a saved benchmark.
+
+The app saves each review and draft in private history. Esc stops after
+saving completed work. Reopen **Skill tests** on Main. An incomplete set
+stays incomplete rather than filling gaps with recorded examples.
+
+### Scripts
+
+The first command previews the scope. Only the explicit `--on-device`
+option authorizes model requests for the supplied skill. The default is ten
+tests and the supported range is 1 to 12. The script accepts a file, directory
+or piped Markdown with `--skill -`. Use a private destination for JSON.
+
+```sh
+mdbench discover --skill SKILL.md --tests 10
+mdbench discover --skill SKILL.md --tests 10 --on-device --json
+mdbench discover list
+mdbench discover show "$ID" --json
+mdbench discover --skill SKILL.md --after "$ID" --on-device --json
+```
+
+Use `ids.discovery` as `ID`. A follow-up reads the same skill and takes
+the earlier titles into account. It creates a separate draft and keeps the
+original intact. A changed skill needs a fresh discovery. Use **V** on an
+existing result to compare versions under a frozen benchmark instead.
+
+The JSON contains the skill fingerprint, model, instruction fingerprint,
+reviewer proposals, ranked groups and selected tests. Each test carries its
+source quote, line, priority and reviewer names. There are no tools, cloud
+calls, model credentials or paid requests. A session has a 120-second limit.
+A model refusal or context overflow can interrupt generation. There is no
+silent truncation or fallback. A rejected draft is marked and the rejected
+text is discarded. A short set returns exit 3. Restricted CI cannot dispatch.
+
+Edit [review instructions](../policies/skill-review.md),
+[drafting instructions](../policies/test-drafting.md) or
+[follow-up instructions](../policies/next-review.md) and rebuild to revise
+the prompts. These files are separate from the skill being measured.
+
+## Create tests from the recorded library
 
 The offline author selects ten distinct code tests by default. Use `--tests` for 1–13. Generation, validation and evaluation each have their own plan and grant. Run a stage only after reviewing its plan and applying its matching policy from a trusted operator directory. Each request key names a single attempt.
 
@@ -322,7 +391,7 @@ Extension takes a new total. Repair restores that slot’s recorded assignment. 
 
 Find saved draft IDs with `mdbench draft list`. After interruption inspect `mdbench request show KEY`. If the original coordinator is gone and slots remain claimed, preview `mdbench plan --reconcile-draft "$DRAFT"`. Approve the local receipt check with `mdbench run "$CHECK" --approve "$CHECK" --request inspect-1`. It cannot issue work. Then `mdbench plan --continue-draft "$DRAFT"` proposes only missing slots or pending checks.
 
-In the terminal, select a skill, open the test list and press **G** to create a saved draft. Use **E** to edit a test and **P** to propose or review checks. **V** validates pending tests. **R** opens the evaluation review once all rows are ready. **Ctrl+C** during a stage saves progress. Open the draft on Main and press **K** to continue, or **Z** to check an interrupted worker. **?** shows the remaining actions.
+In the terminal, select the CLI maintenance pack, open its list and press **G** for recorded authoring. Use **E** to edit a test and **P** to propose or review checks. **V** validates pending tests. **R** opens the evaluation review once all rows are ready. **Ctrl+C** during a stage saves progress. Open the draft on Main and press **K** to continue, or **Z** to check an interrupted worker. **?** shows the remaining actions.
 
 ## Export a saved result
 

@@ -474,3 +474,10 @@ The numbers follow the [approved examples](requirements.md#acceptance-examples) 
 - **Offline demonstration** uses clearly labeled recorded answers. It proves navigation, storage, policy and calculations. It provides no evidence that an agent used a skill or that the skill improved a result.
 - **Live evaluation** depends on verified per-stage capabilities. Show the specific missing permission, unsupported operation or unproven limit. Leave affected tasks unchecked if their checks cannot run. Never enable another provider, broader access or a host fallback to get past a blocker.
 - **Deferred** work includes managed execution of third-party benchmarks, a new proxy service, automatic discovery across personal directories, arbitrary plugins, hosted history, a marketplace and migration of the archived Go prototype. Importing a report provides no authority to execute its contents.
+
+## Follow-up requested during implementation
+
+- [x] **T67 · Generate ranked drafts from the reviewed skill** · [Verification](verification.md#t67-ranked-skill-drafts)
+  - **Needs** T43, T50 · **Req** 2.2–2.4, 3.1–3.8, 4.1, 5.4
+  - Read the reviewed file in independent, tool-free reviewer sessions. Consolidate overlapping proposals, rank the most important decisions first and use separate instructions for writing concrete tests. Save the results and provenance for inspection. Preserve explicit pack selection and frozen comparisons.
+  - **Verify** Exercise distinct skills, overlap, ranking, cancellation, repeat viewing, unavailable models and isolation from scoring. Test the local adapter separately from deterministic checks. No cloud provider, credentials or execution of generated text.
