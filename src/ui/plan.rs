@@ -41,7 +41,7 @@ fn disclosure(r: &Review, scope: &Consent) -> String {
     let policy = scope.scope();
     let c = &r.candidate;
     let mut text = format!(
-        "New approval for this exact plan\nLocal simulation only · $0\nNo network or external model\n\n{} · {}\n{} tests × {} conditions × {} trials\n{} trials total\n{} execution and {} judge attempts max\n\nRecipients  {}\nData  Public tasks and starter files\n",
+        "Approval for this exact plan\nLocal simulation only · $0\nNo network or external model\n\n{} · {}\n{} tests × {} conditions × {} trials\n{} trials total\n{} execution and {} judge attempts max\n\nRecipients  {}\nData  Public tasks and starter files\n",
         c.source().name,
         c.source().release,
         c.members().len(),
@@ -64,7 +64,7 @@ fn disclosure(r: &Review, scope: &Consent) -> String {
     if !r.retirements.is_empty() {
         text.push_str("Warning  Includes retired cases.\n");
     }
-    write!(text,"\n{}\n\nVerifier  {:?}\nScoring  {:?}\nPrivate local history\nExpires in one hour at Unix time {}\nPlan  {}",settings(&r.settings),r.capabilities.verifier,c.policy(),policy.expires,policy.plan).unwrap();
+    write!(text,"\n{}\n\nVerifier  {:?}\nScoring  {:?}\nPrivate local history\nExpires at Unix time {}\nPlan  {}",settings(&r.settings),r.capabilities.verifier,c.policy(),policy.expires,policy.plan).unwrap();
     text
 }
 
@@ -91,6 +91,10 @@ impl Approval {
         })
     }
 
+    pub fn summary(&self, db: &Store) -> Result<String> {
+        Ok(disclosure(&db.review(self.plan)?, &self.consent))
+    }
+
     pub fn covered(&self) -> bool {
         self.consent.existing().is_some()
     }
@@ -103,6 +107,7 @@ impl Approval {
             plan: self.plan,
             grant,
             key,
+            resume: None,
         })
     }
 }
@@ -111,25 +116,31 @@ pub(super) struct Approved {
     pub plan: Digest,
     pub grant: ActivityId,
     pub key: String,
+    pub resume: Option<(ActivityId, Digest)>,
 }
 
 impl Approved {
     pub fn perform(&self, stop: &AtomicBool) -> Result<Receipt> {
         let mut store = cli::history()?;
-        store.launch_until(
-            &Launch {
-                plan: self.plan,
-                approval: self.plan,
-                grant: self.grant,
-                key: &self.key,
-            },
-            stop,
-        )
+        let mut launch = Launch {
+            plan: self.plan,
+            approval: self.plan,
+            grant: self.grant,
+            key: &self.key,
+        };
+        if let Some((run, approval)) = self.resume {
+            launch.approval = approval;
+            store.continue_run(run, &launch, stop)
+        } else {
+            store.launch_until(&launch, stop)
+        }
     }
 }
 
 /// Keep ownership through native shutdown, including signal exit and unwinding.
 pub(super) struct Active {
+    pub key: String,
+    pub resume: Option<ActivityId>,
     pub stop: std::sync::Arc<AtomicBool>,
     task: Option<std::thread::JoinHandle<Result<Receipt>>>,
 }
@@ -138,12 +149,16 @@ impl Active {
     pub fn start(work: Approved) -> Result<Self> {
         let stop = std::sync::Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
+        let key = work.key.clone();
+        let resume = work.resume.map(|(run, _)| run);
         let task = std::thread::Builder::new()
             .name("mdbench-launch".into())
             .spawn(move || work.perform(&flag))
             .map_err(|_| Problem::failed("Could not start local worker."))?;
         Ok(Self {
             stop,
+            key,
+            resume,
             task: Some(task),
         })
     }

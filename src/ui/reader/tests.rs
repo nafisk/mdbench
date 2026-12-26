@@ -208,3 +208,54 @@ fn native_metrics_preserve_units_and_keep_controls_outside_supplied_text() {
     app.press("enter");
     assert!(app.text().contains("no data"));
 }
+
+#[test]
+fn saved_answer_and_attempts_are_available_before_grading_and_refresh_keeps_focus() {
+    use KeyCode::*;
+    use mdbench::{
+        evidence::{Kind, View},
+        run::AttemptView,
+    };
+    let mut r = Reader::new(card());
+    let Card::Run(v, _) = &mut r.card else {
+        unreachable!()
+    };
+    let id = v.run.id;
+    v.cases[1].trials[0].attempts.push(AttemptView {
+        job: ActivityId::new().unwrap(),
+        state: "recorded".into(),
+        answer_saved: true,
+        outcome: None,
+        output: Some(View {
+            id: Digest::document(b"answer"),
+            kind: Kind::Answer,
+            state: State::Complete,
+            excerpt: false,
+            text: Some("Delivered text".into()),
+        }),
+    });
+    for k in [Down, Enter, Char('r')] {
+        r.key(k, 16);
+    }
+    assert!(r.tab == Some(super::Tab::Test));
+    r.key(Char('o'), 16);
+    assert_eq!(r.overlay.as_ref().unwrap().body, "Delivered text");
+    for k in [Escape, Char('a')] {
+        r.key(k, 16);
+    }
+    assert!(r.overlay.as_ref().unwrap().body.contains("Answer saved"));
+    for k in [Escape, Char('e'), Down, Down] {
+        r.key(k, 16);
+    }
+    let old = (r.row, r.trial, r.offset);
+    let Card::Run(mut updated, _) = card() else {
+        unreachable!()
+    };
+    updated.run.id = id;
+    updated.cases[1].trials[0].score = Some(9);
+    r.refresh(updated);
+    assert_eq!((r.row, r.trial, r.offset), old);
+    assert!(r.tab == Some(super::Tab::Expected));
+    r.key(Char('r'), 16);
+    assert!(r.tab == Some(super::Tab::Result));
+}
