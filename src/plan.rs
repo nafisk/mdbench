@@ -331,6 +331,7 @@ pub fn prepare(
     if pack.revision() != draft.source().revision {
         return Err(Block::ChangedSource);
     }
+    crate::runtime::oci::check(options.capabilities.verifier)?;
     let setup = draft.setup();
     let conditions = conditions(setup.conditions, skill, &options.capabilities)?;
     let repetitions = setup.trials.get();

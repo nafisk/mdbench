@@ -1,5 +1,6 @@
 //! The offline adapter receives one owned input projection. Its answer is inert text.
 pub mod codex;
+pub(crate) mod oci;
 use crate::{
     evidence::{self, Artifact, Kind, Scope, State},
     identity::{ActivityId, Digest},
