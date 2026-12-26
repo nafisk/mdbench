@@ -16,7 +16,7 @@
     "structural": {"space":true,"example":false}
   },
   "unicode-labels": {
-    "examples": {"wide":"界","latin":"Ax","zero":"","short":"","fit":"界A","accent":"e","leading":"́","gap":"a","double":"a","full":"Ａ","same":"é","decomposed":"e"},
+    "examples": {"wide":"界","latin":"Ax","zero":"","short":"","fit":"界A","accent":"e","leading":"́","gap":"a","double":"a","full":"Ａ","same":"é","decomposed":"é"},
     "structural": {"stream":true,"example":false}
   },
   "stream-resume": {

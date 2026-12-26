@@ -124,6 +124,15 @@ impl Store {
             Condition::WithoutSkill => BTreeMap::new(),
         };
         let inputs = self.pinned_case(revision, &request.case, local)?;
+        let verified = self.pinned_pack(revision, local)?;
+        let public = verified.public_files(&request.case).ok_or(Error::Stale)?;
+        if inputs.len() != public.len()
+            || public
+                .iter()
+                .any(|(path, value)| inputs.get(*path).map(String::as_str) != Some(*value))
+        {
+            return Err(Error::Stale);
+        }
         Ok(Context {
             simulated: true,
             case: request.case.clone(),
@@ -148,6 +157,36 @@ impl Store {
         answers: &str,
         observations: &str,
     ) -> Result<Outcome> {
+        let result = self.try_play(request, scope, answers, observations);
+        if result.is_err() {
+            // Only the original owner can release an attempt that provably never crossed handoff.
+            let tx = self.write()?;
+            tx.execute(
+                "UPDATE stage_attempts SET state='released',charged=0
+                WHERE id=?1 AND owner=?2 AND request_key=?3 AND run_id=?4 AND grant_id=?5
+                  AND case_id=?6 AND repetition=?7 AND stage='execution' AND state='reserved'",
+                params![
+                    scope.job.to_string(),
+                    request.owner.to_string(),
+                    request.key.to_string(),
+                    request.run.to_string(),
+                    request.grant.to_string(),
+                    request.case,
+                    request.repetition as i64
+                ],
+            )?;
+            tx.commit()?;
+        }
+        result
+    }
+
+    fn try_play(
+        &mut self,
+        request: &Request,
+        scope: Scope,
+        answers: &str,
+        observations: &str,
+    ) -> Result<Outcome> {
         let tx = self.immediate()?;
         let review = self.authorize_stage(request, None, ledger::now()?)?;
         let candidate = &review.candidate;
@@ -155,6 +194,7 @@ impl Store {
         let stage = &review.settings.execution;
         if request.phase != Phase::Execution
             || !candidate.simulated()
+            || candidate.label() == crate::draft::Label::Modified
             || revision != bundled_revision()
             || stage.recipient != "local"
             || stage.agent != "recorded-v1"
@@ -171,6 +211,19 @@ impl Store {
         let limit =
             usize::try_from(stage.resources.output_bytes).map_err(|_| Error::Unsupported)?;
         let job = scope.job.to_string();
+        let trial = scope.trial.to_string();
+        let run = request.run.to_string();
+        let repetition = i64::try_from(request.repetition).map_err(|_| Error::Stale)?;
+        tx.execute(
+            "INSERT INTO trial_bindings VALUES(?1,?2,?3,?4) ON CONFLICT DO NOTHING",
+            params![trial, run, request.case, repetition],
+        )?;
+        let bound:bool=tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM trial_bindings WHERE trial=?1 AND run_id=?2 AND case_id=?3 AND repetition=?4)",
+            params![trial,run,request.case,repetition],|r|r.get(0))?;
+        if !bound {
+            return Err(Error::Stale);
+        }
         let changed = tx.execute(
             "UPDATE stage_attempts SET state='sent'
              WHERE id=?1 AND owner=?2 AND request_key=?3 AND grant_id=?4 AND run_id=?5

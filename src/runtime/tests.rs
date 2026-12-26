@@ -210,7 +210,7 @@ fn all_recordings_have_declared_assertions_and_pinned_inputs() {
     );
     assert_eq!(
         Digest::document(OBSERVATIONS.as_bytes()).to_string(),
-        "a4bb1cbdda5a21e104a716e48aa29bd3a5b6c55a4e88d050afd14996d5ebd57d"
+        "ae3f96685e337b2a5aab01927d87a345201f21e69660f41bdadfbba4128717e3"
     );
 }
 
@@ -246,6 +246,151 @@ fn the_answer_is_durable_before_grading() {
         reopened
             .db
             .query_row("SELECT count(*) FROM trial_grades", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn locked_improvements_do_not_require_observations() {
+    let f = Fixture::new();
+    let pack = f.db.pinned_pack(bundled_revision(), None).unwrap();
+    let mut obs: Value = serde_json::from_str(OBSERVATIONS).unwrap();
+    for (case, score) in [("unicode-labels", Some(6)), ("export-flags", None)] {
+        obs[case]["structural"] = json!({});
+        let values = fixture(&obs.to_string(), case).unwrap();
+        let grade = assess(&pack, case, &values).ok();
+        assert_eq!(grade.as_ref().map(|g| g.score), score);
+        if let Some(grade) = grade {
+            let missed: Vec<_> = grade
+                .checks
+                .iter()
+                .filter(|c| c.points == 0 && !c.locked)
+                .map(|c| c.check.as_str())
+                .collect();
+            assert_eq!(missed, ["marks"]);
+        }
+    }
+}
+
+#[test]
+fn authority_loss_releases_only_a_proven_unsent_reservation() {
+    let mut f = Fixture::new();
+    let scope = f.reserve();
+    let other = Request {
+        owner: id(),
+        ..f.request.clone()
+    };
+    assert!(f.db.recorded_trial(&other, scope.job, scope.trial).is_err());
+    let state = |db: &Store| {
+        db.db
+            .query_row(
+                "SELECT state FROM stage_attempts WHERE id=?1",
+                [scope.job.to_string()],
+                |r| r.get::<_, String>(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(state(&f.db), "reserved");
+    f.db.db
+        .execute("UPDATE stage_grants SET revoked=1", [])
+        .unwrap();
+    assert!(
+        f.db.recorded_trial(&f.request, scope.job, scope.trial)
+            .is_err()
+    );
+    assert_eq!(state(&f.db), "released");
+    assert_eq!(
+        f.db.db
+            .query_row("SELECT count(*) FROM trial_outputs", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn a_trial_cannot_move_to_another_case() {
+    let mut f = Fixture::new();
+    let scope = f.reserve();
+    f.db.recorded_trial(&f.request, scope.job, scope.trial)
+        .unwrap();
+    f.request.case = "conflicting-rows".into();
+    let next = f.reserve();
+    assert_eq!(
+        f.db.recorded_trial(&f.request, next.job, scope.trial),
+        Err(Error::Stale)
+    );
+    assert_eq!(
+        f.db.db
+            .query_row("SELECT count(*) FROM trial_outputs", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn indexed_inputs_must_match_the_verified_manifest() {
+    for query in [
+        "INSERT INTO case_assets SELECT revision,'export-flags',path FROM pack_files WHERE path='conflicting-rows/task.md'",
+        "DELETE FROM case_assets WHERE path='export-flags/task.md'",
+    ] {
+        let mut f = Fixture::new();
+        let scope = f.reserve();
+        f.db.db.execute(query, []).unwrap();
+        assert_eq!(
+            f.db.recorded_trial(&f.request, scope.job, scope.trial),
+            Err(Error::Stale)
+        );
+    }
+}
+
+#[test]
+fn a_validated_edit_cannot_reuse_a_bundled_answer() {
+    let mut f = Fixture::new();
+    let review = f.db.review(f.request.plan).unwrap();
+    let pack = f.db.pinned_pack(bundled_revision(), None).unwrap();
+    let mut draft = f.db.draft(review.draft, None).unwrap();
+    draft
+        .edit(
+            "export-flags",
+            crate::draft::Custom {
+                assignment: "Changed task".into(),
+                setup: "Changed setup".into(),
+                expected: None,
+                checks: vec!["a".into(), "b".into(), "c".into(), "d".into()],
+                improvements: vec!["e".into(), "f".into()],
+            },
+        )
+        .unwrap();
+    let skill = Skill::Reviewed(Snapshot::paste(&b"reviewed"[..]).unwrap());
+    let mut preview = Preview::default();
+    let Err(crate::plan::Block::MissingValidation { subject, .. }) =
+        crate::plan::prepare(&draft, &pack, &skill, &preview)
+    else {
+        panic!("validation missing")
+    };
+    preview
+        .validations
+        .insert(subject, Digest::text("validation"));
+    let pin =
+        f.db.save_plan(id(), &draft, &pack, &skill, &preview, Settings::default())
+            .unwrap();
+    f.request.plan = pin;
+    f.request.approval = pin;
+    f.db.db
+        .execute("UPDATE stage_grants SET plan=?1", [pin.to_string()])
+        .unwrap();
+    let scope = f.reserve();
+    assert_eq!(
+        f.db.recorded_trial(&f.request, scope.job, scope.trial),
+        Err(Error::Unsupported)
+    );
+    assert_eq!(
+        f.db.db
+            .query_row("SELECT count(*) FROM trial_outputs", [], |r| r
                 .get::<_, i64>(0))
             .unwrap(),
         0

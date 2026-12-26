@@ -193,4 +193,9 @@ history:
     date: 2026-12-26
     status: verified
     evidence: "verification.md#t22"
+  - phase: implementation_review
+    task: T22
+    date: 2026-12-26
+    status: verified
+    evidence: "verification.md#t22-follow-up"
 updated: 2026-12-26

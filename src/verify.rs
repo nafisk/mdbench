@@ -34,12 +34,12 @@ pub struct Grade {
 
 pub(crate) fn recorded(case: &Case, recording: &Recording, obs: &Observations) -> Option<Grade> {
     if obs.examples.len() != recording.examples.len()
-        || obs.structural.len()
-            != case
+        || obs.structural.keys().any(|key| {
+            !case
                 .checks
                 .iter()
-                .filter(|c| c.kind == CheckKind::Structural)
-                .count()
+                .any(|c| c.kind == CheckKind::Structural && c.id == *key)
+        })
     {
         return None;
     }
@@ -60,10 +60,13 @@ pub(crate) fn recorded(case: &Case, recording: &Recording, obs: &Observations) -
                 }
                 (matched, count)
             }
-            CheckKind::Structural => (usize::from(*obs.structural.get(&check.id)?), 1),
+            CheckKind::Structural => match obs.structural.get(&check.id) {
+                Some(met) => (usize::from(*met), 1),
+                None => (0, 0),
+            },
             CheckKind::Judged | CheckKind::Combined => return None,
         };
-        let finding = binary(Some(matched == examined));
+        let finding = binary((examined > 0).then_some(matched == examined));
         if check.improvement {
             improvements.push(finding);
         } else {
