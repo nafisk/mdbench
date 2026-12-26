@@ -251,9 +251,50 @@ removal for each case.
 A successful diagnostic **reproduces the observed limitations**. It does
 not enable a provider. See [T65 results](../specs/rust-foundation/verification.md#t65-local-mock)
 for the seven cases. The client can emit a final message even when model or
-schema checks should fail. The separate [Rust contract](#provider-contract)
-rejects such evidence when supplied. There is no live connection between
-that contract and the client.
+schema checks should fail. Run the unguarded diagnostic first to check
+that the client still exhibits the same behavior.
+
+## Guarded loopback transport
+
+The [Rust transport](../src/runtime/codex/transport.rs) accepts a single
+zero-cost execution attempt for the pinned synthetic model. The ordinary
+CLI has no route to this channel. The [operator test](../tests/codex_transport.rs)
+connects the packaged client through a disposable [HTTP gateway](../tests/codex_guarded.py)
+to a second mock listener. Both bind only to 127.0.0.1 and use separate
+random dummy credentials. The sandbox must allow the gateway port and
+deny the upstream port.
+
+On the approved test Mac, set `CODEX_NATIVE_BINARY` to the same reviewed
+executable as above and select Python 3.11 or newer.
+
+```sh
+MDBENCH_TEST_CODEX="$CODEX_NATIVE_BINARY" \
+MDBENCH_TEST_PYTHON="$(command -v python3)" \
+cargo test --locked --offline --no-default-features --test codex_transport \
+  -- --ignored --exact guarded_packaged_client --nocapture
+```
+
+1. Rust checks the exact assignment, common and conditional instructions,
+   model and schema against the review. It checks hashes of the packaged
+   client's tool list, skill catalog, permissions and environment after
+   replacing only the launcher's private root and UTC date. A changed
+   client or catalog requires a fresh review.
+2. The approved request is rebuilt from the review. Only the intended
+   messages and fixed response settings go upstream. It has no tools,
+   storage, prior context or streaming and allows at most 128 output
+   tokens. The gateway sends at most one POST to the fixed path with
+   redirects and retries disabled.
+3. Rust checks the active scope before dispatch, after the reply and before
+   release. It rejects non-200 status, incomplete or ambiguous output,
+   tool calls, model mismatch, missing or inconsistent usage, excess
+   output and schema violations. Only the verified receipt supplies
+   the answer and usage for the client's event stream.
+
+The [guarded results](../specs/rust-foundation/verification.md#t65-guarded-loopback)
+cover the mock protocol. Client JSON is limited to 256 KiB and upstream
+response JSON to 64 KiB. The transport checks the time allowance at
+handoffs. Revocation during the bounded HTTP call discards the result.
+It cannot recall a request that already reached the mock.
 
 ## Live provider qualification remains open
 
@@ -262,14 +303,13 @@ profile as preview only. It cannot obtain a grant, reserve a provider call
 or launch even if a grant row already exists. Only pinned recorded profiles
 can be approved. The nonzero amounts in ledger tests are synthetic.
 
-The tested client still advertised a tool and followed a redirect
-within the mock. Before any live qualification, the trusted transport
-must enforce the reviewed destination and per-attempt ceiling, reject
-redirects and verify the resolved model and final schema. The launcher
-must exclude ambient skills and tools. The macOS diagnostic does not
-establish those guarantees for a Linux deployment. Real provider and
-credential use require separate authorization. A bounded real pair
-requires another approval after those checks. No live pair has run.
+The raw client still advertises a tool and follows a redirect. The
+operator transport contains these behaviors in the macOS rehearsal.
+The mock has no real billing, provider identity, durable reservation
+or production cancellation channel. Its token counts cannot establish
+a monetary ceiling. The Linux checks covered offline patch controls only.
+Real credentials, provider access and a subsequent bounded real pair
+require separate authorization. No live pair has run.
 
 ## Restricted process rehearsal
 

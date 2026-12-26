@@ -431,7 +431,7 @@ Design §§6, 8–9. No live profile is selectable until its own evidence is com
   - Supply one input per check to isolated candidate code, keeping private answers and the grading decision outside. Reuse this path for controls and regrades. Permit measured patch results only after actual isolated verification.
   - **Verify** For every built-in case verify the starter misses the target, two distinct correct patches satisfy it and two plausible mistakes fail differently. Run hidden variations including conflicting winners. Verify a missing environment blocks regrade. Run all nine or more mapped inputs for every case on the qualified host.
 
-- [ ] **T65 · Qualify the live profile only with explicit permission** · [Local mock tested, live qualification blocked](verification.md#t65-local-mock) · [Initial checks](verification.md#t65)
+- [ ] **T65 · Qualify the live profile only with explicit permission** · [Guarded mock verified, live qualification blocked](verification.md#t65-guarded-loopback) · [Raw client](verification.md#t65-local-mock) · [Initial checks](verification.md#t65)
   - **Needs** T60, T62, T64 · **Req** 4.2, 4.7, 5.1, 5.2, 5.8, 7.3
   - **Files** `src/runtime/codex.rs`, `docs/verification.md`
   - After separate approval for the runtime, credentials and provider access, test the packaged client and approved transport against instrumented endpoints. Prove enforcement of the offline contract. Keep credentials away from candidates.
