@@ -1,5 +1,6 @@
 //! Headless operations keep terminal initialization and execution out of local review.
 mod manage;
+mod runs;
 use crate::{
     draft::{self, Conditions, Draft, Setup},
     identity::{ActivityId, Digest},
@@ -24,6 +25,10 @@ pub const HELP: &str = "mdbench [SKILL.md | DIRECTORY]
 mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
 mdbench review PLAN_ID [--json]
+mdbench run PLAN_ID --approve PLAN_ID --grant GRANT_ID --request KEY
+mdbench list
+mdbench show RUN [--case N [--trial N]]
+mdbench request show KEY
 mdbench pack add|update DIRECTORY | list | remove SOURCE
 mdbench pack retire|quarantine --file NOTICE_JSON
 mdbench grant template PLAN_ID --json
@@ -459,6 +464,10 @@ pub fn run(args: &[OsString]) -> Result<Report> {
             true,
             Some(&manage::directory(path)?),
         ),
+        ["run", args @ ..] => runs::run(args),
+        ["show", args @ ..] => runs::show(args),
+        ["list"] => runs::list(),
+        ["request", "show", key] => runs::request(key),
         ["pack", args @ ..] => manage::registry(args),
         ["grant", args @ ..] => manage::grants(args),
         ["draft", args @ ..] => manage::drafts(args),

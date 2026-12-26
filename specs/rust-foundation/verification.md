@@ -358,3 +358,17 @@ Rejected misplaced JSON switches before mutations, preserved JSON stdout on diag
 - `cargo test --locked --no-default-features`
 - `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
 - `cargo test --offline --locked --test manage --test headless --test grants`
+
+## T24
+
+Complete the first saved run · 2026-12-26 · Criteria 2.6, 4.1, 4.6, 4.8, 5.1, 5.10, 6.1, 7.1, 7.5, 7.6
+
+Connected run, list, show and request lookup. Freeze saves conditions, slots and history in a single transaction. All 110 tests passed. A ten-case simulated run produced full coverage with an average of 8.2/10. Verified concurrent duplicate request IDs, edits before and after freezing, preserved ungraded answers, stale approval denial, history after registration removal, and the five exit statuses.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test offline -- --nocapture`
+- `cargo test --locked --offline --test admission`
+
+**Limitations** This release runs sequentially against synthetic fixtures. The interrupted and partial replay statuses were seeded in the test database. Live cancellation follows in T27. The offline average cannot measure the skill.

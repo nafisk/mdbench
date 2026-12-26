@@ -65,3 +65,19 @@ mdbench grant revoke "$GRANT_ID" --json
 ```
 
 The template binds the full plan, reviewed root fingerprints, user ID and local history partition. The current profile permits local execution with a zero spending ceiling and no judge. Replacing the database with a copy, changing account or moving to another host invalidates that partition. Revocation releases reservations that have yet to reach handoff. Grant provisioning and execution in detected CI environments are disabled. The local policy assumes an operator-controlled account and storage. Keep untrusted processes out of that account.
+
+## Save and inspect a simulated run
+
+```sh
+mdbench run "$PLAN_ID" --approve "$PLAN_ID" --grant "$GRANT_ID" --request example-1 --json
+mdbench request show example-1 --json
+mdbench list
+mdbench show 1
+mdbench show 1 --case 02 --trial 1 --json
+```
+
+Use a fresh request key for new work. Keep the key for recovery. The same key and inputs return the same run IDs and recorded status. Changing the inputs under an existing key fails. Looking up a request or inspecting a run starts no trials. The sample number 1 stands for a local history number. A full run ID works too.
+
+The current simulation uses predetermined sample patches and synthetic verifier results. The output exercises the analysis and storage path. It cannot tell you whether a skill helped. Comparisons create a run for each condition with a common suite. A launch freezes all conditions and slots together. Later draft edits affect future launches.
+
+The summary reports scores in review order, the average of scored test averages, and coverage. A dash indicates an unavailable score. Use the focused trial view to inspect permitted output, attempts and check findings. The displayed output is untrusted text. A saved answer can remain available even if grading failed.

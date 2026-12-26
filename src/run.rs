@@ -1,0 +1,320 @@
+//! One deliberate approval freezes every condition and trial before the first reservation.
+mod inspect;
+use crate::{
+    identity::{ActivityId, Digest},
+    input,
+    plan::Condition,
+    policy::ledger::{self, Phase, Request},
+    report::{Problem, Result, Status},
+    runtime,
+    store::{self, Record, Run, Store},
+};
+pub use inspect::{AttemptView, RunView, TestView, TrialView};
+use rusqlite::{OptionalExtension, params};
+use serde::Serialize;
+
+impl From<rusqlite::Error> for Problem {
+    fn from(e: rusqlite::Error) -> Self {
+        store::Error::from(e).into()
+    }
+}
+impl From<ledger::Error> for Problem {
+    fn from(e: ledger::Error) -> Self {
+        match e {
+            ledger::Error::Store(e) => e.into(),
+            ledger::Error::Review(e) => e.into(),
+            ledger::Error::Bound(limit) => Problem::invalid(
+                "limit",
+                format!("Increase available {limit} or lower concurrency."),
+            ),
+            ledger::Error::UnknownTariff => {
+                Problem::invalid("cost", "Choose a stage with a known maximum charge.")
+            }
+            ledger::Error::Claimed => {
+                Problem::invalid("claimed", "Inspect the existing attempt before continuing.")
+            }
+            _ => Problem::invalid(
+                "authority",
+                "Check the approved plan, grant, expiry and stage limits.",
+            ),
+        }
+    }
+}
+fn activity() -> Result<ActivityId> {
+    ActivityId::new().map_err(|_| Problem::failed("Could not allocate an ID."))
+}
+fn principal() -> i64 {
+    i64::from(rustix::process::geteuid().as_raw())
+}
+fn request_id(key: &str) -> Result<Digest> {
+    if key.is_empty()
+        || key.len() > 128
+        || !key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+    {
+        return Err(Problem::invalid(
+            "request",
+            "Supply a short, unique alphanumeric request ID.",
+        ));
+    }
+    input::check_text(key)?;
+    Ok(Digest::list(&[
+        Digest::text("request/v1"),
+        Digest::integer(principal().into()),
+        Digest::text(key),
+    ]))
+}
+
+#[derive(Serialize)]
+pub struct Launch<'a> {
+    pub plan: Digest,
+    pub approval: Digest,
+    pub grant: ActivityId,
+    pub key: &'a str,
+}
+
+#[derive(Serialize)]
+pub struct Receipt {
+    pub request: Digest,
+    pub plan: Digest,
+    pub runs: Vec<ActivityId>,
+    pub status: String,
+    pub reason: Option<String>,
+}
+impl Receipt {
+    pub fn exit(&self) -> Status {
+        match self.status.as_str() {
+            "complete" => Status::Complete,
+            "active" | "partial" => Status::Partial,
+            "invalid" => Status::Invalid,
+            "cancelled" => Status::Cancelled,
+            _ => Status::Failed,
+        }
+    }
+}
+
+struct Work {
+    request: Request,
+    trial: ActivityId,
+}
+
+impl Store {
+    pub fn lookup(&self, key: &str) -> Result<Receipt> {
+        self.receipt(request_id(key)?)
+    }
+
+    fn receipt(&self, key: Digest) -> Result<Receipt> {
+        let (plan, status, reason): (String, String, Option<String>) = self.db.query_row(
+            "SELECT plan,status,reason FROM requests WHERE id=?1 AND principal=?2",
+            params![key.to_string(), principal()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        if let Some(s) = &reason {
+            input::check_text(s)?;
+        }
+        let mut stmt = self
+            .db
+            .prepare("SELECT run_id FROM launch_runs WHERE request_id=?1 ORDER BY position")?;
+        let runs = stmt
+            .query_map([key.to_string()], |r| r.get::<_, String>(0))?
+            .map(|r| r?.parse().map_err(|_| store::Error::Corrupt))
+            .collect::<store::Result<Vec<_>>>()?;
+        Ok(Receipt {
+            request: key,
+            plan: plan.parse().map_err(|_| store::Error::Corrupt)?,
+            runs,
+            status,
+            reason,
+        })
+    }
+
+    fn freeze(&self, launch: &Launch<'_>, key: Digest) -> Result<Option<Vec<Work>>> {
+        let payload = Digest::document(store::encode(&("run/v1", launch))?.as_bytes()).to_string();
+        let key = key.to_string();
+        let tx = self.immediate()?;
+        let existing: Option<String> = tx
+            .query_row(
+                "SELECT payload FROM requests WHERE id=?1 AND principal=?2",
+                params![key, principal()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(prior) = existing {
+            if prior != payload {
+                return Err(Problem::invalid(
+                    "conflict",
+                    "Request ID already used with different inputs.",
+                ));
+            }
+            return Ok(None);
+        }
+        let plan = launch.plan.to_string();
+        let active: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM requests WHERE plan=?1 AND status='active')",
+            [&plan],
+            |r| r.get(0),
+        )?;
+        if active {
+            return Err(Problem::invalid(
+                "active",
+                "Look up the active request for this plan.",
+            ));
+        }
+        let review = self.review(launch.plan)?;
+        let candidate = &review.candidate;
+        if !runtime::supports(&review) {
+            return Err(Problem::invalid(
+                "profile",
+                "Use the pinned offline simulation profile.",
+            ));
+        }
+        let mut available = review.settings.aggregate.clone();
+        available.consume(&review.settings.execution.resources)?;
+        // Each slot requires at least an ID, a run reference and a request reference.
+        if candidate.slots() as u128 * 128 > u128::from(available.storage_bytes) {
+            return Err(Problem::invalid(
+                "storage",
+                "Reduce trials or increase the aggregate storage limit.",
+            ));
+        }
+        let started = ledger::now()?;
+        let owner = activity()?;
+        let first = activity()?;
+        let template = Request {
+            plan: launch.plan,
+            approval: launch.approval,
+            grant: launch.grant,
+            owner,
+            run: first,
+            condition: 0,
+            case: candidate
+                .members()
+                .first()
+                .ok_or(store::Error::Corrupt)?
+                .id
+                .clone(),
+            repetition: 1,
+            phase: Phase::Execution,
+            key: activity()?,
+        };
+        self.authorize_stage(&template, None, started)?;
+        tx.execute(
+            "INSERT INTO requests VALUES(?1,?2,?3,?4,?5,?6,?7,'active',NULL)",
+            params![
+                key,
+                principal(),
+                payload,
+                plan,
+                launch.grant.to_string(),
+                owner.to_string(),
+                started
+            ],
+        )?;
+        let mut runs = vec![];
+        for (i, condition) in candidate.conditions().iter().enumerate() {
+            let id = if i == 0 { first } else { activity()? };
+            let run = Run {
+                id,
+                parent: None,
+                started,
+                title: candidate.source().name.clone(),
+                version: candidate.source().release.clone(),
+                suite: candidate.suite(),
+                skill: match condition {
+                    Condition::Skill(id) => Some(*id),
+                    Condition::WithoutSkill => None,
+                },
+                settings: Digest::document(store::encode(&review.settings)?.as_bytes()),
+                trials: candidate.members().len() * candidate.repetitions(),
+                simulated: true,
+            };
+            Self::insert_record(&tx, &Record::new(run, vec![]))?;
+            tx.execute(
+                "INSERT INTO run_bindings VALUES(?1,?2,?3)",
+                params![id.to_string(), plan, i as i64],
+            )?;
+            tx.execute(
+                "INSERT INTO launch_runs VALUES(?1,?2,?3)",
+                params![id.to_string(), key, i as i64],
+            )?;
+            runs.push(id);
+        }
+        let mut work = vec![];
+        for repetition in 1..=candidate.repetitions() {
+            for (index, member) in candidate.members().iter().enumerate() {
+                // Alternate the leading condition without changing the review order.
+                for offset in 0..runs.len() {
+                    let condition = (index + repetition - 1 + offset) % runs.len();
+                    let run = runs[condition];
+                    let trial = activity()?;
+                    let request = Request {
+                        run,
+                        condition,
+                        case: member.id.clone(),
+                        repetition,
+                        key: activity()?,
+                        ..template.clone()
+                    };
+                    tx.execute(
+                        "INSERT INTO trial_bindings VALUES(?1,?2,?3,?4)",
+                        params![
+                            trial.to_string(),
+                            run.to_string(),
+                            member.id,
+                            repetition as i64
+                        ],
+                    )?;
+                    tx.execute(
+                        "INSERT INTO launch_slots VALUES(?1,?2,?3)",
+                        params![trial.to_string(), key, work.len() as i64],
+                    )?;
+                    work.push(Work { request, trial });
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(Some(work))
+    }
+
+    pub fn launch(&mut self, launch: &Launch<'_>) -> Result<Receipt> {
+        let key = request_id(launch.key)?;
+        let Some(work) = self.freeze(launch, key)? else {
+            return self.receipt(key);
+        };
+        let mut scored = 0;
+        let planned = work.len();
+        let mut reason = None;
+        for item in work {
+            let reservation = match self.reserve(&item.request, None) {
+                Ok(r) => r,
+                Err(e) => {
+                    reason = Some(Problem::from(e).message);
+                    break;
+                }
+            };
+            match self.recorded_trial(&item.request, reservation.id, item.trial) {
+                Ok(out) if out.grade.is_some() => scored += 1,
+                Ok(_) => reason = Some("Some required evidence was unavailable.".into()),
+                Err(_) => {
+                    reason = Some("A trial stopped before grading completed.".into());
+                    break;
+                }
+            }
+        }
+        let status = if scored == planned {
+            "complete"
+        } else if scored > 0 {
+            "partial"
+        } else {
+            "failed"
+        };
+        let tx = self.write()?;
+        tx.execute(
+            "UPDATE requests SET status=?1,reason=?2 WHERE id=?3 AND status='active'",
+            params![status, reason, key.to_string()],
+        )?;
+        tx.commit()?;
+        self.receipt(key)
+    }
+}

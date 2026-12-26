@@ -285,3 +285,28 @@ fn a_confirmed_judge_charge_limits_execution_in_the_same_plan() {
     );
     assert_eq!(db.charges(request.plan).unwrap().confirmed, 2);
 }
+
+#[test]
+fn an_edit_invalidates_new_runs_but_does_not_change_a_frozen_one() {
+    let (home, first) = setup(|_| {});
+    let mut db = store(&home);
+    let review = db.review(first.plan).unwrap();
+    db.reserve(&first, None).unwrap();
+    db.edit_draft(review.draft, 1, mdbench::draft::Edit::Remove(2))
+        .unwrap();
+    let next = Request {
+        case: "conflicting-rows".into(),
+        key: id(),
+        ..first
+    };
+    assert!(db.reserve(&next, None).is_ok());
+    let fresh = Request {
+        run: id(),
+        key: id(),
+        ..next
+    };
+    assert!(matches!(
+        db.reserve(&fresh, None),
+        Err(Error::Review(mdbench::plan::review::Error::Stale))
+    ));
+}

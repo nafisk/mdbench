@@ -198,7 +198,11 @@ impl Store {
         time: i64,
     ) -> Result<Review> {
         let scope = self.authority(request)?;
-        let review = self.check_review_at(request.plan, request.approval, &scope, time, local)?;
+        let frozen:bool=self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM run_bindings WHERE run_id=?1 AND plan=?2 AND condition=?3)",
+            params![request.run.to_string(),request.plan.to_string(),request.condition as i64],|r|r.get(0))?;
+        let review =
+            self.check_revision(request.plan, request.approval, &scope, time, local, frozen)?;
         let c = &review.candidate;
         if request.condition >= c.conditions().len()
             || !(1..=c.repetitions()).contains(&request.repetition)
