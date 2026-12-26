@@ -133,7 +133,7 @@ impl Charges {
 }
 
 impl Store {
-    fn authority(&self, request: &Request) -> Result<Scope> {
+    pub(crate) fn authority(&self, request: &Request) -> Result<Scope> {
         if super::grant::untrusted_job() {
             return Err(Error::Permission(Denial::InvalidScope));
         }
@@ -200,6 +200,7 @@ impl Store {
         local: Option<&Root>,
         time: i64,
     ) -> Result<Review> {
+        self.check_owner(request)?;
         let scope = self.authority(request)?;
         let frozen:bool=self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM run_bindings WHERE run_id=?1 AND plan=?2 AND condition=?3)",

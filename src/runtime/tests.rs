@@ -15,13 +15,13 @@ fn id() -> ActivityId {
     ActivityId::new().unwrap()
 }
 
-struct Fixture {
+pub(crate) struct Fixture {
     dir: PathBuf,
-    db: Store,
-    request: Request,
+    pub(crate) db: Store,
+    pub(crate) request: Request,
 }
 impl Fixture {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let dir = std::env::temp_dir()
             .canonicalize()
             .unwrap()
@@ -460,5 +460,51 @@ fn unsafe_or_unbound_verifier_output_cannot_grade_an_answer() {
     for file in fs::read_dir(&f.dir).unwrap() {
         let bytes = fs::read(file.unwrap().path()).unwrap();
         assert!(!String::from_utf8_lossy(&bytes).contains("obs-hidden-marker"));
+    }
+}
+
+#[test]
+fn expired_before_dispatch_is_released_and_late_grades_are_ignored() {
+    for (trigger, reason, outputs) in [
+        (
+            "UPDATE stage_attempts SET reserved_at=reserved_at-60;",
+            "Trial time limit exceeded.",
+            0,
+        ),
+        (
+            "CREATE TRIGGER expire AFTER INSERT ON trial_outputs BEGIN UPDATE stage_attempts SET reserved_at=reserved_at-60; END;",
+            "Trial time limit exceeded.",
+            1,
+        ),
+        (
+            "CREATE TRIGGER withdraw AFTER INSERT ON trial_outputs BEGIN UPDATE stage_grants SET revoked=1; END;",
+            "Grant revoked or expired.",
+            1,
+        ),
+        (
+            "CREATE TRIGGER quarantine AFTER INSERT ON trial_outputs BEGIN INSERT INTO notices(digest,quarantine,reason) SELECT digest,1,'Retest' FROM pack_members WHERE upstream='export-flags'; END;",
+            "Case quarantined or no longer available.",
+            1,
+        ),
+    ] {
+        let mut f = Fixture::new();
+        let scope = f.reserve();
+        f.db.db.execute_batch(trigger).unwrap();
+        assert_eq!(
+            f.db.recorded_trial(&f.request, scope.job, scope.trial),
+            Err(Error::Stopped(reason))
+        );
+        let (state,charge,answers,grades):(String,i64,i64,i64)=f.db.db.query_row(
+            "SELECT state,charged,(SELECT count(*) FROM trial_outputs),(SELECT count(*) FROM trial_grades) FROM stage_attempts",
+            [],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).unwrap();
+        assert_eq!(
+            (state.as_str(), charge, answers, grades),
+            (
+                if outputs == 0 { "released" } else { "failed" },
+                0,
+                outputs,
+                0
+            )
+        );
     }
 }

@@ -183,7 +183,7 @@ Design §§4, 6. Make fan-out, cancellation and uncertain charges safe before ad
   - Classify failures by stage. Retry eligible transient failures only within frozen limits. Preserve attempts, accept one outcome and settle each receipt once. Keep ambiguous delivery reserved.
   - **Verify** Inject a dropped acknowledgment, duplicate event, malformed output, low score and transient judge failure. Retry only safe work. A repeated judge attempt uses the same saved answer.
 
-- [ ] **T27 · Stop at the handoff boundary**
+- [x] **T27 · Stop at the handoff boundary** · [Verified](verification.md#t27)
   - **Needs** T26 · **Req** 2.6, 5.1, 5.4, 5.5, 5.9
   - **Files** `src/runtime.rs`, `src/scheduler.rs`, `src/cli.rs`, `Cargo.toml`, `Cargo.lock`
   - Serialize final lease, stop, grant and quarantine decisions. Commit a durable potentially delivered state before sending. Stop owned workers on timeout or revocation. Prioritize cancellation. Ignore late grades but settle late charges.

@@ -293,6 +293,27 @@ impl Store {
             params![digest.to_string(), action == Action::Quarantine, reason],
         )?;
         let id = tx.last_insert_rowid();
+        if action == Action::Quarantine {
+            let mut active = tx.prepare(
+                "SELECT r.owner,d.document FROM requests r JOIN review_plans p ON r.plan=p.id
+                JOIN drafts d ON d.id=p.draft_id AND d.revision=p.revision WHERE r.status='active'",
+            )?;
+            let rows = active
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            for (owner, document) in rows {
+                let Ok(draft) = store::decode::<crate::draft::Draft>(&document) else {
+                    crate::run::interrupt_owner(&tx, &owner, "Invalid draft.", false)?;
+                    continue;
+                };
+                for pin in draft.rows().iter().filter_map(|row| row.origin) {
+                    if notices(&tx, pin)?.iter().any(|n| n.number == id) {
+                        crate::run::interrupt_owner(&tx, &owner, "Case quarantined.", false)?;
+                        break;
+                    }
+                }
+            }
+        }
         tx.commit()?;
         Ok(id)
     }

@@ -410,3 +410,18 @@ Persisted idempotent receipts, bounded retry delays and the original input for j
 - `cargo test --locked --offline --lib policy::settlement`
 
 **Limitations** The judge and receipt tests use synthetic stage events. No paid calls, provider transport or actual charge settlement was involved.
+
+## T27
+
+Stop at the handoff boundary · 2026-12-26 · Criteria 2.6, 5.1, 5.4, 5.5, 5.9
+
+All 122 tests passed. A real SIGINT during a one-worker run kept finished grades, returned 130 and replayed without dispatch. Stop, grant revocation and quarantine denied a second owner, released unsent work and reserved a synthetic maximum of 7 until duplicate late receipts confirmed 3 once. Forced timeouts on both sides of handoff prevented late grades. An answer and its observations now share the output limit. Retry exhaustion leaves independent work eligible. Reviewed the locked signal-hook 0.4.6 and registry 1.4.9 checksums, dependencies, licenses and disabled native build feature. Removing the CLI signal handler removes both dependencies.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib run::stop`
+- `cargo test --locked --offline --lib expired_before_dispatch`
+- `cargo test --locked --offline --test offline interrupt_checkpoints`
+
+**Limitations** The recorded adapter has only in-process workers. This verifies cooperative shutdown and synthetic late charges. No external provider process or billable request was started.

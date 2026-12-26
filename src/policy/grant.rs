@@ -119,6 +119,13 @@ impl Store {
         {
             return Err(store::Error::Missing);
         }
+        let owners = tx
+            .prepare("SELECT owner FROM requests WHERE status='active' AND grant_id=?1")?
+            .query_map([id.to_string()], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for owner in owners {
+            crate::run::interrupt_owner(&tx, &owner, "Grant revoked.", false)?;
+        }
         tx.execute("UPDATE stage_attempts SET state='released',charged=0 WHERE grant_id=?1 AND state='reserved'",
             [id.to_string()])?;
         tx.commit()?;

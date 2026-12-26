@@ -28,8 +28,19 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
         key: arg("--request")?,
     };
     let mut db = history()?;
-    let receipt = db.launch(&launch)?;
+    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let handler = signal_hook::flag::register(signal_hook::consts::SIGINT, flag.clone())
+        .map_err(|_| Problem::failed("Cannot register interrupt handler."))?;
+    let result = db.launch_until(&launch, &flag);
+    signal_hook::low_level::unregister(handler);
+    let receipt = result?;
     receipt_report(&db, receipt, true)
+}
+
+pub(super) fn stop(key: &str) -> Result<Report> {
+    let db = history()?;
+    db.db.busy_timeout(std::time::Duration::from_secs(5))?;
+    receipt_report(&db, db.stop(key)?, false)
 }
 
 pub(super) fn request(key: &str) -> Result<Report> {
