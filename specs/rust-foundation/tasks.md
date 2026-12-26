@@ -251,7 +251,7 @@ Design §§1, 4, 7. Inspect evidence, replay a saved version and separate compar
 
 Design §§1–3. Connect the approved screens to the same operations used by scripts.
 
-- [ ] **T37 · Qualify optional OpenTUI packaging**
+- [x] **T37 · Qualify optional OpenTUI packaging** · [Verified](verification.md#t37)
   - **Needs** T02 · **Req** 4.1, 9.2, 9.4
   - **Files** `Cargo.toml`, `Cargo.lock`, `src/main.rs`, `src/ui.rs`, `docs/build.md`
   - Pin the Rust crate and matching native archive by source, version and checksum. Document `OPENTUI_LIB_DIR`, notices and removal. Wire interactive dispatch and terminal restoration. Never fetch during a build.

@@ -121,6 +121,7 @@ name = "mdbench"
 version = "0.1.0"
 dependencies = [
  "num-rational",
+ "opentui",
  "rusqlite",
  "rustix",
  "serde",
@@ -174,6 +175,24 @@ checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
 ]
+
+[[package]]
+name = "opentui"
+version = "0.9.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f8fdb610b5c425c1332ddf24d6b00a45298ec836697b60806db16a57b130e22"
+dependencies = [
+ "libc",
+ "opentui-sys",
+ "unicode-segmentation",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "opentui-sys"
+version = "0.9.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b565ab1572985c135937c225450ba08de2dea70049be2853d9a0c12214bcc011"
 
 [[package]]
 name = "pkg-config"
@@ -342,6 +361,12 @@ checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
 dependencies = [
  "tinyvec",
 ]
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "vcpkg"

@@ -1,0 +1,79 @@
+"""Run the actual binary and a test-only panic handler inside a pseudoterminal."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import pty
+import select
+import signal
+import struct
+import subprocess
+import tempfile
+import termios
+import time
+
+
+def receive(fd, process, until):
+    buf = bytearray()
+    end = time.monotonic() + 8
+    while time.monotonic() < end:
+        if select.select([fd], [], [], 0.1)[0]:
+            buf.extend(os.read(fd, 65536))
+        elif process.poll() is not None:
+            break
+        if until and until in buf:
+            return buf
+    assert not until and process.poll() is not None, bytes(buf[-500:])
+    return buf
+
+
+def exercise(command, action, marker):
+    master, slave = pty.openpty()
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        saved = termios.tcgetattr(slave)
+        # Darwin adds a status bit after the very first write, even for echo.
+        os.write(slave, b".")
+        os.read(master, 1)
+        flags = fcntl.fcntl(slave, fcntl.F_GETFL)
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(TERM="xterm-256color", HOME=d, MDBENCH_HOME=d + "/history",
+                       NO_COLOR="1")
+            with subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=env) as proc:
+                try:
+                    initial = receive(master, proc, marker)
+                    assert b"\x1b[?1049h" in initial and termios.tcgetattr(slave) != saved
+                    if isinstance(action, bytes):
+                        os.write(master, action)
+                    else:
+                        proc.send_signal(action)
+                    final = receive(master, proc, None)
+                    assert termios.tcgetattr(slave) == saved, action
+                    assert b"\x1b[?1049l" in final, bytes(final[-500:])
+                    assert b"\x1b[?25h" in final, bytes(final[-500:])
+                    assert fcntl.fcntl(slave, fcntl.F_GETFL) == flags
+                    if action == b"x":
+                        assert proc.returncode and b"test terminal unwind" in final
+                    else:
+                        assert proc.returncode == 0, (action, proc.returncode)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+    finally:
+        os.close(slave)
+        os.close(master)
+    print("Terminal restored after", action)
+
+
+if __name__ == "__main__":
+    binary = Path("target/debug/mdbench").resolve()
+    for action in (b"q", b"\x03", signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        exercise([binary], action, b"mdBench")
+    exercise([binary, "SKILL.md"], b"q", b"New evaluation")
+    output = subprocess.check_output(
+        ["cargo", "test", "--locked", "--offline", "--features", "tui", "--bin", "mdbench",
+         "--no-run", "--message-format=json"], text=True,
+    )
+    harness, = [entry["executable"] for entry in map(json.loads, output.splitlines())
+                if entry.get("executable") and entry["profile"]["test"]]
+    exercise([harness, "--ignored", "--exact", "ui::tests::panic_in_terminal", "--nocapture"], b"x", b"mdBench")

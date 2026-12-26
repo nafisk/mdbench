@@ -18,6 +18,7 @@ use std::{
     fmt::Write,
     io::{self, IsTerminal},
     path::{Path, PathBuf},
+    sync::{Arc, atomic::AtomicBool},
 };
 
 const BUILTIN: &str = "mdbench/cli-maintenance";
@@ -596,7 +597,8 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         .iter()
         .map(|s| s.to_str().ok_or_else(usage))
         .collect::<Result<Vec<_>>>()?;
-    if let Some(index) = args.iter().position(|s| *s == "--json") {
+    let json_flag = args.iter().position(|s| *s == "--json");
+    if let Some(index) = json_flag {
         if index != 0 && index + 1 != args.len() {
             return Err(usage());
         }
@@ -642,11 +644,40 @@ pub fn run(args: &[OsString]) -> Result<Report> {
                 json!({"help":HELP}),
                 HELP.into(),
             )),
+            Ok(crate::Command::Interactive(_)) if json_flag.is_some() => Err(usage()),
             Ok(crate::Command::Interactive(_)) => Err(Problem::invalid(
                 "terminal",
                 "Interactive mode needs the mdbench terminal package. Build with cargo build --features tui.",
             )),
             Err(message) => Err(Problem::invalid("arguments", message)),
         },
+    }
+}
+
+/// Cover CLI dispatch and the short interval before the native host takes over.
+#[derive(Default)]
+pub struct Interrupts {
+    pub flag: Arc<AtomicBool>,
+    handlers: Vec<signal_hook::SigId>,
+}
+
+impl Interrupts {
+    pub fn listen() -> io::Result<Self> {
+        use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+        let mut guard = Self::default();
+        for signal in [SIGINT, SIGHUP, SIGTERM] {
+            guard
+                .handlers
+                .push(signal_hook::flag::register(signal, guard.flag.clone())?);
+        }
+        Ok(guard)
+    }
+}
+
+impl Drop for Interrupts {
+    fn drop(&mut self) {
+        for handler in self.handlers.drain(..) {
+            signal_hook::low_level::unregister(handler);
+        }
     }
 }

@@ -44,28 +44,13 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
         grant: arg("--grant")?.parse().map_err(|_| usage())?,
         key,
     };
-    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
-    let mut handlers = vec![];
-    for signal in [SIGINT, SIGHUP, SIGTERM] {
-        match signal_hook::flag::register(signal, flag.clone()) {
-            Ok(id) => handlers.push(id),
-            Err(_) => {
-                for handler in handlers {
-                    signal_hook::low_level::unregister(handler);
-                }
-                return Err(Problem::failed("Cannot register interrupt handler."));
-            }
-        }
-    }
-    let result = match operation {
-        Some((false, view)) => db.continue_run(view.run, &launch, &flag),
-        _ => db.launch_until(&launch, &flag),
-    };
-    for handler in handlers {
-        signal_hook::low_level::unregister(handler);
-    }
-    let receipt = result?;
+    let signals =
+        Interrupts::listen().map_err(|_| Problem::failed("Cannot register interrupt handler."))?;
+    let receipt = match operation {
+        Some((false, view)) => db.continue_run(view.run, &launch, &signals.flag),
+        _ => db.launch_until(&launch, &signals.flag),
+    }?;
+    drop(signals);
     receipt_report(&db, receipt, true)
 }
 
