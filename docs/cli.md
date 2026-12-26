@@ -85,3 +85,11 @@ The summary reports scores in review order, the average of scored test averages,
 ## Workers
 
 By default, the offline scheduler fills the available worker slots, subject to the host's parallelism and the reviewed aggregate resource limits. Use `--workers 2` on `plan` to lower the ceiling. The number of tests and repetitions stays the same. Inspect `data.receipt.capacity` and `data.receipt.peak` to compare permitted simultaneous work and observed occupancy. Results keep their review order even when a later case finishes first.
+
+### Stop an evaluation
+
+Press Ctrl+C or run `mdbench request stop example-1` from a second terminal.
+The running command saves progress and exits 130 on cancellation. Inspect it
+with `mdbench request show example-1`. Reusing its request key returns that
+receipt. Completed grades remain visible. Unsent work is released and
+unconfirmed deliveries keep their maximum charge reserved.

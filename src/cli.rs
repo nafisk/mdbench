@@ -29,6 +29,7 @@ mdbench run PLAN_ID --approve PLAN_ID --grant GRANT_ID --request KEY
 mdbench list
 mdbench show RUN [--case N [--trial N]]
 mdbench request show KEY
+mdbench request stop KEY
 mdbench pack add|update DIRECTORY | list | remove SOURCE
 mdbench pack retire|quarantine --file NOTICE_JSON
 mdbench grant template PLAN_ID --json
@@ -475,6 +476,7 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         ["run", args @ ..] => runs::run(args),
         ["show", args @ ..] => runs::show(args),
         ["list"] => runs::list(),
+        ["request", "stop", key] => runs::stop(key),
         ["request", "show", key] => runs::request(key),
         ["pack", args @ ..] => manage::registry(args),
         ["grant", args @ ..] => manage::grants(args),

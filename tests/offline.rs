@@ -220,7 +220,7 @@ fn edits_racing_launch_can_only_change_a_future_selection() {
 
 #[test]
 fn ungraded_answers_and_incomplete_status_survive_restart() {
-    let run = Run::new(false, 300, "1");
+    let run = Run::new(false, 400, "1");
     let failed = run.home.json(&run.args(), "", 4);
     assert_eq!(failed["data"]["receipt"]["status"], "failed");
     let saved = run.home.json(&["show", "1", "--case", "1"], "", 0);
@@ -230,7 +230,7 @@ fn ungraded_answers_and_incomplete_status_survive_restart() {
     assert_eq!(trial["attempts"][0]["outcome"]["observation"], "truncated");
     assert!(trial["attempts"][0]["output"]["text"].is_string());
     assert_eq!(run.home.json(&run.args(), "", 4), failed);
-    // Cancellation and partial histories are fixtures until the scheduler owns those transitions.
+    // Status lookup alone must never dispatch work.
     for (status, code) in [("partial", 3), ("cancelled", 130)] {
         run.db()
             .execute("UPDATE requests SET status=?1", [status])
@@ -306,4 +306,54 @@ fn worker_ceiling_and_peak_are_separate_from_review_order() {
         assert_eq!(row["id"], review["data"]["cases"][i]["id"]);
         assert!(row["average"].is_string());
     }
+}
+
+#[test]
+fn interrupt_checkpoints_completed_work_and_replay_never_restarts() {
+    let run = Run::with_workers(true, 1048576, "10", Some("1"));
+    let child = run
+        .home
+        .command()
+        .args(run.args())
+        .arg("--json")
+        .spawn()
+        .unwrap();
+    let db = run.db();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        if db
+            .query_row("SELECT count(*) FROM trial_grades", [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap()
+            > 0
+        {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(3));
+    }
+    use rustix::process::{Pid, Signal, kill_process};
+    kill_process(Pid::from_raw(child.id() as i32).unwrap(), Signal::INT).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(130),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["status"], "cancelled");
+    assert!((1..20).contains(&run.count("trial_grades")));
+    let count = run.count("stage_attempts");
+    assert_eq!(
+        run.count("stage_attempts WHERE state IN ('reserved','sent')"),
+        0
+    );
+    assert_eq!(run.home.json(&run.args(), "", 130), value);
+    assert_eq!(
+        run.home.json(&["request", "stop", "request-42"], "", 0)["data"]["receipt"]["status"],
+        "cancelled"
+    );
+    assert_eq!(count, run.count("stage_attempts"));
 }

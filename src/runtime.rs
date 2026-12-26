@@ -9,9 +9,13 @@ use crate::{
     store::{self, Store},
     verify::{self, Grade, Observations},
 };
+use crate::{
+    policy::settlement::{Disposition, Settlement, settle},
+    run::{Control, interrupt_owner},
+};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::atomic::AtomicBool, time::Instant};
 
 const ANSWERS: &str = include_str!("../tests/fixtures/recorded/answers.json");
 const OBSERVATIONS: &str = include_str!("../tests/fixtures/recorded/observations.json");
@@ -40,6 +44,7 @@ pub enum Error {
     Store(store::Error),
     Admission(ledger::Error),
     Evidence(evidence::Error),
+    Stopped(&'static str),
     Unsupported,
     Stale,
 }
@@ -128,7 +133,59 @@ fn assess(pack: &Pack, case_id: &str, observations: &Observations) -> Result<Gra
     verify::recorded(case, &controls, observations).ok_or(Error::Unsupported)
 }
 
+struct Playback<'a> {
+    answers: &'a str,
+    observations: &'a str,
+    control: Control<'a>,
+    started: Instant,
+}
+
 impl Store {
+    // Called while holding the writer lock at every durable boundary. The
+    // adapter owns no external process. It stops at the next checkpoint.
+    fn checkpoint(
+        &self,
+        request: &Request,
+        scope: Scope,
+        play: &Playback<'_>,
+        review: &crate::plan::review::Review,
+        sent: bool,
+    ) -> Result<()> {
+        let now = ledger::now()?;
+        let reserved: i64 = self.db.query_row(
+            "SELECT reserved_at FROM stage_attempts WHERE id=?1 AND owner=?2 AND request_key=?3",
+            params![
+                scope.job.to_string(),
+                request.owner.to_string(),
+                request.key.to_string()
+            ],
+            |r| r.get(0),
+        )?;
+        let stage = review.settings.execution.resources.seconds;
+        let reason = if play.control.cancelled() {
+            "Stopped by user."
+        } else if play.control.expired(review.settings.aggregate.seconds) {
+            "Aggregate time limit exceeded."
+        } else if play.started.elapsed().as_secs() >= stage
+            || now.saturating_sub(reserved).max(0) as u64 >= stage
+        {
+            "Trial time limit exceeded."
+        } else if self.check_owner(request).is_err() {
+            "Run stopped."
+        } else if self
+            .authority(request)?
+            .check(request.approval, request.plan, review.settings.budget, now)
+            .is_err()
+        {
+            "Grant revoked or expired."
+        } else if sent && self.authorize_stage(request, None, now).is_err() {
+            "Case quarantined or no longer available."
+        } else {
+            return Ok(());
+        };
+        Err(Error::Stopped(reason))
+    }
+
     fn context(
         &self,
         request: &Request,
@@ -176,10 +233,72 @@ impl Store {
         answers: &str,
         observations: &str,
     ) -> Result<Outcome> {
-        let result = self.try_play(request, scope, answers, observations);
+        let flag = AtomicBool::new(false);
+        let started = Instant::now();
+        self.controlled_play(
+            request,
+            scope,
+            Playback {
+                answers,
+                observations,
+                started,
+                control: Control {
+                    interrupt: &flag,
+                    started,
+                },
+            },
+        )
+    }
+
+    pub(crate) fn play_until(
+        &mut self,
+        request: &Request,
+        job: ActivityId,
+        trial: ActivityId,
+        control: Control<'_>,
+    ) -> Result<Outcome> {
+        self.controlled_play(
+            request,
+            Scope { job, trial },
+            Playback {
+                answers: ANSWERS,
+                observations: OBSERVATIONS,
+                control,
+                started: Instant::now(),
+            },
+        )
+    }
+
+    fn controlled_play(
+        &mut self,
+        request: &Request,
+        scope: Scope,
+        play: Playback<'_>,
+    ) -> Result<Outcome> {
+        let result = self.try_play(request, scope, &play);
         if result.is_err() {
             // Only the original owner can release an attempt that provably never crossed handoff.
             let tx = self.write()?;
+            if let Err(Error::Stopped(reason)) = &result {
+                let owner = request.owner.to_string();
+                interrupt_owner(&tx, &owner, reason, play.control.cancelled())?;
+                // A recorded playback is known to cost zero even after handoff.
+                let sent:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM stage_attempts
+                    WHERE id=?1 AND owner=?2 AND request_key=?3 AND state IN ('sent','unresolved'))",
+                    params![scope.job.to_string(),owner,request.key.to_string()],|r| r.get(0))?;
+                if sent {
+                    settle(
+                        &tx,
+                        Settlement {
+                            job: scope.job,
+                            owner: request.owner,
+                            charge: 0,
+                            receipt: Digest::text(&format!("recorded/v1/{}", scope.job)),
+                            disposition: Disposition::Cancelled,
+                        },
+                    )?;
+                }
+            }
             tx.execute(
                 "UPDATE stage_attempts SET state='released',charged=0
                 WHERE id=?1 AND owner=?2 AND request_key=?3 AND run_id=?4 AND grant_id=?5
@@ -203,8 +322,7 @@ impl Store {
         &mut self,
         request: &Request,
         scope: Scope,
-        answers: &str,
-        observations: &str,
+        play: &Playback<'_>,
     ) -> Result<Outcome> {
         let tx = self.immediate()?;
         let review = self.authorize_stage(request, None, ledger::now()?)?;
@@ -233,6 +351,7 @@ impl Store {
         if !bound {
             return Err(Error::Stale);
         }
+        self.checkpoint(request, scope, play, &review, false)?;
         let changed = tx.execute(
             "UPDATE stage_attempts SET state='sent'
              WHERE id=?1 AND owner=?2 AND request_key=?3 AND grant_id=?4 AND run_id=?5
@@ -256,10 +375,11 @@ impl Store {
         tx.commit()?;
 
         // The sample answer has no access to verification inputs or other trials.
-        let answer = fixture::<String>(answers, &context.case).ok();
+        let answer = fixture::<String>(play.answers, &context.case).ok();
         let artifact = Artifact::patch(scope, answer.as_deref(), limit);
         drop(context);
-        let tx = self.write()?;
+        let tx = self.immediate()?;
+        self.checkpoint(request, scope, play, &review, true)?;
         let answer_id = evidence::save(&tx, &artifact)?;
         tx.execute(
             "INSERT INTO trial_outputs VALUES(?1,?2,?3,?4,1)",
@@ -283,11 +403,14 @@ impl Store {
         };
         if artifact.state() == State::Complete {
             let saved = self.required(scope, answer_id, Kind::Patch)?;
-            let raw = fixture::<serde_json::Value>(observations, &request.case)
+            let raw = fixture::<serde_json::Value>(play.observations, &request.case)
                 .map(|v| v.to_string())
                 .unwrap_or_default();
-            let observation = Artifact::verifier(scope, &raw, limit);
-            let observation_id = self.retain(&observation)?;
+            let observation = Artifact::verifier(scope, &raw, limit.saturating_sub(saved.len()));
+            let tx = self.immediate()?;
+            self.checkpoint(request, scope, play, &review, true)?;
+            let observation_id = evidence::save(&tx, &observation)?;
+            tx.commit()?;
             outcome.evidence = Some(observation_id);
             outcome.observation = Some(observation.state());
             if observation.state() == State::Complete {
@@ -301,7 +424,8 @@ impl Store {
                 }
             }
         }
-        let tx = self.write()?;
+        let tx = self.immediate()?;
+        self.checkpoint(request, scope, play, &review, true)?;
         let document = store::encode(&outcome)?;
         let digest = Digest::document(document.as_bytes());
         tx.execute(
@@ -313,7 +437,7 @@ impl Store {
                 digest.to_string()
             ],
         )?;
-        use crate::policy::settlement::{Disposition, Settlement, settle};
+
         let disposition = match (outcome.grade.as_ref(), outcome.capture, outcome.observation) {
             (Some(_), _, _) => Disposition::Accepted(digest),
             (_, State::Truncated, _) | (_, _, Some(State::Truncated)) => Disposition::Limit,
@@ -336,4 +460,4 @@ impl Store {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

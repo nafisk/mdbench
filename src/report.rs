@@ -3,7 +3,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::io::{self, Write};
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum Status {
@@ -14,7 +14,7 @@ pub enum Status {
     Cancelled = 130,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct Problem {
     pub code: &'static str,
     pub message: String,

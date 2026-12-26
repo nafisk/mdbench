@@ -24,23 +24,31 @@ enum Step {
     RetryAt(u64),
 }
 
-fn execute(db: &mut Store, item: &Work, active: &AtomicUsize, peak: &AtomicUsize) -> Result<Step> {
+fn execute(
+    db: &mut Store,
+    item: &Work,
+    control: Control<'_>,
+    active: &AtomicUsize,
+    peak: &AtomicUsize,
+) -> Result<Step> {
     let request = Request {
         key: activity()?,
         ..item.request.clone()
     };
     let reservation = match db.reserve(&request, None) {
         Ok(reservation) => reservation,
+        Err(ledger::Error::Exhausted) => return Ok(Step::Unscored),
         Err(ledger::Error::Backoff(until)) => return Ok(Step::RetryAt(until as u64)),
         Err(e) => return Err(e.into()),
     };
     let used = active.fetch_add(1, Ordering::SeqCst) + 1;
     peak.fetch_max(used, Ordering::SeqCst);
-    let result = db.recorded_trial(&request, reservation.id, item.trial);
+    let result = db.play_until(&request, reservation.id, item.trial, control);
     active.fetch_sub(1, Ordering::SeqCst);
     match result {
         Ok(outcome) if outcome.grade.is_some() => Ok(Step::Scored),
         Ok(_) => Ok(Step::Unscored),
+        Err(runtime::Error::Stopped(reason)) => Err(Problem::failed(reason)),
         Err(_) => {
             let deadline: Option<i64> = db
                 .db
@@ -68,7 +76,7 @@ fn execute(db: &mut Store, item: &Work, active: &AtomicUsize, peak: &AtomicUsize
 }
 
 impl Store {
-    pub(super) fn schedule(&self, work: &[Work]) -> Result<Progress> {
+    pub(super) fn schedule(&self, work: &[Work], control: Control<'_>) -> Result<Progress> {
         let review = self.review(work.first().ok_or(store::Error::Corrupt)?.request.plan)?;
         let setup = self.draft(review.draft, Some(review.candidate.draft_revision()))?;
         let settings = &review.settings;
@@ -122,6 +130,21 @@ impl Store {
         thread::scope(|scope| -> Result<()> {
             let mut stop = false;
             loop {
+                let first = &work[0].request;
+                if !stop && (control.cancelled() || control.expired(settings.aggregate.seconds)) {
+                    let tx = self.immediate()?;
+                    let reason = if control.cancelled() {
+                        "Stopped by user."
+                    } else {
+                        "Aggregate time limit exceeded."
+                    };
+                    interrupt_owner(&tx, &first.owner.to_string(), reason, control.cancelled())?;
+                    tx.commit()?;
+                    stop = true;
+                }
+                if !stop && self.check_owner(first).is_err() {
+                    stop = true;
+                }
                 let next = if stop {
                     if schedule.running() == 0 {
                         Next::Done
@@ -140,7 +163,7 @@ impl Store {
                             // Always signal the coordinator so a failed worker cannot strand the receiver.
                             let result =
                                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                                    execute(&mut worker, item, active, peak)
+                                    execute(&mut worker, item, control, active, peak)
                                 }))
                                 .unwrap_or_else(|_| {
                                     Err(Problem::failed("Worker stopped unexpectedly."))
@@ -154,17 +177,13 @@ impl Store {
                         }
                     }
                     Next::Completion | Next::WakeAt(_) => {
-                        let (index, worker, outcome) = if let Next::WakeAt(t) = next {
-                            let timeout =
-                                Duration::from_secs(t.saturating_sub(ledger::now()? as u64));
-                            match rx.recv_timeout(timeout) {
+                        // Interrupt has its own path, even during provider backoff.
+                        let (index, worker, outcome) =
+                            match rx.recv_timeout(Duration::from_millis(50)) {
                                 Ok(message) => message,
                                 Err(mpsc::RecvTimeoutError::Timeout) => continue,
                                 Err(_) => return Err(store::Error::Io.into()),
-                            }
-                        } else {
-                            rx.recv().map_err(|_| store::Error::Io)?
-                        };
+                            };
                         let mut job = schedule.finish(index).ok_or(store::Error::Corrupt)?;
                         stores.push(worker);
                         match outcome {

@@ -1,5 +1,6 @@
 //! One deliberate approval freezes every condition and trial before the first reservation.
 mod inspect;
+mod stop;
 mod workers;
 use crate::{
     identity::{ActivityId, Digest},
@@ -13,6 +14,8 @@ use crate::{
 pub use inspect::{AttemptView, RunView, TestView, TrialView};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
+use std::{sync::atomic::AtomicBool, time::Instant};
+pub(crate) use stop::{Control, interrupt_owner};
 
 impl From<rusqlite::Error> for Problem {
     fn from(e: rusqlite::Error) -> Self {
@@ -291,15 +294,26 @@ impl Store {
     }
 
     pub fn launch(&mut self, launch: &Launch<'_>) -> Result<Receipt> {
+        self.launch_until(launch, &AtomicBool::new(false))
+    }
+
+    pub fn launch_until(&mut self, launch: &Launch<'_>, interrupt: &AtomicBool) -> Result<Receipt> {
+        let control = Control {
+            interrupt,
+            started: Instant::now(),
+        };
+        self.db.busy_timeout(std::time::Duration::from_secs(5))?;
         let key = request_id(launch.key)?;
         let Some(work) = self.freeze(launch, key)? else {
             return self.receipt(key);
         };
         let planned = work.len();
-        let progress = self.schedule(&work).unwrap_or_else(|e| workers::Progress {
-            reason: Some(e.message),
-            ..Default::default()
-        });
+        let progress = self
+            .schedule(&work, control)
+            .unwrap_or_else(|e| workers::Progress {
+                reason: Some(e.message),
+                ..Default::default()
+            });
         let scored = progress.scored;
         let reason = progress.reason;
         let status = if scored == planned {
@@ -310,6 +324,14 @@ impl Store {
             "failed"
         };
         let tx = self.write()?;
+        if control.cancelled() {
+            interrupt_owner(
+                &tx,
+                &work[0].request.owner.to_string(),
+                "Stopped by user.",
+                true,
+            )?;
+        }
         if progress.capacity > 0 {
             tx.execute(
                 "INSERT INTO occupancy VALUES(?1,?2,?3)",
