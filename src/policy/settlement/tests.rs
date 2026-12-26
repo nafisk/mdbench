@@ -216,26 +216,7 @@ fn malformed_output_is_terminal_and_retry_proof_is_bounded() {
 #[test]
 fn judge_retries_bind_the_same_saved_answer() {
     let mut f = Fixture::new(true);
-    let source = f.send();
-    let trial = id();
-    let artifact =
-        crate::evidence::Artifact::patch(Scope { job: source, trial }, Some("stored answer"), 1024);
-    let answer = f.db.retain(&artifact).unwrap();
-    f.db.db
-        .execute(
-            "INSERT INTO trial_bindings VALUES(?1,?2,?3,1)",
-            params![trial.to_string(), f.request.run.to_string(), f.request.case],
-        )
-        .unwrap();
-    f.db.db
-        .execute(
-            "INSERT INTO trial_outputs VALUES(?1,?2,'input',?3,1)",
-            params![source.to_string(), trial.to_string(), answer.to_string()],
-        )
-        .unwrap();
-    f.apply(f.event(source, Disposition::Accepted(answer)))
-        .unwrap();
-    f.request.phase = Phase::Judging;
+    let (source, _, answer) = saved_answer(&mut f, "stored answer");
     let first = f.send();
     f.apply(f.event(first, Disposition::Transient)).unwrap();
     f.advance();
@@ -253,4 +234,138 @@ fn judge_retries_bind_the_same_saved_answer() {
         2
     );
     assert_eq!(f.db.charges(f.request.plan).unwrap().confirmed, 3);
+}
+
+fn saved_answer(f: &mut Fixture, body: &str) -> (ActivityId, ActivityId, Digest) {
+    let source = f.send();
+    let trial = id();
+    let artifact = crate::evidence::Artifact::patch(Scope { job: source, trial }, Some(body), 8192);
+    let answer = f.db.retain(&artifact).unwrap();
+    f.db.db
+        .execute(
+            "INSERT INTO trial_bindings VALUES(?1,?2,?3,1)",
+            params![trial.to_string(), f.request.run.to_string(), f.request.case],
+        )
+        .unwrap();
+    f.db.db
+        .execute(
+            "INSERT INTO trial_outputs VALUES(?1,?2,'input',?3,1)",
+            params![source.to_string(), trial.to_string(), answer.to_string()],
+        )
+        .unwrap();
+    f.apply(f.event(source, Disposition::Accepted(answer)))
+        .unwrap();
+    f.request.phase = Phase::Judging;
+    (source, trial, answer)
+}
+
+#[test]
+fn judge_receives_only_the_bound_patch_after_its_digest_commits() {
+    let mut f = Fixture::new(true);
+    let (source, trial, answer) = saved_answer(&mut f, "stored answer");
+    let policy =
+        f.db.review(f.request.plan)
+            .unwrap()
+            .settings
+            .projection
+            .unwrap();
+    f.request.key = id();
+    let job = f.db.reserve(&f.request, None).unwrap().id;
+    let packet = f.db.judge_packet(&f.request, job, &policy).unwrap();
+    let observed = Store::open(&f.dir).unwrap();
+    let (digest,n,state):(String,i64,String)=observed.db.query_row(
+        "SELECT p.digest,p.bytes,a.state FROM judge_projections p JOIN stage_attempts a ON a.id=p.job WHERE p.job=?1",
+        [job.to_string()],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+    let payload = packet.payload();
+    assert_eq!(payload, r#"{"patch":"stored answer"}"#);
+    assert_eq!(packet.source, Scope { job: source, trial });
+    assert_eq!(packet.answer, answer);
+    assert_eq!(digest, Digest::document(payload.as_bytes()).to_string());
+    assert_eq!(packet.digest.to_string(), digest);
+    assert_eq!((n, state.as_str()), (payload.len() as i64, "sent"));
+    assert!(f.db.judge_packet(&f.request, job, &policy).is_err());
+}
+
+#[test]
+fn denied_projections_preserve_the_saved_answer_and_send_nothing() {
+    let mut f = Fixture::new(true);
+    let (source, trial, answer) = saved_answer(&mut f, "stored answer");
+    let expected =
+        f.db.review(f.request.plan)
+            .unwrap()
+            .settings
+            .projection
+            .unwrap();
+    for change in 0..7 {
+        let mut policy = expected.clone();
+        match change {
+            0 => policy.recipient = "elsewhere".into(),
+            1 => policy.model = "other".into(),
+            2 => policy.producer = "author".into(),
+            3 => policy.redaction = "raw".into(),
+            4 => {
+                policy.fields.insert(Field::PublicChecks);
+            }
+            5 => policy.bytes += 1,
+            _ => {}
+        }
+        f.request.key = id();
+        let job = f.db.reserve(&f.request, None).unwrap().id;
+        if change == 6 {
+            f.db.db
+                .execute("UPDATE stage_grants SET revoked=1", [])
+                .unwrap();
+        }
+        assert!(f.db.judge_packet(&f.request, job, &policy).is_err());
+        assert_eq!(
+            f.db.required(Scope { job: source, trial }, answer, Kind::Patch)
+                .unwrap(),
+            "stored answer"
+        );
+    }
+    for table in [
+        "judge_projections",
+        "stage_attempts WHERE stage='judging' AND state!='released'",
+    ] {
+        assert_eq!(
+            f.db.db
+                .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
+}
+
+#[test]
+fn judge_byte_limit_counts_encoded_json_and_never_falls_back_to_an_excerpt() {
+    let mut f = Fixture::new(true);
+    let body = "a\n".repeat(1500);
+    let (source, trial, answer) = saved_answer(&mut f, &body);
+    let dest =
+        f.db.review(f.request.plan)
+            .unwrap()
+            .settings
+            .projection
+            .unwrap();
+    f.request.key = id();
+    let job = f.db.reserve(&f.request, None).unwrap().id;
+    assert!(matches!(
+        f.db.judge_packet(&f.request, job, &dest),
+        Err(crate::evidence::Error::Incomplete(
+            crate::evidence::State::Truncated
+        ))
+    ));
+    assert_eq!(
+        f.db.required(Scope { job: source, trial }, answer, Kind::Patch)
+            .unwrap(),
+        body
+    );
+    assert_eq!(
+        f.db.db
+            .query_row("SELECT count(*) FROM judge_projections", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
 }
