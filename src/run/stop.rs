@@ -64,7 +64,7 @@ impl Store {
 
     pub(crate) fn check_owner(&self, request: &Request) -> std::result::Result<(), ledger::Error> {
         let blocked: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM launch_runs l JOIN requests r ON r.id=l.request_id
+            "SELECT EXISTS(SELECT 1 FROM current_runs l JOIN requests r ON r.id=l.request_id
                 WHERE l.run_id=?1 AND (r.status!='active' OR r.owner!=?2 OR r.grant_id!=?3
                 OR r.principal!=?4 OR r.plan!=?5))",
             params![
@@ -102,7 +102,7 @@ mod tests {
                 approval: f.request.plan,
                 grant: f.request.grant,
             };
-            let work =
+            let (_lock, work) =
                 f.db.freeze(&launch, request_id(launch.key).unwrap())
                     .unwrap()
                     .unwrap();

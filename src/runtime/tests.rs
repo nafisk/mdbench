@@ -16,12 +16,18 @@ fn id() -> ActivityId {
 }
 
 pub(crate) struct Fixture {
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     pub(crate) db: Store,
     pub(crate) request: Request,
 }
 impl Fixture {
     pub(crate) fn new() -> Self {
+        Self::with_setup(Setup {
+            conditions: Conditions::Compare,
+            ..Setup::default()
+        })
+    }
+    pub(crate) fn with_setup(setup: Setup) -> Self {
         let dir = std::env::temp_dir()
             .canonicalize()
             .unwrap()
@@ -30,15 +36,7 @@ impl Fixture {
         let root = Root::open(&Path::new("packs/cli-maintenance").canonicalize().unwrap()).unwrap();
         let pack = Pack::load(&root, Some(bundled_revision())).unwrap();
         db.install_pack(&pack).unwrap();
-        let draft = Draft::select(
-            &[&pack],
-            Setup {
-                conditions: Conditions::Compare,
-                ..Setup::default()
-            },
-            |_, _| true,
-        )
-        .unwrap();
+        let draft = Draft::select(&[&pack], setup, |_, _| true).unwrap();
         let skill = Skill::Reviewed(Snapshot::paste(&b"unique reviewed instruction"[..]).unwrap());
         let plan = db
             .save_plan(

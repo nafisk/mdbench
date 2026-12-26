@@ -12,7 +12,6 @@ use std::{
 
 #[derive(Default)]
 pub(super) struct Progress {
-    pub scored: usize,
     pub reason: Option<String>,
     pub capacity: usize,
     pub peak: usize,
@@ -35,6 +34,18 @@ fn execute(
         key: activity()?,
         ..item.request.clone()
     };
+    if let Some(job) = item.saved {
+        let used = active.fetch_add(1, Ordering::SeqCst) + 1;
+        peak.fetch_max(used, Ordering::SeqCst);
+        let result = db.resume_grade(&request, job, item.trial, control);
+        active.fetch_sub(1, Ordering::SeqCst);
+        let result = result.map_err(|_| Problem::failed("Could not grade the saved answer."))?;
+        return Ok(if result.grade.is_some() {
+            Step::Scored
+        } else {
+            Step::Unscored
+        });
+    }
     let reservation = match db.reserve(&request, None) {
         Ok(reservation) => reservation,
         Err(ledger::Error::Exhausted) => return Ok(Step::Unscored),
@@ -129,8 +140,16 @@ impl Store {
         let (tx, rx) = mpsc::channel();
         thread::scope(|scope| -> Result<()> {
             let mut stop = false;
+            let mut beat = Instant::now();
             loop {
                 let first = &work[0].request;
+                if !stop && beat.elapsed() >= Duration::from_secs(1) {
+                    self.db.execute(
+                        "UPDATE coordinators SET heartbeat=?1 WHERE owner=?2",
+                        params![ledger::now()?, first.owner.to_string()],
+                    )?;
+                    beat = Instant::now();
+                }
                 if !stop && (control.cancelled() || control.expired(settings.aggregate.seconds)) {
                     let tx = self.immediate()?;
                     let reason = if control.cancelled() {
@@ -187,7 +206,7 @@ impl Store {
                         let mut job = schedule.finish(index).ok_or(store::Error::Corrupt)?;
                         stores.push(worker);
                         match outcome {
-                            Ok(Step::Scored) => progress.scored += 1,
+                            Ok(Step::Scored) => {}
                             Ok(Step::RetryAt(t)) => {
                                 job.ready_at = t;
                                 schedule.enqueue(job);

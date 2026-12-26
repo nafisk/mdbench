@@ -153,7 +153,8 @@ impl Store {
     ) -> Result<()> {
         let now = ledger::now()?;
         let reserved: i64 = self.db.query_row(
-            "SELECT reserved_at FROM stage_attempts WHERE id=?1 AND owner=?2 AND request_key=?3",
+            "SELECT reserved_at FROM stage_attempts WHERE id=?1 AND owner=?2 AND request_key=?3
+             UNION ALL SELECT started FROM grade_recoveries WHERE job=?1 AND owner=?2",
             params![
                 scope.job.to_string(),
                 request.owner.to_string(),
@@ -372,12 +373,18 @@ impl Store {
         if changed != 1 {
             return Err(Error::Stale);
         }
+        #[cfg(test)]
+        crate::run::recovery::tests::crash("before");
         tx.commit()?;
+        #[cfg(test)]
+        crate::run::recovery::tests::crash("committed");
 
         // The sample answer has no access to verification inputs or other trials.
         let answer = fixture::<String>(play.answers, &context.case).ok();
         let artifact = Artifact::patch(scope, answer.as_deref(), limit);
         drop(context);
+        #[cfg(test)]
+        crate::run::recovery::tests::crash("sent");
         let tx = self.immediate()?;
         self.checkpoint(request, scope, play, &review, true)?;
         let answer_id = evidence::save(&tx, &artifact)?;
@@ -392,7 +399,9 @@ impl Store {
         )?;
         tx.commit()?;
 
-        let mut outcome = Outcome {
+        #[cfg(test)]
+        crate::run::recovery::tests::crash("saved");
+        let outcome = Outcome {
             simulated: true,
             scope,
             answer: answer_id,
@@ -401,14 +410,88 @@ impl Store {
             observation: None,
             grade: None,
         };
-        if artifact.state() == State::Complete {
+        self.grade_saved(request, play, &review, outcome, false)
+    }
+
+    pub(crate) fn resume_grade(
+        &self,
+        request: &Request,
+        job: ActivityId,
+        trial: ActivityId,
+        control: Control<'_>,
+    ) -> Result<Outcome> {
+        let play = Playback {
+            answers: "",
+            observations: OBSERVATIONS,
+            control,
+            started: Instant::now(),
+        };
+        let tx = self.immediate()?;
+        let at = ledger::now()?;
+        let review = self.authorize_stage(request, None, at)?;
+        if !supports(&review) || request.phase != Phase::Execution {
+            return Err(Error::Unsupported);
+        }
+        let scope = Scope { job, trial };
+        let (answer,input):(String,String)=tx.query_row(
+            "SELECT o.answer,o.input_digest FROM trial_outputs o JOIN stage_attempts a ON a.id=o.job
+            JOIN trial_bindings t ON t.trial=o.trial JOIN attempt_receipts c ON c.job=a.id
+            WHERE o.job=?1 AND o.trial=?2 AND a.run_id=?3 AND a.case_id=?4 AND a.repetition=?5
+            AND t.run_id=a.run_id AND t.case_id=a.case_id AND t.repetition=a.repetition AND a.stage='execution'
+            AND o.simulated=1 AND a.charged=0 AND a.state IN ('failed','completed')
+            AND NOT EXISTS(SELECT 1 FROM trial_grades WHERE job=o.job)",
+            params![job.to_string(),trial.to_string(),request.run.to_string(),request.case,request.repetition as i64],|r|Ok((r.get(0)?,r.get(1)?)))?;
+        let answer = answer.parse().map_err(|_| Error::Stale)?;
+        let context = self.context(
+            request,
+            review.candidate.source().revision,
+            review.candidate.conditions()[request.condition],
+            None,
+        )?;
+        if context.digest().to_string() != input {
+            return Err(Error::Stale);
+        }
+        self.required(scope, answer, Kind::Patch)?;
+        tx.execute(
+            "INSERT INTO grade_recoveries VALUES(?1,?2,?3)",
+            params![job.to_string(), request.owner.to_string(), at],
+        )?;
+        self.checkpoint(request, scope, &play, &review, true)?;
+        tx.commit()?;
+        let outcome = Outcome {
+            simulated: true,
+            scope,
+            answer,
+            evidence: None,
+            capture: State::Complete,
+            observation: None,
+            grade: None,
+        };
+        self.grade_saved(request, &play, &review, outcome, true)
+    }
+
+    fn grade_saved(
+        &self,
+        request: &Request,
+        play: &Playback<'_>,
+        review: &crate::plan::review::Review,
+        mut outcome: Outcome,
+        resumed: bool,
+    ) -> Result<Outcome> {
+        let scope = outcome.scope;
+        let job = scope.job.to_string();
+        let answer_id = outcome.answer;
+        let revision = review.candidate.source().revision;
+        let limit = usize::try_from(review.settings.execution.resources.output_bytes)
+            .map_err(|_| Error::Unsupported)?;
+        if outcome.capture == State::Complete {
             let saved = self.required(scope, answer_id, Kind::Patch)?;
             let raw = fixture::<serde_json::Value>(play.observations, &request.case)
                 .map(|v| v.to_string())
                 .unwrap_or_default();
             let observation = Artifact::verifier(scope, &raw, limit.saturating_sub(saved.len()));
             let tx = self.immediate()?;
-            self.checkpoint(request, scope, play, &review, true)?;
+            self.checkpoint(request, scope, play, review, true)?;
             let observation_id = evidence::save(&tx, &observation)?;
             tx.commit()?;
             outcome.evidence = Some(observation_id);
@@ -425,7 +508,7 @@ impl Store {
             }
         }
         let tx = self.immediate()?;
-        self.checkpoint(request, scope, play, &review, true)?;
+        self.checkpoint(request, scope, play, review, true)?;
         let document = store::encode(&outcome)?;
         let digest = Digest::document(document.as_bytes());
         tx.execute(
@@ -438,22 +521,24 @@ impl Store {
             ],
         )?;
 
-        let disposition = match (outcome.grade.as_ref(), outcome.capture, outcome.observation) {
-            (Some(_), _, _) => Disposition::Accepted(digest),
-            (_, State::Truncated, _) | (_, _, Some(State::Truncated)) => Disposition::Limit,
-            (_, State::Missing, _) | (_, _, Some(State::Missing)) => Disposition::Missing,
-            _ => Disposition::Malformed,
-        };
-        settle(
-            &tx,
-            Settlement {
-                job: scope.job,
-                owner: request.owner,
-                charge: 0,
-                receipt: Digest::text(&format!("recorded/v1/{job}")),
-                disposition,
-            },
-        )?;
+        if !resumed {
+            let disposition = match (outcome.grade.as_ref(), outcome.capture, outcome.observation) {
+                (Some(_), _, _) => Disposition::Accepted(digest),
+                (_, State::Truncated, _) | (_, _, Some(State::Truncated)) => Disposition::Limit,
+                (_, State::Missing, _) | (_, _, Some(State::Missing)) => Disposition::Missing,
+                _ => Disposition::Malformed,
+            };
+            settle(
+                &tx,
+                Settlement {
+                    job: scope.job,
+                    owner: request.owner,
+                    charge: 0,
+                    receipt: Digest::text(&format!("recorded/v1/{job}")),
+                    disposition,
+                },
+            )?;
+        }
         tx.commit()?;
         Ok(outcome)
     }
