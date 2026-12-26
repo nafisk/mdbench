@@ -4,7 +4,7 @@ use super::{
     frame::{Confirm, Frame, Overlay, scroll},
 };
 use mdbench::{
-    author::discovery::{self, Discovery},
+    author::discovery::{self, Choice, Discovery, Plan},
     cli,
     identity::ActivityId,
     input::Snapshot,
@@ -16,8 +16,8 @@ use std::sync::{
 };
 
 pub(super) enum Panel {
-    Consent(Confirm, Snapshot, usize, Option<ActivityId>),
-    Busy(Arc<AtomicBool>, Arc<AtomicUsize>, usize),
+    Consent(Confirm, Box<Snapshot>, Plan),
+    Busy(Arc<AtomicBool>, Arc<AtomicUsize>, usize, Choice),
     List(Box<Discovery>, usize),
 }
 impl Panel {
@@ -27,9 +27,9 @@ impl Panel {
     pub fn draw(&mut self, f: &mut Frame) {
         match self {
             Self::Consent(confirm, ..) => confirm.draw(f),
-            Self::Busy(stop, step, total) => {
+            Self::Busy(stop, step, total, choice) => {
                 let n = step.load(Ordering::Acquire);
-                f.line("On-device authoring");
+                f.line(&format!("Creating tests · {}", choice.label()));
                 f.line("");
                 if stop.load(Ordering::Acquire) {
                     f.line("Stopping…")
@@ -51,6 +51,7 @@ impl Panel {
             Self::List(data, row) => {
                 let selected = data.selected();
                 f.pair("Skill tests", "Unverified", false);
+                f.line(&data.model);
                 f.line(&format!(
                     "{} reviews   {} of {} drafted",
                     data.reviews.len(),
@@ -63,7 +64,7 @@ impl Panel {
                     f.footer("I Review notes   Esc Main");
                     return;
                 }
-                let visible = f.height - 7;
+                let visible = f.height - 8;
                 let start = (*row + 1).saturating_sub(visible);
                 for (index, r) in selected.iter().enumerate().skip(start).take(visible) {
                     let mark = if index == *row { ">" } else { " " };
@@ -94,14 +95,34 @@ impl Panel {
 }
 
 impl Screen {
-    pub fn propose_discovery(&mut self, skill: Snapshot, count: usize, after: Option<ActivityId>) {
-        match discovery::preview(&skill, count, after) {
-            Ok(summary) => {
+    pub fn propose_discovery(
+        &mut self,
+        skill: Snapshot,
+        count: usize,
+        after: Option<ActivityId>,
+        choice: Choice,
+    ) {
+        let plan = Plan::new(&skill, count, after, choice)
+            .and_then(|plan| Ok((plan, plan.summary(&skill)?)));
+        match plan {
+            Ok((plan, summary)) => {
+                let title = if choice.external() {
+                    "Share skill and create tests?"
+                } else {
+                    "Create tests on this Mac?"
+                };
                 self.discovery = Some(Panel::Consent(
-                    Confirm::new("Create tests on this Mac?", summary, "Create tests"),
-                    skill,
-                    count,
-                    after,
+                    Confirm::new(
+                        title,
+                        summary,
+                        if choice.external() {
+                            "Included usage only"
+                        } else {
+                            "Create tests"
+                        },
+                    ),
+                    Box::new(skill),
+                    plan,
                 ))
             }
             Err(e) => self.error(e),
@@ -117,7 +138,7 @@ impl Screen {
                 let Some(approved) = confirm.key(key, height) else {
                     return;
                 };
-                let Some(Panel::Consent(_, skill, count, previous)) = self.discovery.take() else {
+                let Some(Panel::Consent(_, skill, plan)) = self.discovery.take() else {
                     unreachable!()
                 };
                 if !approved {
@@ -125,12 +146,16 @@ impl Screen {
                 }
                 let stop = Arc::new(AtomicBool::new(false));
                 let step = Arc::new(AtomicUsize::new(0));
-                self.discovery = Some(Panel::Busy(stop.clone(), step.clone(), count));
+                self.setup.once = None;
+                self.discovery = Some(Panel::Busy(
+                    stop.clone(),
+                    step.clone(),
+                    plan.count,
+                    plan.choice,
+                ));
                 self.defer(move || {
                     let result = cli::history().and_then(|db| {
-                        db.discover(&skill, count, previous, &stop, |n| {
-                            step.store(n, Ordering::Release)
-                        })
+                        db.discover(&skill, plan, &stop, |n| step.store(n, Ordering::Release))
                     });
                     let history = History::load();
                     Ok(Box::new(move |s| {
@@ -249,7 +274,7 @@ mod tests {
             ..Screen::default()
         };
         let skill = Snapshot::paste("Keep the original flags".as_bytes()).unwrap();
-        state.propose_discovery(skill, 10, None);
+        state.propose_discovery(skill, 10, None, Choice::Apple);
         attach(&app, state, true);
         assert!(app.text().contains(">  Cancel"));
         assert!(app.text().contains("25 local requests"));
@@ -261,7 +286,10 @@ mod tests {
     fn only_fresh_skill_setups_offer_model_authoring() {
         use mdbench::draft::Conditions;
         let mut setup = crate::ui::Setup::default();
-        assert_eq!(setup.creates_skill_tests(), discovery::ENABLED);
+        setup.saved = Some(Choice::Recorded);
+        assert!(!setup.creates_skill_tests());
+        setup.once = Some(Choice::Neon);
+        assert!(setup.creates_skill_tests());
         setup.config.conditions = Conditions::Compare;
         assert!(!setup.creates_skill_tests());
         setup.config.conditions = Conditions::Skill;

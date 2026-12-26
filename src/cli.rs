@@ -29,7 +29,9 @@ mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --skill FILE [--also-skill FILE]... [--compare-without-skill]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
 mdbench plan --regrade RUN --settings FILE [--reverify]
-mdbench discover --skill FILE [--tests N] [--after ID] [--on-device]
+mdbench settings [--check | --model astra|neon|both|apple|recorded]
+mdbench discover --skill FILE [--tests N] [--after ID] [--model MODEL] [--approve ID]
+mdbench discover --skill FILE [--tests N] [--after ID] --on-device
 mdbench discover list | show ID
 mdbench plan --skill FILE --generate [--tests N] (recorded simulation)
 mdbench plan --extend DRAFT --tests TOTAL
@@ -699,6 +701,7 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         }
     }
     match args.as_slice() {
+        ["settings", rest @ ..] => discovery::settings(rest),
         ["discover", rest @ ..] => discovery::run(rest),
         ["plan", "--regrade", name, "--settings", file, flags @ ..]
             if matches!(flags, [] | ["--reverify"]) =>

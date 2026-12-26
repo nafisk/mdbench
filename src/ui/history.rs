@@ -12,6 +12,7 @@ pub(super) struct History {
     drafts: Vec<(ActivityId, String)>,
     discoveries: Vec<ActivityId>,
     pub selected: usize,
+    pub model: Option<mdbench::author::discovery::Choice>,
     pub error: bool,
 }
 
@@ -36,9 +37,10 @@ impl History {
                     )
                 })
                 .collect();
-            Ok((rows, drafts, db.discoveries()?))
+            Ok((rows, drafts, db.discoveries()?, db.authoring_model()?))
         }) {
-            Ok((rows, drafts, discoveries)) => Self {
+            Ok((rows, drafts, discoveries, model)) => Self {
+                model,
                 drafts,
                 selected: usize::from(!rows.is_empty() || !discoveries.is_empty()),
                 discoveries,
@@ -117,6 +119,6 @@ impl History {
                 );
             }
         }
-        f.footer("Enter Open     N New     Q Quit");
+        f.footer("Enter Open   N New   S Settings   Q Quit");
     }
 }

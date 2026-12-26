@@ -56,6 +56,7 @@ mod editor;
 mod events;
 mod frame;
 mod history;
+mod models;
 mod paths;
 mod plan;
 mod reader;
@@ -73,6 +74,7 @@ use std::{cell::RefCell, rc::Rc};
 struct Screen {
     history: History,
     discovery: Option<discovery::Panel>,
+    models: Option<models::Picker>,
     job: Option<events::Job>,
     feed: events::Feed,
     confirm: Option<(recover::Choice, frame::Confirm)>,
@@ -92,6 +94,8 @@ impl Screen {
             f.line("Resize to 40 x 16");
         } else if let Some(dialog) = &mut self.overlay {
             dialog.draw(&mut f);
+        } else if let Some(picker) = &self.models {
+            picker.draw(&mut f, self.setup.saved);
         } else if let Some(panel) = &mut self.discovery {
             panel.draw(&mut f);
         } else if let Some((_, dialog)) = &mut self.confirm {
@@ -199,6 +203,10 @@ impl Screen {
             }
             return;
         }
+        if self.models.is_some() {
+            self.model_key(key);
+            return;
+        }
         if self.discovery.is_some() {
             self.discovery_key(key, rows.into());
             return;
@@ -249,6 +257,23 @@ impl Screen {
         }
         if self.choosing && self.active.is_none() {
             let picker = self.chooser();
+            if picker.navigation() && picker.parent.is_none() {
+                if key == KeyCode::Char('s') {
+                    let saved = picker.saved;
+                    self.select_model(models::Purpose::Settings, saved);
+                    return;
+                }
+                if key == KeyCode::Char('m') && picker.fresh() {
+                    let purpose = if picker.saved.is_none() {
+                        models::Purpose::First
+                    } else {
+                        models::Purpose::Once
+                    };
+                    let current = picker.once.or(picker.saved);
+                    self.select_model(purpose, current);
+                    return;
+                }
+            }
             let pack = picker.changes_pack(key);
             if key == KeyCode::Char('q') && picker.navigation() {
                 app.quit();
@@ -259,18 +284,27 @@ impl Screen {
                     Ok(Box::new(move |s| *s.chooser() = setup))
                 });
             } else if picker.key(key, rows.into()) {
+                self.setup.once = None;
                 self.choosing = false;
             } else if std::mem::take(&mut picker.requested) {
                 if picker.creates_skill_tests()
                     && let Some(skill) = picker.snapshot.clone()
                 {
                     let count = picker.config.count;
-                    self.propose_discovery(skill, count, None);
+                    if picker.saved.is_none() && picker.once.is_none() {
+                        self.select_model(models::Purpose::First, None);
+                        return;
+                    }
+                    let choice = picker.choice();
+                    self.propose_discovery(skill, count, None, choice);
                     return;
                 }
-                let setup = std::mem::take(picker);
+                let mut setup = std::mem::take(picker);
                 self.defer(move || {
                     let review = draft::Review::open(&setup);
+                    if review.is_ok() {
+                        setup.once = None;
+                    }
                     Ok(Box::new(move |s| {
                         *s.chooser() = setup;
                         match review {
@@ -310,9 +344,10 @@ impl Screen {
             KeyCode::Char('?') => {
                 self.overlay = Some(Overlay::new(
                     "Main",
-                    "N  New evaluation\nEnter  Open selection\nUp/Down  Move\nQ  Quit",
+                    "N  New evaluation\nS  Default model\nEnter  Open selection\nUp/Down  Move\nQ  Quit",
                 ))
             }
+            KeyCode::Char('s') => self.select_model(models::Purpose::Settings, self.setup.saved),
             KeyCode::Char('n') => self.choosing = true,
             KeyCode::Enter if self.history.selected == 0 => self.choosing = true,
             KeyCode::Enter if self.history.current_discovery().is_some() => {
@@ -367,6 +402,7 @@ fn mount(app: &App, path: Option<OsString>, mono: bool) {
         let history = History::load();
         Ok(Box::new(move |s| {
             s.choosing = supplied || history.selected == 0;
+            s.setup.saved = history.model;
             s.history = history;
         }))
     });
@@ -401,6 +437,7 @@ fn attach(app: &App, state: Screen, mono: bool) {
             && state.active.is_none()
             && state.job.is_none()
             && state.discovery.is_none()
+            && state.models.is_none()
             && state.confirm.is_none()
             && (state.choosing || state.review.is_some())
             && state.overlay.is_none()

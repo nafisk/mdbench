@@ -1290,3 +1290,39 @@ Reviews cannot certify drafts, execute test material or change scores.
 - `cargo test --locked --offline --no-default-features --lib discovery` covered twelve cases, including malformed feedback, cancellation before review, and older records. The combined `tui,on-device` build also passed the twelve library checks and two terminal checks.
 - `cargo test --locked --offline --test discovery` passed with both configurations. The preview now bounds ten tests at 25 sessions. Formatting and strict Clippy checks passed.
 - `discover --skill Release.md --tests 1 --on-device --json` on an isolated synthetic file produced three initial reviews, one draft and one independent request for revision. Reopening it returned identical JSON, zero trials and no validation claim. The model's proposed repair itself referenced a version outside the input. The finding requires human review.
+
+## T69 authoring models
+
+Astra, Neon and paired sessions use existing Codex and Antigravity CLI
+profiles. Opening the picker, previewing or saving a preference does not
+launch a client. Checking accounts is explicit. Approved external drafts
+check each selected client before sharing any prompt. The combined choice
+uses both for proposals, Astra for drafting and Neon for independent review.
+Only the model preference persists in the new settings table.
+
+- `cargo test --locked --offline --no-default-features` passed 252 tests.
+  The equivalent `--features tui` run passed 270. The combined
+  `--features tui,on-device --lib --bin mdbench --test discovery` run passed
+  142. Operator-only checks and the manual terminal fixture retain their
+  existing exclusions. `cargo fmt --check` and Clippy with warnings denied
+  passed for the combined targets.
+- `python3 -B tests/authoring.py` and `python3 -B tests/parity.py` exercised
+  recorded authoring and matched 20 answers, 120 checks and two averages.
+- `python3 -B tests/model_selection.py target/debug/mdbench` used isolated
+  synthetic executables. It covered consent, changed approvals, CLI argument
+  and environment boundaries, no fallback, preflight failures, oversized and
+  incomplete replies, unexpected tools, cancellation, role attribution and
+  reopening a saved default. A real terminal session used one paired override,
+  opened an incomplete set and returned to the Neon default.
+- `python3 -IB tests/codex_authoring.py --client "$CODEX_NATIVE_BINARY"`
+  passed with the pinned macOS arm64 client, synthetic login status and a
+  loopback-only sandbox. Five mock requests declared Astra with no tools.
+  Three reviews, one draft and its independent check completed. This caught
+  a Codex feature notice serialized as an error. The adapter suppresses
+  feature notices for this process while preserving error rejection.
+
+No signed-in generation, live account check, provider billing or cloud model
+identity was verified. The Antigravity stream tests use a stand-in. A listed
+model is availability information only. The CLI adapters are for private,
+unverified authoring, with included usage confirmed by the operator. They
+cannot establish billing limits or authorize scored trials. T65 remains open.

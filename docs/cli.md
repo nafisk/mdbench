@@ -20,7 +20,7 @@ For custom stage limits, save the complete `data.review.settings` object as JSON
 
 ## Review at the keyboard
 
-With the [terminal build](build.md), open a skill. Choose **Create tests** for [on-device authoring](#create-tests-from-a-skill) or **Review tests** for recorded work. Use
+With the [terminal build](build.md), open a skill. Choose **Create tests** for [model authoring](#create-tests-from-a-skill) or **Review tests** for recorded work. Use
 + or − to change the count, Tab to enter it directly, C to compare with the
 no-skill baseline, or P to change packs. Enter opens a test. E shows Expected
 inside the test and edits the selected row on the list. A adds a row. Use Tab
@@ -288,15 +288,35 @@ remain historical. A successful simulation demonstrates the workflow only.
 
 ## Create tests from a skill
 
-With the [on-device build](build.md#on-device-skill-review), select a file,
-folder or pasted skill. For a fresh **Skill only** setup leave **Pack** on
-**From skill**. Choose **Create tests**, inspect the local scope, then use Tab
-and Enter to approve. Esc leaves the skill untouched. To use an existing
-benchmark, press **P** and choose a pack. Comparisons and new versions keep
-their fixed suites. The recorded author is still available on the recorded
-CLI maintenance list.
+On a new **Skill only** evaluation, choose a file, folder or pasted skill.
+Press **M** to choose your first default. Later, **M** changes just the next
+draft. Press **S** on Main or in setup to change the saved default. These
+choices apply to new tests in the same private history. They leave previous
+drafts, active work, comparisons and scored runs intact. Use **P** to
+select an existing pack directly.
 
-Three independent, tool-free sessions of Apple's local system model read the
+| Model | Who proposes cases | Writer | Independent review |
+| --- | --- | --- | --- |
+| Astra + Neon | Both, in alternating sessions | Astra | Neon |
+| Astra | Astra | Astra | Fresh Astra session |
+| Neon | Neon | Neon | Fresh Neon session |
+| Apple on device | Apple | Apple | Fresh local session |
+| Recorded tests | Existing library | No generation | Existing controls |
+
+Astra and Neon use [your existing CLI sign-ins](authoring-connection.md).
+Press **C** inside the picker to check Codex sign-in and whether Antigravity
+lists Neon. Keep credentials in those clients. The picker lets you save
+a preference before signing in. Both clients must pass their checks to
+use the combined mode.
+The [Apple build](build.md#on-device-skill-review) works locally. A terminal
+build with no model support configured keeps the recorded first-run shortcut.
+
+Choosing a model never sends a skill. Select **Create tests**, inspect who
+receives the data and the maximum request count, then use Tab and Enter to
+approve included usage only. Esc cancels. In combined mode both providers can receive the skill
+and prior titles. Neon also receives the draft and private rubric to check it.
+
+Three separate sessions are instructed to use no tools and read the
 same captured Markdown. They consider core work, boundaries and regressions.
 Each can suggest five decisions. The app checks the quoted text against the
 skill and consolidates repeated suggestions. If there is too little coverage,
@@ -322,16 +342,33 @@ Each completed draft is saved first. A fresh session receives only that
 test and the cited rule. It checks whether the assignment is solvable and
 whether the expected answer and checks agree. Inspect its reasoning with
 **Enter**. A missing review stays visible. A review cannot certify a test.
-Ten drafts now require at most 25 local requests including these checks.
+Ten drafts now require at most 25 requests including these checks.
 
 The app saves each review and draft in private history. Esc stops after
 saving completed work. Reopen **Skill tests** on Main. An incomplete set
-stays incomplete rather than filling gaps with recorded examples.
+keeps its gaps visible.
 
 ### Scripts
 
-The first command previews the scope. Only the explicit `--on-device`
-option authorizes model requests for the supplied skill. The default is ten
+List installations or save a default with `settings`. Use `settings --check`
+to ask the clients about account or model availability. Use `--model` to
+override it once. The preview does not send prompts. Review the returned
+model, input and scope before reissuing the command with `--approve` and the
+full `ids.approval`. Changes to the skill, prior ID, count, instructions or
+model invalidate approval. Approve only when extra billing is disabled
+and your plan covers the work. This operation cannot authorize a scored run.
+With no saved preference, the CLI previews the combined model choice.
+
+```sh
+mdbench settings
+mdbench settings --check
+mdbench settings --model both
+mdbench discover --skill SKILL.md --model neon --json
+mdbench discover --skill SKILL.md --model neon --approve "$APPROVAL" --json
+```
+
+The explicit `--on-device` shortcut selects and approves Apple only. It
+cannot be combined with `--model` or `--approve`. The default is ten
 tests and the supported range is 1 to 12. The script accepts a file, directory
 or piped Markdown with `--skill -`. Use a private destination for JSON.
 
@@ -350,8 +387,10 @@ existing result to compare versions under a frozen benchmark instead.
 
 The JSON contains the skill fingerprint, model, instruction fingerprint,
 reviewer proposals, ranked groups and selected tests. Each test carries its
-source quote, line, priority and reviewer names. There are no tools, cloud
-calls, model credentials or paid requests. A session has a 120-second limit.
+source quote, line, priority and reviewer names. The draft records each
+stage's model. Only the on-device path keeps all model calls local.
+A generation request has a 120-second deadline on device and 180 seconds
+with Codex or Antigravity.
 A model refusal or context overflow can interrupt generation. There is no
 silent truncation or fallback. A rejected draft is marked and the rejected
 text is discarded. A short set returns exit 3. Restricted CI cannot dispatch.

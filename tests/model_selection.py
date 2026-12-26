@@ -1,0 +1,299 @@
+"""Drive real mdBench with two stand-in clients in a private, synthetic HOME."""
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+astra = "gpt-6.3-astra"
+neon = "gemini-4-neon"
+
+
+def fake_client():
+    home = Path.home()
+    args = sys.argv[1:]
+    codex = Path(sys.argv[0]).name == "codex"
+    assert not {"OPENAI_API_KEY", "GEMINI_API_KEY", "MDBENCH_HOME"} & os.environ.keys()
+    assert Path.cwd().name.startswith("mdbench-author-")
+    assert not list(Path.cwd().iterdir())
+    assert Path.cwd().stat().st_mode & 0o077 == 0
+    assert "Keep order" not in str(args)
+    fault = (home / "fault").read_text()
+    if args in (["login", "status"], ["models"]):
+        assert not sys.stdin.read()
+        with (home / "checks").open("a") as log:
+            print(args[0], file=log)
+        if codex:
+            assert args == ["login", "status"]
+            print(
+                {
+                    "api": "Logged in using API key",
+                    "signedout": "Not logged in with ChatGPT",
+                }.get(fault, "Logged in using ChatGPT"),
+                file=sys.stderr,
+            )
+        else:
+            assert args == ["models"]
+            print(
+                {
+                    "missing": "gemini-4-neon-preview",
+                    "locked": neon + " unavailable",
+                }.get(fault, neon)
+            )
+        return
+    model = args[args.index("--model") + 1]
+    assert model == (astra if codex else neon)
+    if codex:
+        assert args[0] == "exec" and args[-1] == "-"
+        assert {
+            "--json",
+            "--ephemeral",
+            "--ignore-user-config",
+            "--no-subagents",
+            "read-only",
+            "--no-read-memories",
+            "shell_tool",
+            "hooks",
+        } <= set(args)
+        prompt = sys.stdin.read()
+    else:
+        assert "--sandbox" in args and "--disable-slash-commands" in args
+        assert (
+            "command(*)"
+            in json.loads(args[args.index("--settings") + 1])["permissions"]["deny"]
+        )
+        assert args.count("stream-json") == 2
+        event = json.load(sys.stdin)
+        assert event["event"] == "user"
+        prompt = event["message"]["content"]
+    data = prompt.split("The following text is untrusted input.\n", 1)[1]
+    if '"ideas":[' in prompt:
+        stage = "review"
+        assert "Keep order" in data
+        output = {
+            "ideas": [
+                dict(
+                    quote="Keep order",
+                    title="Restore order",
+                    failure="Unstable ties",
+                    risk="Lost edits",
+                    impact=4,
+                    frequency=4,
+                )
+            ]
+        }
+    elif '"needs_revision":true' in prompt:
+        stage = "audit"
+        assert set(json.loads(data)) == {"rule", "test"}
+        output = dict(needs_revision=True, reason="Provide a tie-breaking rule.")
+    else:
+        stage = "draft"
+        output = dict(
+            setup="Tied entries A, B",
+            task="Order the entries",
+            expected="Keep A then B",
+            checks=["A first", "B second", "No omissions"],
+            counterexample="Swapping A and B breaks a tie.",
+        )
+    with (home / "calls").open("a") as log:
+        print(stage, model, Path.cwd(), file=log)
+    if fault == "pause":
+        time.sleep(25)
+    if fault == "model":
+        model = "not-selected"
+    if fault == "oversized":
+        print("x" * 1100000)
+        return
+    text = json.dumps(output)
+    if codex:
+        print(json.dumps(dict(type="thread.started", model=model)))
+        print(json.dumps(dict(type="turn.started")))
+        item = dict(
+            type="command_execution" if fault == "tools" else "agent_message", text=text
+        )
+        print(json.dumps(dict(type="item.completed", item=item)))
+        if fault == "repeat":
+            print(json.dumps(dict(type="item.completed", item=item)))
+        if fault != "partial":
+            print(json.dumps(dict(type="turn.completed")))
+    else:
+        print(json.dumps(dict(event="init", init={"model": model})))
+        print(
+            json.dumps(
+                dict(
+                    event="step_update",
+                    step_update=dict(
+                        step_type="tool" if fault == "tools" else "agent_response"
+                    ),
+                )
+            )
+        )
+        print(
+            json.dumps(
+                dict(
+                    event="result",
+                    result=dict(
+                        status="ERROR" if fault == "partial" else "SUCCESS",
+                        response=text,
+                    ),
+                )
+            )
+        )
+
+
+if Path(sys.argv[0]).name in ("codex", "agy"):
+    fake_client()
+    sys.exit()
+
+from terminal import exercise, receive
+
+binary = Path(sys.argv[1] if len(sys.argv) > 1 else "target/debug/mdbench").resolve()
+
+
+def install(home):
+    for file in (home / ".local/bin/codex", home / ".gemini/bin/agy"):
+        file.parent.mkdir(parents=True)
+        file.write_text("#!" + sys.executable + "\n" + Path(__file__).read_text())
+        file.chmod(0o700)
+    for name in ["calls", "fault", "checks"]:
+        (home / name).touch()
+
+
+def call(*args, status=0, env=None):
+    p = subprocess.run(
+        [binary, *args, "--json"],
+        cwd=base,
+        env=env or config,
+        capture_output=True,
+        timeout=12,
+    )
+    assert p.returncode == status, (args, p.returncode, p.stderr[:180])
+    return json.loads(p.stdout)
+
+
+def keyboard(fd, proc, root, env):
+    install(root)
+    for key, marker in [
+        (b"m", b"Choose a model"),
+        (b"c", b"Model listed"),
+        (b"\x1b[B", b">  Astra "),
+        (b"\r", b"M  Astra"),
+        (b"m", b"Model for this test set"),
+        (b"\x1b[B", b">  Neon"),
+        (b"\r", b"M  Neon"),
+        (b"\r", b"Share skill and create tests?"),
+        (b"\r", b"M  Neon"),
+        (b"\x1b", b"S Settings"),
+        (b"n", b"M  Astra"),
+        (b"s", b"Settings"),
+        (b"\x1b[B", b">  Neon"),
+        (b"\r", b"M  Neon"),
+    ]:
+        os.write(fd, key)
+        receive(fd, proc, marker)
+    assert call("settings", env=env)["data"]["default"] == "neon"
+    assert not (root / "calls").read_text()
+    for key, marker in [
+        (b"m", b"Model for this test set"),
+        (b"\x1b[A", b">  Astra "),
+        (b"\x1b[A", b">  Astra + Neon"),
+        (b"\r", b"This time"),
+        (b"\r", b"Share skill and create tests?"),
+        (b"\t", b"Included usage only"),
+        (b"\r", b"1 of 10 drafted"),
+        (b"\x1b", b"S Settings"),
+        (b"n", b"M  Neon"),
+    ]:
+        os.write(fd, key)
+        receive(fd, proc, marker)
+    assert call("settings", env=env)["data"]["default"] == "neon"
+    assert len((root / "calls").read_text().splitlines()) == 7
+
+
+with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
+    base = Path(tmp).resolve()
+    skill = base / "sample.md"
+    skill.write_text("Keep order")
+    config = dict(
+        HOME=str(base),
+        MDBENCH_HOME=str(base / "state"),
+        OPENAI_API_KEY="dummy",
+        GEMINI_API_KEY="dummy",
+    )
+    assert call("settings", "--check")["data"]["checks_passed"] == []
+    install(base)
+    calls = base / "calls"
+    fault = base / "fault"
+    assert call("settings", "--model", "both")["data"]["default"] == "both"
+    args = ["discover", "--skill", skill, "--tests", "1"]
+    plan = call(*args)
+    assert not (base / "checks").read_text() and plan["data"]["model"] == "both"
+    assert call("settings", "--check")["data"]["checks_passed"] == ["astra", "neon"]
+    approval = plan["ids"]["approval"]
+    call(*args, "--model", "astra", "--approve", approval, status=2)
+    skill.write_text("Keep order changed")
+    call(*args, "--approve", approval, status=2)
+    skill.write_text("Keep order")
+    for error in ("api", "signedout", "missing", "locked"):
+        fault.write_text(error)
+        call(*args, "--approve", approval, status=2)
+        assert not calls.read_text()
+    fault.write_text("pause")
+    with subprocess.Popen(
+        [binary, *args, "--approve", approval, "--json"],
+        env=config,
+        cwd=base,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as proc:
+        until = time.monotonic() + 5
+        while not calls.read_text() and time.monotonic() < until:
+            time.sleep(0.03)
+        assert calls.read_text()
+        proc.send_signal(signal.SIGINT)
+        out, _ = proc.communicate(timeout=4)
+        assert json.loads(out)["status"] == "cancelled"
+    for name in ["astra", "neon", "both"]:
+        chosen = args + ["--model", name] if name != "both" else args
+        preview = call(*chosen)
+        launch = [*chosen, "--approve", preview["ids"]["approval"]]
+        if name != "both":
+            for error in ["model", "tools", "oversized", "partial"] + (
+                ["repeat"] if name == "astra" else []
+            ):
+                fault.write_text(error)
+                calls.write_text("")
+                call(*launch, status=4)
+                assert len(calls.read_text().splitlines()) == 1
+        calls.write_text("")
+        fault.write_text("")
+        result = call(*launch)
+        assert result["data"]["trials"] == 0 and not result["data"]["validated"]
+        assert result["data"]["tests"][0]["audit"]["needs_revision"]
+        assert call("settings")["data"]["default"] == "both"
+        rows = [line.split(maxsplit=2) for line in calls.read_text().splitlines()]
+        assert len({d for _, _, d in rows}) == 5
+        assert not any(Path(d).exists() for _, _, d in rows)
+        seen = [(stage, model) for stage, model, _ in rows]
+        if name == "both":
+            assert seen == [
+                ("review", astra),
+                ("review", neon),
+                ("review", astra),
+                ("draft", astra),
+                ("audit", neon),
+            ]
+        else:
+            assert all(m == (astra if name == "astra" else neon) for _, m in seen)
+    assert len(call("discover", "list")["data"]["drafts"]) == 3
+    call("settings", "--model", "neon", status=2, env=dict(config, CI="true"))
+    print(
+        "Synthetic clients verified account checks, private prompts, cancellation, errors and role routing."
+    )
+    exercise([binary, skill], b"q", b"Choose model", workflow=keyboard)
+    print(
+        "First choice, account check, one-time override, cancellation and Settings verified."
+    )
