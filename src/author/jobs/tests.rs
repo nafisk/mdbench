@@ -346,3 +346,35 @@ fn validation_receipt_binds_private_patch_evidence_and_public_case() {
             && !doc.contains("unshared candidate")
     );
 }
+
+#[test]
+fn proposals_need_explicit_review_then_separate_validation() {
+    let (_home, mut db, _, p) = fixture(1);
+    let stop = AtomicBool::new(false);
+    let launch = grant(&mut db, &p, "create");
+    db.run_author(&launch, &stop).unwrap();
+    let d = db.author_draft(p.draft).unwrap();
+    let mut item = d.slots[0].item.clone().unwrap();
+    item.checks.clear();
+    db.edit_author_slot(d.id, d.revision, 1, &item).unwrap();
+    assert!(db.plan_validation(d.id).is_err());
+    for (key, accept) in [("decline", false), ("approve", true)] {
+        let id = db
+            .plan_author_change(d.id, Operation::ProposeChecks, 1)
+            .unwrap();
+        let plan = db.author_plan(id).unwrap().unwrap();
+        let request = grant(&mut db, &plan, key);
+        db.run_author(&request, &stop).unwrap();
+        let draft = db.author_draft(d.id).unwrap();
+        assert!(db.review_proposal(d.id, d.revision, 1, true).is_err());
+        db.review_proposal(d.id, draft.revision, 1, accept).unwrap();
+        let saved = db.author_draft(d.id).unwrap();
+        assert!(saved.slots[0].validation.is_none() && saved.slots[0].proposal.is_none());
+        assert_eq!(
+            saved.slots[0].item.as_ref().unwrap().checks.is_empty(),
+            !accept
+        );
+        assert_eq!(db.plan_validation(d.id).is_ok(), accept);
+    }
+    assert!(db.history().unwrap().is_empty());
+}

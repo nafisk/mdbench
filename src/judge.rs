@@ -112,11 +112,19 @@ fn validate(text: &str, case: &Case, answer: &str) -> Option<BTreeMap<String, Ra
         .filter(|c| matches!(c.kind, CheckKind::Judged | CheckKind::Combined))
         .map(|c| c.id.as_str())
         .collect();
-    if expected.is_empty() || response.ratings.len() != expected.len() {
+    checked_ratings(response.ratings, &expected, answer)
+}
+
+pub(crate) fn checked_ratings(
+    input: Vec<Rating>,
+    expected: &BTreeSet<&str>,
+    answer: &str,
+) -> Option<BTreeMap<String, Rating>> {
+    if expected.is_empty() || input.len() != expected.len() {
         return None;
     }
     let mut ratings = BTreeMap::new();
-    for rating in response.ratings {
+    for rating in input {
         if !expected.contains(rating.criterion.as_str())
             || rating.reason.trim().is_empty()
             || rating.quote.trim().is_empty()

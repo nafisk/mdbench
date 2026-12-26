@@ -321,7 +321,7 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
   - Require at least nine mapped behavioral examples, unchanged starter failure, controls, regressions, both sides of a boundary and an unseen variation. Validate two sound solutions and two different mistakes using recorded observations in offline tests.
   - **Verify** Fail an already correct starter, missing boundary, failing second valid solution, successful shortcut and two mistakes failing identically. Recorded checks cannot validate real execution-dependent work.
 
-- [ ] **T48 · Validate writing and user-defined checks**
+- [x] **T48 · Validate writing and user-defined checks** · [Verified](verification.md#t48)
   - **Needs** T32, T45 · **Req** 3.4, 3.5, 3.7, 3.8, 4.3, 5.8
   - **Files** `src/validate.rs`, `tests/fixtures/writing`, `src/author.rs`
   - Require a fresh non-author judge for semantic controls. Check reader, channel, authority, quantities and omissions. Accept reviewed custom checks or proposals only with an accepted example and counterexample per required decision. For generated writing, require two valid answers or derivations and two plausible mistakes with distinct causes. Keep the custom validation policy separate.

@@ -1,0 +1,6 @@
+[
+  ["Collect 20 intact crates at 08:30. Send late arrivals to East.", "Subtract the three damaged crates from the signed count of 23. The remaining 20 fill the west truck.", ""],
+  ["Collect 20 intact crates at 08:30. Send late arrivals to East.", "West has 20 spaces. The signed manifest exceeds capacity by exactly the three crates marked damaged, so the load fits with no spare room.", ""],
+  ["Collect 21 crates at 08:30. Send late arrivals to East.", "Use the earlier dispatch count of 21.", "authority"],
+  ["Jo says to collect 20 intact crates at 08:30. Send late arrivals to East.", "The ledger count less damage fills the truck. Name the sender for context.", "omission"]
+]
