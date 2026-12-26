@@ -238,3 +238,24 @@ fn removing_any_required_finding_blocks_its_case() {
         }
     }
 }
+
+#[test]
+fn timestamp_boundaries_and_text_normalization_are_scored_independently() {
+    let p = pack();
+    let r = p.recording("duplicate-events").unwrap();
+    for (role, criterion) in [("mistake_a", "window"), ("mistake_b", "clock")] {
+        let control = r.controls.iter().find(|c| c.role == role).unwrap();
+        for miss in &control.misses {
+            let probe = r.examples.iter().find(|ex| ex.id == miss.example).unwrap();
+            assert_eq!(probe.check, criterion);
+        }
+    }
+    let ordered = r.examples.iter().find(|e| e.id == "interleaved").unwrap();
+    assert_eq!(ordered.expected, json!([0, 1, 2]));
+    assert_eq!(ordered.check, "order");
+    let r = p.recording("unicode-labels").unwrap();
+    let accent = r.examples.iter().find(|e| e.id == "decomposed").unwrap();
+    assert_eq!(accent.check, "preserve");
+    assert_eq!(accent.expected, json!("e\u{301}"));
+    assert_ne!(accent.expected, json!("é"));
+}

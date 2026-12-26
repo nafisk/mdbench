@@ -148,4 +148,9 @@ history:
     date: 2026-12-26
     status: verified
     evidence: "verification.md#t15"
+  - phase: implementation_review
+    task: T12
+    date: 2026-12-26
+    status: verified
+    evidence: "verification.md#t12-follow-up"
 updated: 2026-12-26

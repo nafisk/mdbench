@@ -112,6 +112,16 @@
         "cells": 1
       },
       "expected": "é"
+    },
+    {
+      "id": "decomposed",
+      "category": "unseen",
+      "check": "preserve",
+      "input": {
+        "label": "é",
+        "cells": 2
+      },
+      "expected": "é"
     }
   ],
   "controls": [

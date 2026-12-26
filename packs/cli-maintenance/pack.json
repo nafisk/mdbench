@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": "mdbench/cli-maintenance",
-  "release": "1.0.0-offline",
+  "release": "1.0.1-offline",
   "track": "regression",
   "terms": {
     "license": "Original mdBench training fixtures for local use",

@@ -164,6 +164,17 @@ Completed the ten-case offline release with 112 distinct per-case examples and 5
 
 **Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.
 
+### T12 follow-up
+
+2026-12-26 · Criteria 3.3, 3.7, 6.3
+
+Updated the simulated offline pack to 1.0.1 after Neon review. The clock example now isolates timer refresh from expiry. Interleaved keys expose grouped output and a decomposed accent with spare space tests code point preservation independently of clipping. All 58 Rust tests passed, including nine static pack checks over 114 examples. No patch ran.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test pack`
+
 ## T13
 
 Select and edit a draft · 2026-12-26 · Criteria 1.4, 1.5, 1.6, 1.8, 2.1, 2.2, 2.3, 2.4, 3.8, 8.1
