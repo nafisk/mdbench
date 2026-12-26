@@ -145,6 +145,12 @@ pub struct Draft {
 }
 
 impl Draft {
+    pub(crate) fn for_replay(mut self, conditions: Conditions) -> Self {
+        self.setup.conditions = conditions;
+        self.revision = 1;
+        self
+    }
+
     pub fn source(&self) -> &Source {
         &self.source
     }

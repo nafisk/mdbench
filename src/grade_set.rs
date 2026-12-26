@@ -229,7 +229,7 @@ impl Store {
             reverify,
         });
         review.parent = Some(run);
-        review.input_root = None;
+        // Keep the original input root excluded from operator policy storage.
         review.files.clear();
         let draft = self.draft(review.draft, Some(review.candidate.draft_revision()))?;
         review.comparison = Some(crate::compare::Controls::freeze(&review, &draft)?);

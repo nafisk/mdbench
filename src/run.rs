@@ -2,6 +2,8 @@
 #[path = "grade_set.rs"]
 pub mod grade_set;
 mod inspect;
+mod replay;
+pub use replay::Replay;
 #[path = "recovery.rs"]
 pub mod recovery;
 mod stop;
@@ -15,7 +17,7 @@ use crate::{
     runtime,
     store::{self, Record, Run, Store},
 };
-pub use inspect::{AttemptView, JudgeAttempt, RunView, TestView, TrialView};
+pub use inspect::{AttemptView, JudgeAttempt, Provenance, RunView, TestView, TrialView};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use std::fs::File;
@@ -272,7 +274,21 @@ impl Store {
                 trials: candidate.members().len() * candidate.repetitions(),
                 simulated: true,
             };
+            let supplied = run.skill.is_some();
             Self::insert_record(&tx, &Record::new(run, vec![]))?;
+            tx.execute(
+                "INSERT INTO run_provenance VALUES(?1,1,?2,?3,?4)",
+                params![
+                    id.to_string(),
+                    env!("CARGO_PKG_VERSION"),
+                    supplied,
+                    if supplied {
+                        "unknown"
+                    } else {
+                        "not_applicable"
+                    }
+                ],
+            )?;
             tx.execute(
                 "INSERT INTO run_bindings VALUES(?1,?2,?3)",
                 params![id.to_string(), plan, i as i64],
