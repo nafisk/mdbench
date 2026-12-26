@@ -164,3 +164,20 @@ fn every_case_requires_all_categories_and_nine_unique_inputs() {
         dir.edit(&path, |_| ());
     }
 }
+
+#[test]
+fn non_ascii_boundaries_and_reordered_events_keep_their_recorded_meaning() {
+    let p = pack();
+    for (case, example, expected) in [
+        ("unicode-labels", "double", json!("a\u{301}\u{327}")),
+        ("unicode-labels", "gap", json!("a")),
+        ("stream-resume", "sticky", json!(6)),
+        ("stream-resume", "hole", json!(11)),
+        ("duplicate-events", "refresh", json!([0, 2])),
+        ("duplicate-events", "off", json!([0, 1])),
+    ] {
+        let recording = p.recording(case).unwrap();
+        let found = recording.examples.iter().find(|e| e.id == example).unwrap();
+        assert_eq!(found.expected, expected, "{case} {example}");
+    }
+}

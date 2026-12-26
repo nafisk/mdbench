@@ -1,0 +1,20 @@
+--- a/labels.py
++++ b/labels.py
+@@ -1,2 +1,16 @@
++import unicodedata as ud
+ def clip(job):
+-    return job["label"][:job["cells"]]
++    clusters = []
++    for char in job["label"]:
++        if not ud.category(char).startswith("M"):
++            clusters.append([char])
++        elif clusters:
++            clusters[-1].append(char)
++    used = 0
++    end = 0
++    for cluster in clusters:
++        used += 1 + (ud.east_asian_width(cluster[0]) in {"W", "F"})
++        if used > job["cells"]:
++            break
++        end += 1
++    return "".join("".join(group) for group in clusters[:end])

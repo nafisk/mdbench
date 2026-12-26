@@ -1,0 +1,12 @@
+--- a/stream.py
++++ b/stream.py
+@@ -1,2 +1,8 @@
+ def resume(batch):
+-    return max([batch["cursor"]] + [n for n, state in batch["events"] if state == "ack"])
++    next_id = batch["cursor"] + 1
++    for seq, status in sorted(batch["events"]):
++        if seq > next_id:
++            break
++        if seq == next_id and status == "ack":
++            next_id += 1
++    return next_id - 1

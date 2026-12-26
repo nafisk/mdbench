@@ -137,3 +137,16 @@ Added export flag precedence, held retry allowances and short UTF-8 writes. Each
 - `cargo test --locked --offline --test pack`
 
 **Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.
+
+## T11
+
+Add Unicode labels, stream resume and duplicate events · 2026-12-26 · Criteria 2.3, 3.3, 3.7, 6.3
+
+Added three assignments for width-aware Unicode clipping, out-of-order acknowledgements and tenant-local duplicate windows. Checked 77 examples across seven cases with private patches and two independent solutions per case. Repeated the public source and private control mutations, coverage deletions and category checks for every assignment. All 38 Rust tests passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test pack`
+
+**Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.

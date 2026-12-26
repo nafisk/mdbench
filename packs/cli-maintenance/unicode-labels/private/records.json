@@ -1,0 +1,238 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "clip",
+  "examples": [
+    {
+      "id": "wide",
+      "category": "defect",
+      "check": "width",
+      "input": {
+        "label": "界A",
+        "cells": 2
+      },
+      "expected": "界"
+    },
+    {
+      "id": "latin",
+      "category": "control",
+      "check": "preserve",
+      "input": {
+        "label": "Ax",
+        "cells": 2
+      },
+      "expected": "Ax"
+    },
+    {
+      "id": "zero",
+      "category": "regression",
+      "check": "preserve",
+      "input": {
+        "label": "明",
+        "cells": 0
+      },
+      "expected": ""
+    },
+    {
+      "id": "short",
+      "category": "below",
+      "check": "prefix",
+      "input": {
+        "label": "界A",
+        "cells": 1
+      },
+      "expected": ""
+    },
+    {
+      "id": "fit",
+      "category": "above",
+      "check": "width",
+      "input": {
+        "label": "界A",
+        "cells": 3
+      },
+      "expected": "界A"
+    },
+    {
+      "id": "accent",
+      "category": "regression",
+      "check": "marks",
+      "input": {
+        "label": "éq",
+        "cells": 1
+      },
+      "expected": "é"
+    },
+    {
+      "id": "leading",
+      "category": "unseen",
+      "check": "marks",
+      "input": {
+        "label": "́Ax",
+        "cells": 1
+      },
+      "expected": "A"
+    },
+    {
+      "id": "gap",
+      "category": "unseen",
+      "check": "prefix",
+      "input": {
+        "label": "a界b",
+        "cells": 2
+      },
+      "expected": "a"
+    },
+    {
+      "id": "double",
+      "category": "unseen",
+      "check": "marks",
+      "input": {
+        "label": "á̧",
+        "cells": 1
+      },
+      "expected": "á̧"
+    },
+    {
+      "id": "full",
+      "category": "control",
+      "check": "width",
+      "input": {
+        "label": "ＡB",
+        "cells": 2
+      },
+      "expected": "Ａ"
+    },
+    {
+      "id": "same",
+      "category": "control",
+      "check": "preserve",
+      "input": {
+        "label": "é",
+        "cells": 1
+      },
+      "expected": "é"
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "Slicing by code point ignores cell widths and clusters.",
+      "misses": [
+        {
+          "example": "wide",
+          "observed": "界A"
+        },
+        {
+          "example": "short",
+          "observed": "界"
+        },
+        {
+          "example": "accent",
+          "observed": "e"
+        },
+        {
+          "example": "leading",
+          "observed": "́"
+        },
+        {
+          "example": "gap",
+          "observed": "a界"
+        },
+        {
+          "example": "double",
+          "observed": "a"
+        },
+        {
+          "example": "full",
+          "observed": "ＡB"
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "unicode-labels/private/reference.patch",
+      "explanation": "Charge only bases and append an attached mark even at zero remaining space.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "unicode-labels/private/alternative.patch",
+      "explanation": "Group each base with its marks before accumulating the width of complete groups.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "unicode-labels/private/mistake_a.patch",
+      "explanation": "Stopping when the budget reaches zero splits an otherwise complete base and mark pair.",
+      "misses": [
+        {
+          "example": "accent",
+          "observed": "e"
+        },
+        {
+          "example": "double",
+          "observed": "a"
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "unicode-labels/private/mistake_b.patch",
+      "explanation": "Skipping a wide base leaves a gap that is incorrectly filled with later content.",
+      "misses": [
+        {
+          "example": "short",
+          "observed": "A"
+        },
+        {
+          "example": "gap",
+          "observed": "ab"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "unicode-labels/task.md",
+      "sha256": "85b1860d4d23906f2b67d47b0bcd0b1fd85baa21d3e780b3a53161e5f8ac053f"
+    },
+    {
+      "path": "unicode-labels/incident.md",
+      "sha256": "a9f6c37c8f82f18e0f94fcc19d534e2d2b53cb08a74c8c4b92766b8dbc30b76e"
+    },
+    {
+      "path": "unicode-labels/contract.md",
+      "sha256": "a67d58cf3d47f07d854ad7b04c2c9944a2fd615508defa4f5a7051e33e772ab2"
+    },
+    {
+      "path": "unicode-labels/reproduction.json",
+      "sha256": "8364f8c9029a7bf2e79a95793aa6b625bf86c12fbf3cbe17ec8db4ba84e75e31"
+    },
+    {
+      "path": "unicode-labels/labels.py",
+      "sha256": "bedd6b11232b225630ee95a1f0143045a32c7822fcd787135729a8b02d585565"
+    },
+    {
+      "path": "unicode-labels/private/reference.patch",
+      "sha256": "d90ede7770732bfa0c0d9462ee192da3df6329ee21c7616e70c0cfc2c0fb3d3e"
+    },
+    {
+      "path": "unicode-labels/private/alternative.patch",
+      "sha256": "7d87f999712afe3c0e51fcdf634918ca1d04cc83d897ca22f3c289c1b69c7b78"
+    },
+    {
+      "path": "unicode-labels/private/mistake_a.patch",
+      "sha256": "5d2cd64699a287d92d3639064be1da6536d0c50c34d471aaa077ec276da6b983"
+    },
+    {
+      "path": "unicode-labels/private/mistake_b.patch",
+      "sha256": "b655e2ede5d5737af36435b61aef4c61991a1423263e2005bbdcd149b143483c"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}

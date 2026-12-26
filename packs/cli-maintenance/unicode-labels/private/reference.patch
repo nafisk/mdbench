@@ -1,0 +1,19 @@
+--- a/labels.py
++++ b/labels.py
+@@ -1,2 +1,15 @@
++import unicodedata as ud
+ def clip(job):
+-    return job["label"][:job["cells"]]
++    result = []
++    left = job["cells"]
++    for ch in job["label"]:
++        if ud.category(ch).startswith("M"):
++            if result:
++                result.append(ch)
++            continue
++        width = 2 if ud.east_asian_width(ch) in "WF" else 1
++        if width > left:
++            break
++        result.append(ch)
++        left -= width
++    return "".join(result)

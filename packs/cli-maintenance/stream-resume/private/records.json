@@ -1,0 +1,304 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "entry": "resume",
+  "examples": [
+    {
+      "id": "hole",
+      "category": "defect",
+      "check": "gap",
+      "input": {
+        "cursor": 10,
+        "events": [
+          [
+            11,
+            "ack"
+          ],
+          [
+            12,
+            "pending"
+          ],
+          [
+            13,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 11
+    },
+    {
+      "id": "empty",
+      "category": "control",
+      "check": "cursor",
+      "input": {
+        "cursor": 9,
+        "events": []
+      },
+      "expected": 9
+    },
+    {
+      "id": "older",
+      "category": "below",
+      "check": "cursor",
+      "input": {
+        "cursor": 7,
+        "events": [
+          [
+            6,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 7
+    },
+    {
+      "id": "next",
+      "category": "above",
+      "check": "cursor",
+      "input": {
+        "cursor": 7,
+        "events": [
+          [
+            8,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 8
+    },
+    {
+      "id": "shuffle",
+      "category": "regression",
+      "check": "order",
+      "input": {
+        "cursor": 0,
+        "events": [
+          [
+            2,
+            "ack"
+          ],
+          [
+            1,
+            "ack"
+          ],
+          [
+            3,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 3
+    },
+    {
+      "id": "sticky",
+      "category": "unseen",
+      "check": "durable",
+      "input": {
+        "cursor": 4,
+        "events": [
+          [
+            5,
+            "ack"
+          ],
+          [
+            5,
+            "pending"
+          ],
+          [
+            6,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 6
+    },
+    {
+      "id": "repeat",
+      "category": "control",
+      "check": "durable",
+      "input": {
+        "cursor": 1,
+        "events": [
+          [
+            2,
+            "ack"
+          ],
+          [
+            2,
+            "ack"
+          ],
+          [
+            3,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 3
+    },
+    {
+      "id": "sparse",
+      "category": "unseen",
+      "check": "gap",
+      "input": {
+        "cursor": 1,
+        "events": [
+          [
+            1000000000,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 1
+    },
+    {
+      "id": "late",
+      "category": "unseen",
+      "check": "order",
+      "input": {
+        "cursor": 7,
+        "events": [
+          [
+            8,
+            "pending"
+          ],
+          [
+            9,
+            "ack"
+          ],
+          [
+            8,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 9
+    },
+    {
+      "id": "at",
+      "category": "regression",
+      "check": "cursor",
+      "input": {
+        "cursor": 4,
+        "events": [
+          [
+            4,
+            "ack"
+          ]
+        ]
+      },
+      "expected": 4
+    },
+    {
+      "id": "pending",
+      "category": "control",
+      "check": "gap",
+      "input": {
+        "cursor": 0,
+        "events": [
+          [
+            1,
+            "pending"
+          ]
+        ]
+      },
+      "expected": 0
+    }
+  ],
+  "controls": [
+    {
+      "role": "starter",
+      "patch": null,
+      "explanation": "The highest acknowledgement skips earlier unfinished entries.",
+      "misses": [
+        {
+          "example": "hole",
+          "observed": 13
+        },
+        {
+          "example": "sparse",
+          "observed": 1000000000
+        }
+      ]
+    },
+    {
+      "role": "reference",
+      "patch": "stream-resume/private/reference.patch",
+      "explanation": "Collect all acknowledged numbers and walk one contiguous prefix.",
+      "misses": []
+    },
+    {
+      "role": "alternative",
+      "patch": "stream-resume/private/alternative.patch",
+      "explanation": "Sort receipts by number and advance the next required sequence without scanning gaps.",
+      "misses": []
+    },
+    {
+      "role": "mistake_a",
+      "patch": "stream-resume/private/mistake_a.patch",
+      "explanation": "A one-pass cursor drops early acknowledgements for later sequence numbers.",
+      "misses": [
+        {
+          "example": "shuffle",
+          "observed": 1
+        },
+        {
+          "example": "late",
+          "observed": 8
+        }
+      ]
+    },
+    {
+      "role": "mistake_b",
+      "patch": "stream-resume/private/mistake_b.patch",
+      "explanation": "Keeping only the last observation loses a durable receipt.",
+      "misses": [
+        {
+          "example": "sticky",
+          "observed": 4
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "stream-resume/task.md",
+      "sha256": "88c9cc41100e3e486f843225e617745d7fe7ed262bea2ff3eb810e6dbbc1cd68"
+    },
+    {
+      "path": "stream-resume/incident.md",
+      "sha256": "1cc75ecd80a4ea6928aa5c6d3482cd2bf8474fabbb673c32a9397d9a49df0fe1"
+    },
+    {
+      "path": "stream-resume/contract.md",
+      "sha256": "335e1e13a53e68cc2fb610a433909b58ad9e720fdbcb462ed53b5887d2a7568a"
+    },
+    {
+      "path": "stream-resume/reproduction.json",
+      "sha256": "ffd5a657330f8a64951b185c3426aedb8655d1ebc7b5baab89fbfe3bde9f8980"
+    },
+    {
+      "path": "stream-resume/stream.py",
+      "sha256": "c3d5a712d9c0b3ccd1a85721420ea584405d7154ea2f66973d6241aaac4c9fc0"
+    },
+    {
+      "path": "stream-resume/private/reference.patch",
+      "sha256": "534e40fa5f14f0c351794ee0d32d1375ccf6c101df701f2d1c464395c9d98909"
+    },
+    {
+      "path": "stream-resume/private/alternative.patch",
+      "sha256": "c2b9880ed01263eda650e8a114b2d6323c97faaabe026cecf85f3d2c5b1396f9"
+    },
+    {
+      "path": "stream-resume/private/mistake_a.patch",
+      "sha256": "9c06849f30433e0371fbec6db80c114ed7f89e5a562f8db3f71413888867e504"
+    },
+    {
+      "path": "stream-resume/private/mistake_b.patch",
+      "sha256": "089bd8b0a5580434e9ac884a804f05b7b136f154facf9e049f6995e8d4b82fdd"
+    },
+    {
+      "path": "environment.md",
+      "sha256": "90046a2253b05ca6a18efac0e75616cd233463bd8377bb111b18002c8a7ca8f4"
+    }
+  ]
+}
