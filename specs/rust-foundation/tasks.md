@@ -413,7 +413,7 @@ Design §§6, 8–9. No live profile is selectable until its own evidence is com
   - Rehearse the approved keyboard scenarios and compare stored CLI and TUI results for identical scripted inputs. Report missing evidence separately.
   - **Verify** Trace all 19 acceptance examples across the two feature builds. Check monochrome, hostile inputs, resize, saved answers, warnings and recovery at 80×24, 40×16 and 39×15.
 
-- [x] **T62 · Exercise the candidate provider offline** · [Verified](verification.md#t62)
+- [x] **T62 · Exercise the candidate provider offline** · [Verified](verification.md#t62) · [Follow-up](verification.md#t62-follow-up)
   - **Needs** T29, T36, T49 · **Req** 4.2, 4.7, 5.1, 5.2, 5.8, 7.3
   - **Files** `src/runtime/codex.rs`, `docs/verification.md`
   - Drive the provider adapter through an instrumented offline transport for authoring, validation, execution and judging. Require a tool-disabled client, clean instruction manifest, stage-specific schema and per-attempt budget. Keep each live capability disabled until separately proven. Test without OCI or renderer libraries.

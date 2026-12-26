@@ -111,10 +111,20 @@ model calls or CI.
 `cargo test --locked --offline --no-default-features --lib runtime::codex`
 runs the [offline adapter](../src/runtime/codex.rs) against a scripted
 transport. Authoring, validation, answer generation and judging accept
-different final schemas. The transport exposes a separate endpoint, requested
-model, resolved revision, instruction manifest and cost ceiling for each
-attempt. The test injects extra events and revokes a local grant between
-request and response. Starter instruction files remain ordinary input data.
+different final schemas. Only execution may attach the skill as instructions.
+Starter instruction files and authoring source material remain data.
+
+An active rehearsal must match the reviewed attempt ID, stage, client,
+recipient, model, settings, inputs and cost reservation. Its scope is checked
+before and after each transport read, including the end of the stream.
+A local simulation grant cannot authorize the rehearsal. The scripted
+transport knows one synthetic revision, \`fixture-2026-04-01\`. Either this
+pin or the alias \`fixture\` may request it. Both need the same resolved
+revision in the response for that attempt.
+
+Validation must name the reviewed check. The judge must cover each reviewed
+criterion once and quote the supplied answer. The rehearsal rejects a changed
+input or a response for another attempt.
 
 The [Codex non-interactive guide](https://developers.openai.com/codex/noninteractive/)
 documents structured events, final-answer capture, output schemas and
