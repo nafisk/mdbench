@@ -186,6 +186,15 @@ fn partial_set_has_no_fallback_and_same_evidence_is_charged_once() {
         3,
     );
     let partial = home.json(&["show", "1", "--grade-set", set], "", 0);
+    let diff = home.json(
+        &["compare", "1", "--against", "1", "--grade-set", set],
+        "",
+        0,
+    );
+    assert_eq!(diff["ids"]["grade_set"], set);
+    assert!(diff["data"]["delta"].is_null());
+    assert_eq!(diff["data"]["candidate"]["trials"]["observed"], 9);
+    assert_eq!(diff["data"]["baseline"]["trials"]["observed"], 10);
     let rows = partial["data"]["cases"].as_array().unwrap();
     assert_eq!(rows.iter().filter(|r| r["average"].is_string()).count(), 9);
     assert!(rows[0]["trials"][0]["score"].is_null());
@@ -218,6 +227,18 @@ fn partial_set_has_no_fallback_and_same_evidence_is_charged_once() {
     });
     run("race-b");
     run("after-low-score");
+    let changes = home.json(
+        &["compare", "1", "--against", "1", "--against-grade-set", set],
+        "",
+        0,
+    );
+    assert!(
+        changes["data"]["reasons"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("Different grading policy"))
+    );
+    assert!(changes["data"]["delta"].is_null());
     let original = home.json(&["show", "1"], "", 0);
     assert_eq!(original["data"]["cases"][0]["trials"][0]["score"], 9);
     let revised = home.json(&["show", "1", "--grade-set", set, "--case", "1"], "", 0);

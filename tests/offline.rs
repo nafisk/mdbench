@@ -463,3 +463,21 @@ fn repeating_finalized_work_links_the_new_run_and_changed_plans_bind_the_parent(
     );
     assert_eq!(plan["data"]["review"]["parent"], first["ids"]["runs"][0]);
 }
+
+#[test]
+fn compare_retains_parent_and_never_dispatches() {
+    let r = Run::new(true, 1048576, "2");
+    let first = r.home.json(&r.args(), "", 0);
+    let mut again = r.args();
+    again[7] = "request-43";
+    let second = r.home.json(&again, "", 0);
+    let a = second["ids"]["runs"][0].as_str().unwrap();
+    let baseline = first["ids"]["runs"][1].as_str().unwrap();
+    let chosen = r.home.json(&["compare", a, "--against", baseline], "", 0);
+    assert_eq!(chosen["ids"]["baseline"], baseline);
+    assert_eq!(chosen["data"]["delta"]["amount"], "0.0");
+    let default = r.home.json(&["compare", a], "", 0);
+    assert_eq!(default["ids"]["baseline"], first["ids"]["runs"][0]);
+    assert_eq!(r.count("stage_attempts"), 8);
+    assert_eq!(r.count("requests"), 2);
+}

@@ -32,6 +32,7 @@ mdbench review PLAN_ID [--json]
 mdbench run PLAN_ID --approve PLAN_ID --grant GRANT_ID --request KEY
 mdbench list
 mdbench show RUN [--grade-set ID] [--case N [--trial N]]
+mdbench compare RUN [--against BASE] [--grade-set ID] [--against-grade-set ID]
 mdbench request show KEY
 mdbench request stop KEY
 mdbench pack add|update DIRECTORY | list | remove SOURCE
@@ -561,6 +562,7 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         ),
         ["run", args @ ..] => runs::run(args),
         ["show", args @ ..] => runs::show(args),
+        ["compare", args @ ..] => runs::compare(args),
         ["list"] => runs::list(),
         ["request", "stop", key] => runs::stop(key),
         ["request", "show", key] => runs::request(key),

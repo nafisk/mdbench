@@ -183,3 +183,23 @@ checks under approval. This requires all pinned starter and environment assets.
 The default uses saved findings and intact evidence. Older plans without a
 separate manifest digest need the original pack to authenticate the checks.
 Neither mode executes the patch or contacts a provider.
+
+### Compare saved runs
+
+```sh
+mdbench compare 3 --against 1
+mdbench compare 3
+mdbench compare 3 --against 1 --grade-set "$NEW_SET" --against-grade-set "$BASE_SET" --json
+```
+
+The first command selects a baseline for this view. The second uses run 3's
+parent. Each side defaults to its original grades. No command changes the
+parent or starts work. Read changes as candidate minus baseline. A single
+trial is one observation. Brackets beside a repeated test show its trial range.
+The last line spans the case means.
+
+The CLI aligns case IDs regardless of display order. Missing required trials,
+an unknown control, or differing inputs or grading policies leave both results
+visible with an explanation and no changes. Older plans without frozen
+comparison controls can still be inspected. Separate runs are historical.
+Recorded scores exercise the calculations and say nothing about skill impact.

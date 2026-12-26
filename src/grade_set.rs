@@ -231,6 +231,8 @@ impl Store {
         review.parent = Some(run);
         review.input_root = None;
         review.files.clear();
+        let draft = self.draft(review.draft, Some(review.candidate.draft_revision()))?;
+        review.comparison = Some(crate::compare::Controls::freeze(&review, &draft)?);
         let plan = review.id()?;
         tx.execute(
             "INSERT INTO review_plans VALUES(?1,?2,?3,?4) ON CONFLICT DO NOTHING",
