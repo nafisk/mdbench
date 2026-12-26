@@ -91,7 +91,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
   - Complete the pack with empty input, atomic export and interrupted import. Mark all recorded findings as simulated and store examples outside public inputs. Keep a separate capability for actual patch execution. Map at least nine distinct inputs per case to checks for the defect, controls, both sides of a boundary, regressions and an unseen variation.
   - **Verify** Table-test all ten cases for distinct decisions, complete static records and private boundaries. Remove a required check from each in turn and block activation. Defer claims about executed behavior until the isolated verifier runs all controls. Reject fewer than nine inputs or an omitted category without executing the patch.
 
-- [ ] **T13 · Select and edit a draft**
+- [x] **T13 · Select and edit a draft** · [Verified](verification.md#t13)
   - **Needs** T07, T12 · **Req** 1.4, 1.5, 1.6, 1.8, 2.1, 2.2, 2.3, 2.4, 3.8, 8.1
   - **Files** `src/draft.rs`
   - Resolve Auto by compatibility and behavior coverage or offer generation. Respect explicit source, seed, splits and limits. Default to ten distinct cases, one trial and skill alone. Add, remove, replace or edit by stable ID. Preserve unchecked custom items. Label full releases, subsets and modified variants with source links and track.

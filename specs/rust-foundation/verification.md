@@ -163,3 +163,16 @@ Completed the ten-case offline release with 112 distinct per-case examples and 5
 - `cargo test --locked --offline --test pack`
 
 **Limitations** Recorded findings are simulated. Static checks validate the data and control structure. No starter, patch, provider or candidate code was executed. Measured claims require T64.
+
+## T13
+
+Select and edit a draft · 2026-12-26 · Criteria 1.4, 1.5, 1.6, 1.8, 2.1, 2.2, 2.3, 2.4, 3.8, 8.1
+
+Implemented local Auto resolution and explicit source selection with pin, eligibility, behavior ranking, deterministic seeds and split rules. Added stable-ID editing and labels for full, subset and modified selections. All 46 tests passed. The 13-case fixture preserved edits and two workers across 10 → 8 → 13. Verified one trial and skill alone by default, protected edited removals, no duplicate or filtered ID reuse, an eight-case limit, an indivisible split, rejected unsafe edits and no silent release substitution.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test draft`
+
+**Limitations** Selection consumes an explicit local eligibility decision. Unchecked custom content remains a draft. Generation is offered without invoking a provider.

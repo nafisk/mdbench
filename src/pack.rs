@@ -147,15 +147,30 @@ impl Pack {
             return Err(Error::Dependency);
         }
         let members: Vec<_> = manifest.cases.iter().map(|case| cases[&case.id]).collect();
-        let revision = Digest::record(
-            "pack/v1",
-            &BTreeMap::from([
-                ("source".into(), source),
-                ("terms".into(), screened(&manifest.terms)?),
-                ("track".into(), screened(&manifest.track)?),
-                ("cases".into(), Digest::list(&members)),
-            ]),
-        );
+        let mut release = BTreeMap::from([
+            ("source".into(), source),
+            ("terms".into(), screened(&manifest.terms)?),
+            ("track".into(), screened(&manifest.track)?),
+            ("cases".into(), Digest::list(&members)),
+        ]);
+        if !manifest.splits.is_empty() {
+            let mut names = BTreeSet::new();
+            for split in &manifest.splits {
+                let mut ids = BTreeSet::new();
+                if split.name.trim().is_empty()
+                    || !names.insert(&split.name)
+                    || !(1..=split.members.len()).contains(&split.minimum)
+                    || split
+                        .members
+                        .iter()
+                        .any(|id| !cases.contains_key(id) || !ids.insert(id))
+                {
+                    return Err(Error::Schema);
+                }
+            }
+            release.insert("splits".into(), screened(&manifest.splits)?);
+        }
+        let revision = Digest::record("pack/v1", &release);
         if pin.is_some_and(|expected| expected != revision) {
             return Err(Error::WrongRevision);
         }

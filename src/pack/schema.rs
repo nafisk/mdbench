@@ -11,6 +11,9 @@ pub struct Manifest {
     pub track: Track,
     pub assets: Vec<Asset>,
     pub cases: Vec<Case>,
+    /// When declared, select exactly one named split and respect its size constraints.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub splits: Vec<Split>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -100,4 +103,13 @@ pub enum Validation {
     ControlsV1,
     CustomV1,
     ExternalV1,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Split {
+    pub name: String,
+    pub members: Vec<String>,
+    pub minimum: usize,
+    pub indivisible: bool,
 }
