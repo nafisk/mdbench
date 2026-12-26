@@ -158,3 +158,29 @@ fn missing_or_changed_evidence_cannot_be_substituted() {
             .is_err()
     );
 }
+
+#[test]
+fn duplicate_json_keys_cannot_hide_sensitive_values() {
+    let folder = Db::new();
+    let mut db = folder.store();
+    let trial = scope();
+    for raw in [
+        r#"{"a":{"api\u005fkey":"hidden-marker"},"a":"ok"}"#,
+        r#"{"k":"sk\u002d1234567890abcdef","k":"ok"}"#,
+        r#"{"k":"\u001b[2Jhidden-marker","\u006b":"ok"}"#,
+    ] {
+        let artifact = Artifact::answer(trial, Some(raw), 1024);
+        let id = db.retain(&artifact).unwrap();
+        assert_eq!(
+            db.required(trial, id, Kind::Answer),
+            Err(Error::Incomplete(State::Redacted))
+        );
+    }
+    assert_eq!(
+        Artifact::answer(trial, Some(r#"{"a":[1,true,"ok"]}"#), 1024).state(),
+        State::Complete
+    );
+    folder.check();
+    drop(db);
+    folder.check();
+}

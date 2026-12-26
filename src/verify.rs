@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Observations {
+    pub simulated: bool,
+    pub answer: crate::identity::Digest,
     examples: BTreeMap<String, Value>,
     structural: BTreeMap<String, bool>,
 }
@@ -33,7 +35,8 @@ pub struct Grade {
 }
 
 pub(crate) fn recorded(case: &Case, recording: &Recording, obs: &Observations) -> Option<Grade> {
-    if obs.examples.len() != recording.examples.len()
+    if !obs.simulated
+        || obs.examples.len() != recording.examples.len()
         || obs.structural.keys().any(|key| {
             !case
                 .checks

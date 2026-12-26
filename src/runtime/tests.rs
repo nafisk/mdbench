@@ -149,9 +149,18 @@ fn recorded_zero_is_scored_incomplete_observations_are_not() {
         *value = json!(["wrong type"]);
     }
     let scope = f.reserve();
+    let wrong =
+        "--- a/export.py\n+++ b/export.py\n@@ -1,1 +1,2 @@\n def parse(args):\n+    return []\n";
+    let answers = json!({"export-flags":wrong});
+    observations["export-flags"]["answer"] = json!(Digest::bytes(wrong.as_bytes()));
     let result =
-        f.db.play(&f.request, scope, ANSWERS, &observations.to_string())
-            .unwrap();
+        f.db.play(
+            &f.request,
+            scope,
+            &answers.to_string(),
+            &observations.to_string(),
+        )
+        .unwrap();
     let grade = result.grade.unwrap();
     assert_eq!(grade.score, 0);
     assert_eq!(grade.checks.iter().filter(|c| c.locked).count(), 2);
@@ -199,6 +208,8 @@ fn all_recordings_have_declared_assertions_and_pinned_inputs() {
     for case in &pack.manifest().cases {
         let body = fixture::<String>(ANSWERS, &case.id).unwrap();
         let values: Observations = fixture(OBSERVATIONS, &case.id).unwrap();
+        assert!(values.simulated);
+        assert_eq!(values.answer, Digest::bytes(body.as_bytes()));
         let grade = assess(&pack, &case.id, &values).unwrap();
         assert!(grade.simulated && grade.score <= 10);
         for path in &case.private {
@@ -211,7 +222,7 @@ fn all_recordings_have_declared_assertions_and_pinned_inputs() {
     );
     assert_eq!(
         Digest::document(OBSERVATIONS.as_bytes()).to_string(),
-        "ae3f96685e337b2a5aab01927d87a345201f21e69660f41bdadfbba4128717e3"
+        "d4ea8a05ac1aa05afd05dc7cd859fe549f05ece8807bee1921cea06199214c7c"
     );
 }
 
@@ -396,4 +407,58 @@ fn a_validated_edit_cannot_reuse_a_bundled_answer() {
             .unwrap(),
         0
     );
+}
+
+#[test]
+fn unsafe_or_unbound_verifier_output_cannot_grade_an_answer() {
+    let mut f = Fixture::new();
+    for (case, field, value, expected) in [
+        (
+            "export-flags",
+            "examples",
+            json!({"alias":"API_KEY=obs-hidden-marker"}),
+            State::Redacted,
+        ),
+        (
+            "partial-writes",
+            "examples",
+            json!({"example":"\x1b[2J"}),
+            State::Redacted,
+        ),
+        (
+            "retry-budget",
+            "answer",
+            json!(Digest::text("another answer")),
+            State::Complete,
+        ),
+        ("stream-resume", "simulated", json!(false), State::Complete),
+    ] {
+        f.request.case = case.into();
+        let scope = f.reserve();
+        let mut observations: Value = serde_json::from_str(OBSERVATIONS).unwrap();
+        observations[case][field] = value;
+        let outcome =
+            f.db.play(&f.request, scope, ANSWERS, &observations.to_string())
+                .unwrap();
+        assert_eq!(outcome.observation, Some(expected));
+        assert!(outcome.grade.is_none());
+        let obs = outcome.evidence.unwrap();
+        if expected == State::Redacted {
+            assert_eq!(
+                f.db.required(scope, obs, Kind::Observation),
+                Err(evidence::Error::Incomplete(State::Redacted))
+            );
+        }
+        assert!(
+            f.db.view_artifact(scope, obs, evidence::Audience::Reviewer, 1024)
+                .unwrap()
+                .text
+                .is_none()
+        );
+        assert!(f.db.required(scope, outcome.answer, Kind::Patch).is_ok());
+    }
+    for file in fs::read_dir(&f.dir).unwrap() {
+        let bytes = fs::read(file.unwrap().path()).unwrap();
+        assert!(!String::from_utf8_lossy(&bytes).contains("obs-hidden-marker"));
+    }
 }

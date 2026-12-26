@@ -181,7 +181,15 @@ impl Store {
                         Some(crate::evidence::State::Missing) => "Missing answer",
                         Some(crate::evidence::State::Redacted) => "Sensitive answer omitted",
                         Some(crate::evidence::State::Truncated) => "Output limit exceeded",
-                        Some(_) => "Required grading evidence unavailable",
+                        Some(_) => match outcome.and_then(|o| o.observation) {
+                            Some(crate::evidence::State::Truncated) => {
+                                "Verifier output limit exceeded"
+                            }
+                            Some(crate::evidence::State::Redacted) => {
+                                "Sensitive verifier output omitted"
+                            }
+                            _ => "Required grading evidence unavailable",
+                        },
                         None if last.is_some_and(|a| a.output.is_some()) => {
                             "Answer saved, grading incomplete"
                         }

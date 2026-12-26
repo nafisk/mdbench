@@ -372,3 +372,15 @@ Connected run, list, show and request lookup. Freeze saves conditions, slots and
 - `cargo test --locked --offline --test admission`
 
 **Limitations** This release runs sequentially against synthetic fixtures. The interrupted and partial replay statuses were seeded in the test database. Live cancellation follows in T27. The offline average cannot measure the skill.
+
+### T22 observations
+
+2026-12-26 · Criteria 4.3, 4.7, 5.2, 5.6, 5.7, 6.2
+
+Screened and bounded verifier output before grading and retained explicit omissions. Each simulated observation now names the exact answer digest. Restricted raw observations stay out of reviewer views. Corrected three conflicting-row samples and rejected duplicate JSON keys before they can hide sensitive fields. All 112 tests passed, including mismatched digests, a wrong answer with valid zero, a truncated verifier output and credential checks against SQLite and WAL.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test offline --test artifacts`
+- `cargo test --offline --locked --lib runtime::tests`
