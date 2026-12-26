@@ -127,7 +127,7 @@ fn history_path() -> Result<PathBuf> {
     Ok(path)
 }
 
-fn history() -> Result<Store> {
+pub fn history() -> Result<Store> {
     Ok(Store::open(&history_path()?)?)
 }
 

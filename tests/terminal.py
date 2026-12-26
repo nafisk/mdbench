@@ -7,6 +7,7 @@ import pty
 import select
 import signal
 import struct
+import sys
 import subprocess
 import tempfile
 import termios
@@ -21,13 +22,13 @@ def receive(fd, process, until):
             buf.extend(os.read(fd, 65536))
         elif process.poll() is not None:
             break
-        if until and until in buf:
+        if until and until in buf and b"\x1b[?2026l" in buf[buf.index(until):]:
             return buf
-    assert not until and process.poll() is not None, bytes(buf[-500:])
+    assert not until and process.poll() is not None, (until, bytes(buf[-500:]))
     return buf
 
 
-def exercise(command, action, marker):
+def exercise(command, action, marker, history=None):
     master, slave = pty.openpty()
     try:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
@@ -37,12 +38,22 @@ def exercise(command, action, marker):
         os.read(master, 1)
         flags = fcntl.fcntl(slave, fcntl.F_GETFL)
         with tempfile.TemporaryDirectory() as d:
-            env = dict(TERM="xterm-256color", HOME=d, MDBENCH_HOME=d + "/history",
+            env = dict(TERM="xterm-256color", HOME=d, MDBENCH_HOME=history or d + "/history",
                        NO_COLOR="1")
             with subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=env) as proc:
                 try:
                     initial = receive(master, proc, marker)
                     assert b"\x1b[?1049h" in initial and termios.tcgetattr(slave) != saved
+                    if history:
+                        for key, text in [
+                            (b"\r", b"Simulation"), (b"\r", b"Result"),
+                            (b"o", b"Saved answer"), (b"\x1b", b"Result"),
+                            (b"t", b"export.py"), (b"1", b"Source"),
+                            (b"\x1b", b"Test"), (b"E", b"Expected"),
+                            (b"\x1b", b"Average"), (b"\x1b", b"mdBench"),
+                        ]:
+                            os.write(master, key)
+                            receive(master, proc, text)
                     if isinstance(action, bytes):
                         os.write(master, action)
                     else:
@@ -67,6 +78,9 @@ def exercise(command, action, marker):
 
 if __name__ == "__main__":
     binary = Path("target/debug/mdbench").resolve()
+    if len(sys.argv) == 3:
+        exercise([sys.argv[1]], b"q", b"mdBench", sys.argv[2])
+        sys.exit(0)
     for action in (b"q", b"\x03", signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         exercise([binary], action, b"mdBench")
     exercise([binary, "SKILL.md"], b"q", b"New evaluation")

@@ -592,3 +592,19 @@ Built both variants offline on Apple Silicon with OpenTUI 0.9.19. All 163 headle
 - `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
 
 **Limitations** Only the Apple Silicon native archive has been qualified. This task provides the terminal shell. Reader, setup and active-work cancellation follow in T38–T41. The panic harness runs separately under a PTY. SIGKILL cannot restore a terminal.
+
+## T38
+
+Render the approved reader · 2026-12-26 · Criteria 4.1, 6.1, 6.5, 9.1, 9.2, 9.4
+
+91 focused Rust tests passed across the two builds, plus the PTY exit suite and Clippy. A saved two-case simulation opened in a real terminal, showed Result and the saved patch, navigated from Test to a numbered public file and Expected, and returned without another attempt. Monochrome captures covered 80×24, 40×16, 39×15 and each independent size limit. Checked focus, protected controls, paste, wide and combining cells, default Cancel, locked results, scroll restoration, missing observations and native units. The reader uses the already locked grapheme segmenter and OpenTUI cell widths.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib --test cli`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli --test offline`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `python3 tests/terminal.py`
+
+**Limitations** The reader consumes saved snapshots. This stage provides the latest-result entry point. Full history selection, background refresh and imported trial detail are covered by T39, T41 and T54 respectively.

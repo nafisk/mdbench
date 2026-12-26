@@ -257,7 +257,7 @@ Design §§1–3. Connect the approved screens to the same operations used by sc
   - Pin the Rust crate and matching native archive by source, version and checksum. Document `OPENTUI_LIB_DIR`, notices and removal. Wire interactive dispatch and terminal restoration. Never fetch during a build.
   - **Verify** Build both variants. Verify the headless dependency graph and `otool -L` or `ldd` exclude OpenTUI. Test interactive entry, monochrome snapshots and real TTY exit, signal and panic restoration. Reject mismatched assets.
 
-- [ ] **T38 · Render the approved reader**
+- [x] **T38 · Render the approved reader** · [Verified](verification.md#t38)
   - **Needs** T01, T05, T21, T37 · **Req** 4.1, 6.1, 6.5, 9.1, 9.2, 9.4
   - **Files** `src/ui.rs`, `src/ui/reader.rs`
   - Render simulation and native scorecards, Test, Expected and Result from read-only snapshots. Support numbered sources, layered Esc, context help and scrollable overlays defaulting to Cancel. Separate trusted controls from inert text.
