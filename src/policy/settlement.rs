@@ -96,7 +96,7 @@ impl Store {
         {
             return Err(Error::Receipt);
         }
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(())
     }
 

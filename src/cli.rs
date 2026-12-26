@@ -59,6 +59,13 @@ impl From<input::Error> for Problem {
 impl From<store::Error> for Problem {
     fn from(e: store::Error) -> Self {
         match e {
+            store::Error::ReadOnly => Self::invalid(
+                "history_only",
+                "This history is read-only. Inspect saved work and choose a verified writable history for new work.",
+            ),
+            store::Error::StorageFull => {
+                Self::failed("History storage is full. Free space before resuming.")
+            }
             store::Error::Missing => {
                 Self::invalid("missing", "Check the ID and the selected local history.")
             }

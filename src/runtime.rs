@@ -314,7 +314,7 @@ impl Store {
                     request.repetition as i64
                 ],
             )?;
-            tx.commit()?;
+            store::commit_authority(tx)?;
         }
         result
     }
@@ -375,7 +375,7 @@ impl Store {
         }
         #[cfg(test)]
         crate::run::recovery::tests::crash("before");
-        tx.commit()?;
+        store::commit_authority(tx)?;
         #[cfg(test)]
         crate::run::recovery::tests::crash("committed");
 
@@ -397,7 +397,7 @@ impl Store {
                 answer_id.to_string()
             ],
         )?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
 
         #[cfg(test)]
         crate::run::recovery::tests::crash("saved");
@@ -457,7 +457,7 @@ impl Store {
             params![job.to_string(), request.owner.to_string(), at],
         )?;
         self.checkpoint(request, scope, &play, &review, true)?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         let outcome = Outcome {
             simulated: true,
             scope,
@@ -493,7 +493,7 @@ impl Store {
             let tx = self.immediate()?;
             self.checkpoint(request, scope, play, review, true)?;
             let observation_id = evidence::save(&tx, &observation)?;
-            tx.commit()?;
+            store::commit_authority(tx)?;
             outcome.evidence = Some(observation_id);
             outcome.observation = Some(observation.state());
             if observation.state() == State::Complete {
@@ -539,7 +539,7 @@ impl Store {
                 },
             )?;
         }
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(outcome)
     }
 }

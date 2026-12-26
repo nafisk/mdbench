@@ -37,13 +37,13 @@ impl Store {
         ) {
             return Err(blocked());
         }
-        let _lock = self.abandoned_lock(view.previous, view.plan)?;
+        let _lock = self.abandoned_lock(view.previous, view.plan, true)?;
         tx.execute(
             "INSERT INTO closed_requests VALUES(?1,?2) ON CONFLICT DO NOTHING",
             params![view.previous.to_string(), ledger::now()?],
         )?;
         let closed = self.remaining(run)?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(closed)
     }
 
@@ -103,7 +103,7 @@ impl Store {
         if current.operation(true)? != id {
             return Err(blocked());
         }
-        let _lock = self.abandoned_lock(current.previous, current.plan)?;
+        let _lock = self.abandoned_lock(current.previous, current.plan, true)?;
         let report = self.check_delivery(&tx, current)?;
         // A local status check inherits the original scope for audit only.
         // It has no slots, active lease, or provider transport.
@@ -122,7 +122,7 @@ impl Store {
             "INSERT INTO reconciliations VALUES(?1,?2,?3)",
             params![request.to_string(), id.to_string(), store::encode(&report)?],
         )?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         self.receipt(request)
     }
 

@@ -123,7 +123,7 @@ impl Store {
             ],
         )
         .map_err(store::Error::from)?;
-        tx.commit().map_err(store::Error::from)?;
+        store::commit_authority(tx)?;
         Ok(draft)
     }
 }

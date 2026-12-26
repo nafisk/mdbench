@@ -41,14 +41,18 @@ impl Store {
     /// Disjoint database copies must not inherit execution authority.
     pub fn partition(&self) -> store::Result<Digest> {
         let meta = fs::symlink_metadata(self.db.path().ok_or(store::Error::UnsafeLocation)?)?;
-        let host = rustix::system::uname();
-        if host.nodename().to_bytes().is_empty() || !meta.is_file() || meta.nlink() != 1 {
+        let installation: String = self.db.query_row(
+            "SELECT installation FROM authority_generation WHERE singleton=1",
+            [],
+            |row| row.get(0),
+        )?;
+        if installation.parse::<ActivityId>().is_err() || !meta.is_file() || meta.nlink() != 1 {
             return Err(store::Error::UnsafeLocation);
         }
         Ok(Digest::record(
-            "host-partition/v1",
+            "host-partition/v2",
             &BTreeMap::from([
-                ("host".into(), Digest::bytes(host.nodename().to_bytes())),
+                ("installation".into(), Digest::text(&installation)),
                 ("device".into(), Digest::integer(meta.dev().into())),
                 ("database".into(), Digest::integer(meta.ino().into())),
             ]),
@@ -98,7 +102,7 @@ impl Store {
              VALUES(?1,?2,?3,?4,0,1,0,?5)",
             params![id.to_string(),policy.plan.to_string(),i64::from(policy.principal),
                 policy.expires,policy.partition.to_string()])?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(id)
     }
 
@@ -128,7 +132,7 @@ impl Store {
         }
         tx.execute("UPDATE stage_attempts SET state='released',charged=0 WHERE grant_id=?1 AND state='reserved'",
             [id.to_string()])?;
-        tx.commit()?;
+        store::commit_authority(tx)?;
         Ok(())
     }
 }

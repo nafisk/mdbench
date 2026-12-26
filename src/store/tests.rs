@@ -273,3 +273,116 @@ fn migrating_v1_preserves_history_and_verifies_a_private_backup() {
     };
     assert!(saved.get(original.run.id).unwrap() == original);
 }
+
+#[test]
+fn disk_full_rolls_back_the_entire_projection() {
+    let home = Home::new();
+    let mut db = home.open();
+    let good = record();
+    db.save(&good).unwrap();
+    let pages: i64 = db
+        .db
+        .query_row("PRAGMA page_count", [], |r| r.get(0))
+        .unwrap();
+    db.db.pragma_update(None, "max_page_count", pages).unwrap();
+    let mut large = record();
+    large.evidence[0].content = Some("a".repeat(128 * 1024));
+    assert_eq!(db.save(&large), Err(Error::StorageFull));
+    drop(db);
+    let reopened = home.open();
+    assert!(reopened.get(good.run.id).unwrap() == good);
+    assert!(matches!(reopened.get(large.run.id), Err(Error::Missing)));
+    assert_eq!(reopened.history().unwrap().len(), 1);
+}
+
+#[test]
+fn failed_upgrade_rolls_back_and_keeps_readable_neighbors_and_backup() {
+    let home = Home::new();
+    let mut db = home.open();
+    let good = record();
+    db.save(&good).unwrap();
+    // Recreate an older version with a conflicting table in the next migration.
+    db.db.pragma_update(None, "user_version", 14).unwrap();
+    drop(db);
+    fs::remove_file(home.0.join("history.authority")).unwrap();
+    let mut reopened = home.open();
+    assert!(reopened.read_only());
+    assert_eq!(versions(&reopened.db).unwrap(), (APPLICATION, 14));
+    assert!(home.open().read_only());
+    let backups = fs::read_dir(&home.0)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .filter(|name| {
+            name.to_string_lossy().starts_with("before-v14-")
+                && name.to_string_lossy().ends_with(".db")
+        })
+        .count();
+    assert_eq!(backups, 1);
+    assert!(reopened.get(good.run.id).unwrap() == good);
+    assert_eq!(reopened.save(&record()), Err(Error::ReadOnly));
+}
+
+#[test]
+fn an_integrity_failure_stops_writes_without_hiding_an_intact_record() {
+    let home = Home::new();
+    let mut db = home.open();
+    let good = record();
+    db.save(&good).unwrap();
+    db.db
+        .execute_batch(
+            "PRAGMA foreign_keys=OFF; PRAGMA ignore_check_constraints=ON;
+        INSERT INTO history(run_id,started,title,trials) VALUES('invalid',1,'bad',-3);",
+        )
+        .unwrap();
+    drop(db);
+    let mut reopened = home.open();
+    assert!(reopened.read_only());
+    assert!(reopened.get(good.run.id).unwrap() == good);
+    assert_eq!(reopened.save(&record()), Err(Error::ReadOnly));
+}
+
+#[test]
+fn a_pinned_reader_bounds_log_growth_until_checkpoint() {
+    let home = Home::new();
+    let reader = home.open();
+    let mut db = home.open();
+    reader
+        .db
+        .execute_batch("BEGIN; SELECT count(*) FROM history;")
+        .unwrap();
+    let mut wrote = 0;
+    for _ in 0..50 {
+        let mut big = record();
+        big.evidence[0].content = Some("x".repeat(512 * 1024));
+        match db.save(&big) {
+            Err(Error::Busy) => break,
+            result => {
+                result.unwrap();
+                wrote += 1;
+            }
+        }
+    }
+    assert!((1..50).contains(&wrote));
+    assert!(fs::metadata(home.0.join("history.db-wal")).unwrap().len() < 10 * 1024 * 1024);
+    reader.db.execute_batch("ROLLBACK").unwrap();
+    db.save(&record()).unwrap();
+    assert_eq!(db.history().unwrap().len(), wrote + 1);
+}
+
+#[test]
+fn opening_while_other_handles_close_never_loses_a_sidecar() {
+    let home = Home::new();
+    drop(home.open());
+    std::thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| {
+                for _ in 0..20 {
+                    let mut db = home.open();
+                    assert!(!db.read_only());
+                    db.save(&record()).unwrap();
+                }
+            });
+        }
+    });
+    assert_eq!(home.open().history().unwrap().len(), 40);
+}
