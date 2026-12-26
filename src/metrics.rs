@@ -11,6 +11,14 @@ pub struct Fraction {
 }
 
 impl Fraction {
+    pub(crate) fn exact(self) -> num_rational::BigRational {
+        num_rational::BigRational::new(self.numerator.into(), self.denominator.get().into())
+    }
+
+    pub(crate) fn compact(n: &num_rational::BigRational) -> Option<Self> {
+        Self::new(n.numer().try_into().ok()?, n.denom().try_into().ok()?)
+    }
+
     pub fn new(numerator: i64, denominator: u64) -> Option<Self> {
         Some(Self {
             numerator,

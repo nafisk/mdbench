@@ -349,7 +349,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - Export versioned JSON and readable Markdown with provenance, coverage, comparison controls and limitations. Use only public projections, mark omissions, retain native metrics and distinguish simulated data from measured work.
   - **Verify** Export multiple rewards, separate error causes, private and oversize evidence, and simulated answers. Verify 12% to 9% is −3 percentage points and improvement requires known polarity. No leaked private fields or fabricated scores.
 
-- [ ] **T52 · Reconcile incoming measurements**
+- [x] **T52 · Reconcile incoming measurements** · [Verified](verification.md#t52)
   - **Needs** T34, T51 · **Req** 4.4, 6.5, 7.4, 7.6, 7.9
   - **Files** `src/import.rs`, `src/metrics.rs`
   - Validate bounded offline data and reconcile membership, exclusions, trial keys, denominators and declared rounding. Separate reported and recomputed aggregates. Preserve unknown metrics with no inferred polarity. Never fetch or execute references. Apply the shared safe input guard before retention.

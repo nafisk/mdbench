@@ -800,3 +800,15 @@ A versioned allowlist now serves both JSON and Markdown. Simulated test and tria
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Reports omit all answer bodies and grading quotes. Records without trial bindings preserve reported metrics only. The portable file limit is 1 MiB.
+
+## T52
+
+Reconcile incoming measurements · 2026-12-26 · Criteria 4.4, 6.5, 7.4, 7.6, 7.9
+
+Validated public files before retention. Exact trial arithmetic handles sums, means, equal case weighting, ratio of sums and declared decimal rounding. Inspection preserves the reported total and separately lists recomputed values and blocking reasons. Tests covered reordering and retries, duplicate keys, missing IDs, exclusions, unknown metrics, zero values, negative rounding ties, secret screening, conflicting totals and changed controls. All 105 library and offline tests, formatting and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib --test offline`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Unknown aggregations, unsupported arithmetic and ambiguous coverage stay inspection-only. The public format supports up to 64 distinct numeric metrics. Imported evidence cannot establish independent sampling.

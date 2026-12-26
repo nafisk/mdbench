@@ -645,3 +645,27 @@ fn native_records_keep_separate_measures_without_manufacturing_trials() {
             .all(|l| l.starts_with("    "))
     );
 }
+
+#[test]
+fn complete_public_rows_reconcile_by_identity_but_conflicts_block_deltas() {
+    let run = Run::new(false, 1048576, "2");
+    run.home.json(&run.args(), "", 0);
+    let mut doc = run.home.json(&["export", "1"], "", 0)["data"].clone();
+    doc["cases"].as_array_mut().unwrap().reverse();
+    let read = |d: &Value| mdbench::import::read(&d.to_string()).unwrap();
+    let good = read(&doc);
+    assert!(good.comparable(), "{:?}", good.reasons);
+    for (ptr, v) in [
+        ("/selection/total", json!(1)),
+        ("/source/simulated", json!(false)),
+        ("/cases/0/id", Value::Null),
+        ("/fingerprint", Value::Null),
+        ("/reported/0/observation/value/numerator", json!(100)),
+    ] {
+        let mut changed = doc.clone();
+        *changed.pointer_mut(ptr).unwrap() = v;
+        let bad = read(&changed);
+        assert!(!bad.comparable(), "{ptr}");
+        assert_eq!(bad.recomputed, good.recomputed);
+    }
+}
