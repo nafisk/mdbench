@@ -36,6 +36,7 @@ pub mod compare;
 pub mod draft;
 pub mod evidence;
 pub mod identity;
+pub mod import;
 pub mod input;
 pub mod metrics;
 pub mod pack;

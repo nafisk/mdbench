@@ -75,6 +75,37 @@ impl Controls {
         Ok(Self(controls))
     }
 
+    pub(crate) fn complete(&self) -> bool {
+        [
+            "cases and inputs",
+            "source revision",
+            "selection",
+            "runner",
+            "permissions and tools",
+            "limits",
+            "repetitions",
+            "judge",
+            "grading policy",
+            "metric",
+            "simulation",
+            "resolved runtime",
+            "instruction delivery",
+            "sampling, reasoning and seed",
+        ]
+        .iter()
+        .all(|key| self.0.get(*key).is_some_and(Option::is_some))
+    }
+
+    pub(crate) fn matches_source(&self, doc: &crate::report::export::Document) -> bool {
+        let field = |k: &str| self.0.get(k).copied().flatten();
+        field("source revision").map(|v| v.to_string()) == doc.source.revision
+            && field("simulation") == doc.source.simulated.map(Digest::boolean)
+            && field("grading policy") == doc.source.grading_policy
+            && field("repetitions") == doc.selection.repetitions.and_then(|n| digest(&n).ok())
+            && field("selection").map(|v| v.to_string()).as_ref()
+                == doc.selection.filters.get("selection")
+    }
+
     fn differences(&self, other: &Self) -> Vec<String> {
         let keys = self.0.keys().chain(other.0.keys()).collect::<BTreeSet<_>>();
         if keys.is_empty() {
@@ -406,10 +437,7 @@ pub fn native_change(
         return None;
     }
     let value = |o: &Observation| match o {
-        Observation::Value(f) => Some(BigRational::new(
-            f.numerator.into(),
-            f.denominator.get().into(),
-        )),
+        Observation::Value(f) => Some(f.exact()),
         Observation::Missing(_) => None,
     };
     let unit = match measure.unit.as_deref()? {

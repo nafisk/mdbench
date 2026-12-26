@@ -199,9 +199,7 @@ impl Store {
         if rubric {
             let rows = compare::cases(&view);
             let mean = results::summarize(&rows, |v| *v).average;
-            let exact = mean.as_ref().and_then(|m| {
-                Fraction::new(m.numer().try_into().ok()?, m.denom().try_into().ok()?)
-            });
+            let exact = mean.as_ref().and_then(Fraction::compact);
             if mean.is_some() && exact.is_none() {
                 doc.omissions
                     .push("Exact mean exceeds the portable fraction range.".into());
