@@ -788,3 +788,15 @@ Added generation to the existing terminal list and progress counts on Main. A ba
 - `python3 -B tests/authoring.py`
 
 **Limitations** The terminal uses the pinned local recordings. G creates a saved draft from an unchanged CLI maintenance selection. Generation supports up to thirteen cases. Terminal verification used the existing pinned Apple Silicon renderer.
+
+## T51
+
+Preserve native rewards and export safe results · 2026-12-26 · Criteria 6.5, 7.6, 7.9
+
+A versioned allowlist now serves both JSON and Markdown. Simulated test and trial coverage, source selection, grade sets, comparison controls, retries, exact means and omissions are explicit. Tests exercised the CLI with packs removed, verified private evidence stayed withheld, preserved a truncated verifier result and kept three separate native metrics including timeout and verifier failure. The 192 headless tests also checked 12% to 9% as a three percentage point decrease with direction-dependent interpretation. Formatting and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Reports omit all answer bodies and grading quotes. Records without trial bindings preserve reported metrics only. The portable file limit is 1 MiB.

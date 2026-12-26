@@ -170,7 +170,7 @@ pub struct Comparison {
     pub delta: Option<Change>,
 }
 
-fn cases(view: &RunView) -> Vec<results::Case<u8>> {
+pub(crate) fn cases(view: &RunView) -> Vec<results::Case<u8>> {
     view.cases
         .iter()
         .map(|c| results::Case {
@@ -320,7 +320,7 @@ fn compare(
 }
 
 impl Store {
-    fn comparison_controls(&self, view: &RunView) -> Result<Option<Controls>> {
+    pub(crate) fn comparison_controls(&self, view: &RunView) -> Result<Option<Controls>> {
         // A fresh grant may finish a partial set with different operational
         // limits. Only controls from the actual judgments can establish a match.
         let plans = if let Some(set) = view.grade_set {

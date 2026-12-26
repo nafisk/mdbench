@@ -42,6 +42,7 @@ mdbench close RUN
 mdbench review PLAN_ID [--json]
 mdbench run PLAN_ID --approve PLAN_ID --grant GRANT_ID --request KEY
 mdbench list
+mdbench export RUN [--grade-set ID] [--format json|markdown]
 mdbench show RUN [--grade-set ID] [--case N [--trial N]]
 mdbench compare RUN [--against BASE] [--grade-set ID] [--against-grade-set ID]
 mdbench request show KEY
@@ -681,6 +682,27 @@ pub fn run(args: &[OsString]) -> Result<Report> {
             Some(&manage::directory(path)?),
         ),
         ["run", args @ ..] => runs::run(args),
+        ["export", name, rest @ ..] => {
+            let (set, format) = match rest {
+                ["--grade-set", "original", flags @ ..] => (None, flags),
+                ["--grade-set", id, flags @ ..] => (Some(id.parse().map_err(|_| usage())?), flags),
+                flags => (None, flags),
+            };
+            let markdown = match format {
+                [] | ["--format", "json"] => false,
+                ["--format", "markdown"] if json_flag.is_none() => true,
+                _ => return Err(usage()),
+            };
+            let db = history()?;
+            let id = db.resolve_run(name)?;
+            let doc = db.public_report(id, set)?;
+            let raw = store::encode(&doc)?;
+            Ok(Report::complete(
+                json!({"run":id}),
+                json!(doc),
+                if markdown { doc.markdown() } else { raw },
+            ))
+        }
         ["show", args @ ..] => runs::show(args),
         ["compare", args @ ..] => runs::compare(args),
         ["list"] => runs::list(),
