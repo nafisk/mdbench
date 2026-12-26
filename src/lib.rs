@@ -35,3 +35,4 @@ pub mod pack;
 pub mod plan;
 pub mod results;
 pub mod score;
+pub mod store;

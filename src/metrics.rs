@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, num::NonZeroU64};
 
 /// Structural equality preserves the original denominator, even for zero.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct Fraction {
     pub numerator: i64,
     pub denominator: NonZeroU64,
@@ -24,10 +25,26 @@ impl Fraction {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[serde(try_from = "Counts")]
 pub struct Coverage {
     observed: usize,
     planned: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Counts {
+    observed: usize,
+    planned: usize,
+}
+
+impl TryFrom<Counts> for Coverage {
+    type Error = &'static str;
+    fn try_from(value: Counts) -> Result<Self, Self::Error> {
+        Coverage::new(value.observed, value.planned).ok_or("Invalid coverage")
+    }
 }
 
 impl Coverage {
@@ -123,13 +140,15 @@ pub enum CoverageRule {
     Other(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Observation {
     Value(Fraction),
     Missing(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct Measurement {
     pub measure: Measure,
     pub observation: Observation,

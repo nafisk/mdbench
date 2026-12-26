@@ -107,7 +107,7 @@ Design §§2, 4–5. Only local files and reviewed pack data enter the plan.
 
 Design §§3–7. Complete a saved evaluation with one worker and a clearly labeled recorded runner.
 
-- [ ] **T15 · Create a private local store**
+- [x] **T15 · Create a private local store** · [Verified](verification.md#t15)
   - **Needs** T03, T06 · **Req** 4.5, 6.5, 7.1, 7.5, 7.6
   - **Files** `src/store.rs`, `migrations/`, `Cargo.toml`, `Cargo.lock`
   - Open an owner-only local SQLite store with bounded artifacts, WAL and schema versioning. Persist related records and their history projection atomically. Keep temporary and journal files private. Use system SQLite where compatible. Include native metric and evidence records.
