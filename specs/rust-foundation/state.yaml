@@ -1,0 +1,9 @@
+feature: rust-foundation
+phase: requirements_review
+approved:
+  requirements: false
+  design: false
+  tasks: false
+current_task: null
+history: []
+updated: 2026-12-25
