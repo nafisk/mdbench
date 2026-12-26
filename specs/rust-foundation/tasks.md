@@ -143,7 +143,7 @@ Design §§3–7. Complete a saved evaluation with one worker and a clearly labe
   - Atomically recheck scope, revision, pins and lifecycle, claim the logical stage and reserve exact resource and charge maxima. Claims survive changes of launch key. Count confirmed, active and unresolved costs once across stages. Store owner and request key before handoff.
   - **Verify** Race two processes for a two-unit budget with one unit unresolved. Admit at most one more unit. Reject unknown tariffs, expired grants, oversized jobs and duplicate active claims.
 
-- [ ] **T21 · Control who can see each artifact**
+- [x] **T21 · Control who can see each artifact** · [Verified](verification.md#t21)
   - **Needs** T15, T17, T18 · **Req** 3.1, 5.1, 6.1, 6.6, 7.6, 7.9
   - **Files** `src/evidence.rs`, `src/report.rs`
   - Define the safe capture boundary before the first answer is saved. Bind audience, kind, length, digest, completeness, job and trial. Redact before retention. Restrict derived reasons, local views and required evidence.

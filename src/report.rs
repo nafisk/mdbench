@@ -111,3 +111,16 @@ fn escape_format(value: &str) -> String {
 pub fn inert(value: &str) -> String {
     escape_format(&serde_json::to_string(value).expect("strings are JSON values"))
 }
+
+/// Render an already authorized excerpt with a trusted omission label.
+pub fn artifact(view: &crate::evidence::View) -> String {
+    use crate::evidence::State;
+    match (&view.text, view.state) {
+        (Some(text), State::Complete) if view.excerpt => format!("{}  [excerpt]", inert(text)),
+        (Some(text), State::Complete) => inert(text),
+        (_, State::Withheld) => "[withheld]".into(),
+        (_, State::Redacted) => "[redacted]".into(),
+        (_, State::Truncated) => "[capture limit exceeded]".into(),
+        _ => "[missing]".into(),
+    }
+}

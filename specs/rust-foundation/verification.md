@@ -296,3 +296,16 @@ Implemented atomic stage claims with persisted owners, request keys, exact charg
 - `cargo test --offline --locked --test admission`
 
 **Limitations** Grants and prior settlement states were seeded in isolated test databases. No real charges or dispatches occurred. T23 provisions operator grants and later tasks manage handoff and settlement.
+
+## T21
+
+Control who can see each artifact · 2026-12-26 · Criteria 3.1, 5.1, 6.1, 6.6, 7.6, 7.9
+
+Bound evidence to job, trial, type, audience, byte count, digest and completeness. Restricted explanations inherit their source visibility. All 86 tests passed, including UTF-8 display excerpts, omitted oversized patches, encoded credentials, cross-trial references, same-length tampering and scanning SQLite files while open and closed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test artifacts`
+
+**Limitations** Unsafe or oversized content is discarded in full. The secret filter recognizes common patterns and structured responses but cannot identify every possible sensitive string. Public failure summaries are limited to approved phrases.
