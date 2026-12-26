@@ -481,3 +481,13 @@ The numbers follow the [approved examples](requirements.md#acceptance-examples) 
   - **Needs** T43, T50 · **Req** 2.2–2.4, 3.1–3.8, 4.1, 5.4
   - Read the reviewed file in independent, tool-free reviewer sessions. Consolidate overlapping proposals, rank the most important decisions first and use separate instructions for writing concrete tests. Save the results and provenance for inspection. Preserve explicit pack selection and frozen comparisons.
   - **Verify** Exercise distinct skills, overlap, ranking, cancellation, repeat viewing, unavailable models and isolation from scoring. Test the local adapter separately from deterministic checks. No cloud provider, credentials or execution of generated text.
+
+- [x] **T68 · Review each proposed test independently** · [Verification](verification.md#t68-independent-draft-review)
+  - **Needs** T67 · **Req** 3.2 to 3.7, 4.2, 5.1
+  - Save the draft before a fresh reviewer examines its quoted rule, setup, task and private rubric for missing facts, contradictions or weak coverage. Show actionable concerns without grading or executing anything. Preserve earlier history.
+  - **Verify** Check request bounds, interruption, missing and malformed reviews, independent inputs, CLI and terminal disclosures and a synthetic on-device smoke test.
+
+- [ ] **T69 · Choose the authoring model**
+  - **Needs** T68 · **Req** 4.1, 4.2, 4.7, 4.8, 5.1, 5.8
+  - Select Astra or Neon at onboarding, change a default in Settings and override it for one draft. Keep sign-in with the provider, require approval for external work and preserve recorded packs and existing scores.
+  - **Verify** Check saved preferences, provider availability, exact model routing, overrides, consent, cancellation and failures with synthetic inputs. Keep live calls subject to separate permission.

@@ -55,8 +55,18 @@ fn repeated_votes_and_renamed_duplicates_do_not_inflate_rank() {
     assert_eq!(rank(&reviews, &ranked[..1]).len(), 2);
 }
 
-fn fake(policy: &str, prompt: &str, draft: bool, _: &AtomicBool) -> Result<Vec<u8>> {
-    if draft {
+fn fake(policy: &str, prompt: &str, draft: Stage, _: &AtomicBool) -> Result<Vec<u8>> {
+    if draft == Stage::Audit {
+        assert_eq!(policy, AUDIT);
+        let view: serde_json::Value = serde_json::from_str(prompt).unwrap();
+        assert_eq!(view.as_object().unwrap().len(), 2);
+        assert!(view["rule"].is_string());
+        assert!(view["test"]["checks"].is_array());
+        return Ok(
+            br#"{"needs_revision":true,"reason":"Include a concrete order example."}"#.to_vec(),
+        );
+    }
+    if draft == Stage::Draft {
         assert_eq!(policy, AUTHOR);
         let title = prompt
             .lines()
@@ -214,7 +224,7 @@ fn a_rejected_response_never_leaks_or_blocks_other_independent_drafts() {
     let (_home, db) = fixture();
     let skill = Snapshot::paste("Keep order".as_bytes()).unwrap();
     let d=db.draft_tests(&skill,2,None,&AtomicBool::new(false),|_|{},|policy,prompt,draft,stop|{
-        if draft && prompt.starts_with("Behavior to test: Ordering") {
+        if draft == Stage::Draft && prompt.starts_with("Behavior to test: Ordering") {
             return Ok(br#"{"setup":"api_key=synthetic","task":"replace","expected":"x","checks":["a","b","c"],"counterexample":"other"}"#.to_vec())
         }
         fake(policy,prompt,draft,stop)
@@ -268,10 +278,10 @@ fn replacement_reviewer_sees_coverage_even_after_a_malformed_third_review() {
             &AtomicBool::new(false),
             |_| {},
             |policy, prompt, draft, stop| {
-                if !draft && prompt.contains(ROLES[2].1) {
+                if draft == Stage::Review && prompt.contains(ROLES[2].1) {
                     return Err(invalid());
                 }
-                if !draft && prompt.contains(ROLES[3].1) {
+                if draft == Stage::Review && prompt.contains(ROLES[3].1) {
                     assert!(prompt.contains("Already covered"));
                     assert!(prompt.contains("Ordering"));
                 }
@@ -317,7 +327,7 @@ fn a_failed_generation_leaves_other_tests_available() {
             &AtomicBool::new(false),
             |_| {},
             |policy, prompt, draft, stop| {
-                if draft && prompt.starts_with("Behavior to test: Ordering") {
+                if draft == Stage::Draft && prompt.starts_with("Behavior to test: Ordering") {
                     return Err(Problem::invalid("generation", "No reply."));
                 }
                 fake(policy, prompt, draft, stop)
@@ -326,4 +336,47 @@ fn a_failed_generation_leaves_other_tests_available() {
         .unwrap();
     assert_eq!(d.ranked[0].issue.as_deref(), Some("No reply."));
     assert!(d.ranked[1].test.is_some());
+}
+
+#[test]
+fn an_audit_is_private_advice_and_an_invalid_review_is_never_accepted() {
+    let (_home, db) = fixture();
+    let skill = Snapshot::paste(b"Keep order".as_slice()).unwrap();
+    let stop = AtomicBool::new(false);
+    let draft = db
+        .draft_tests(&skill, 1, None, &stop, |_| {}, fake)
+        .unwrap();
+    let reopened = db.discovery(draft.id).unwrap();
+    let row = &reopened.selected()[0];
+    assert!(row.audit.as_ref().unwrap().needs_revision);
+    assert!(row.issue.is_none());
+    let mut legacy = serde_json::to_value(&reopened).unwrap();
+    legacy["ranked"][0].as_object_mut().unwrap().remove("audit");
+    assert!(
+        serde_json::from_value::<Discovery>(legacy)
+            .unwrap()
+            .selected()[0]
+            .audit
+            .is_none()
+    );
+    let bad = db
+        .draft_tests(
+            &skill,
+            1,
+            None,
+            &stop,
+            |_| {},
+            |p, s, stage, flag| {
+                if stage == Stage::Audit {
+                    return Ok(
+                        br#"{"needs_revision":false,"reason":"approved","score":100}"#.to_vec(),
+                    );
+                }
+                fake(p, s, stage, flag)
+            },
+        )
+        .unwrap();
+    let row = &bad.selected()[0];
+    assert!(row.test.is_some() && row.audit.is_none() && row.issue.is_some());
+    assert!(db.history().unwrap().is_empty());
 }

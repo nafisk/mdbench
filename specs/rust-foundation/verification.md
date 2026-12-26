@@ -1280,3 +1280,13 @@ warning. Such warnings also catch legitimate calculations. Quote matching
 does not establish that a proposed exercise tests its cited rule. These
 records are private, unverified proposals. They have no runnable plan,
 validated reference, controls or authorization to score. T65 remains open.
+
+## T68 independent draft review
+
+The draft is checkpointed before a fresh reviewer receives the quoted rule
+and that single test. Missing reviews and revision requests remain visible.
+Reviews cannot certify drafts, execute test material or change scores.
+
+- `cargo test --locked --offline --no-default-features --lib discovery` covered twelve cases, including malformed feedback, cancellation before review, and older records. The combined `tui,on-device` build also passed the twelve library checks and two terminal checks.
+- `cargo test --locked --offline --test discovery` passed with both configurations. The preview now bounds ten tests at 25 sessions. Formatting and strict Clippy checks passed.
+- `discover --skill Release.md --tests 1 --on-device --json` on an isolated synthetic file produced three initial reviews, one draft and one independent request for revision. Reopening it returned identical JSON, zero trials and no validation claim. The model's proposed repair itself referenced a version outside the input. The finding requires human review.

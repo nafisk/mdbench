@@ -318,6 +318,12 @@ or expected result that do not appear in the task or setup. They might be
 derived values or invented facts. These drafts have no validated controls.
 They cannot start an evaluation, reach a grader or change a saved benchmark.
 
+Each completed draft is saved first. A fresh session receives only that
+test and the cited rule. It checks whether the assignment is solvable and
+whether the expected answer and checks agree. Inspect its reasoning with
+**Enter**. A missing review stays visible. A review cannot certify a test.
+Ten drafts now require at most 25 local requests including these checks.
+
 The app saves each review and draft in private history. Esc stops after
 saving completed work. Reopen **Skill tests** on Main. An incomplete set
 stays incomplete rather than filling gaps with recorded examples.
@@ -351,7 +357,8 @@ silent truncation or fallback. A rejected draft is marked and the rejected
 text is discarded. A short set returns exit 3. Restricted CI cannot dispatch.
 
 Edit [review instructions](../policies/skill-review.md),
-[drafting instructions](../policies/test-drafting.md) or
+[drafting instructions](../policies/test-drafting.md),
+[independent review instructions](../policies/test-review.md) or
 [follow-up instructions](../policies/next-review.md) and rebuild to revise
 the prompts. These files are separate from the skill being measured.
 

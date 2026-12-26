@@ -8,7 +8,7 @@ pub const ENABLED: bool = cfg!(all(
 ));
 
 #[cfg(not(all(feature = "on-device", target_os = "macos", target_arch = "aarch64")))]
-pub(super) fn generate(_: &str, _: &str, _: bool, _: &AtomicBool) -> Result<Vec<u8>> {
+pub(super) fn generate(_: &str, _: &str, _: Stage, _: &AtomicBool) -> Result<Vec<u8>> {
     Err(Problem::invalid(
         "model",
         "Build with --features on-device on Apple Silicon with macOS 26 or later.",
@@ -19,7 +19,7 @@ pub(super) fn generate(_: &str, _: &str, _: bool, _: &AtomicBool) -> Result<Vec<
 pub(super) fn generate(
     instructions: &str,
     input: &str,
-    draft: bool,
+    stage: Stage,
     stop: &AtomicBool,
 ) -> Result<Vec<u8>> {
     use std::ffi::{CString, c_char};
@@ -27,7 +27,7 @@ pub(super) fn generate(
         fn mdbench_generate(
             policy: *const c_char,
             input: *const c_char,
-            draft: bool,
+            stage: u8,
             buffer: *mut u8,
             capacity: usize,
             stopped: extern "C" fn(&AtomicBool) -> bool,
@@ -46,7 +46,7 @@ pub(super) fn generate(
         mdbench_generate(
             instructions.as_ptr(),
             input.as_ptr(),
-            draft,
+            stage as u8,
             result.as_mut_ptr(),
             result.len(),
             stopped,
