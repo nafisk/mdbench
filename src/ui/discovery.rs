@@ -1,0 +1,253 @@
+//! Ranked tests stay separate from validated packs and run controls.
+use super::{
+    History, Screen,
+    frame::{Confirm, Frame, Overlay, scroll},
+};
+use mdbench::{
+    author::discovery::{self, Discovery},
+    cli,
+    identity::ActivityId,
+    input::Snapshot,
+};
+use opentui::input::KeyCode;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+};
+
+pub(super) enum Panel {
+    Consent(Confirm, Snapshot, usize, Option<ActivityId>),
+    Busy(Arc<AtomicBool>, Arc<AtomicUsize>, usize),
+    List(Box<Discovery>, usize),
+}
+impl Panel {
+    pub fn list(data: Discovery) -> Self {
+        Self::List(Box::new(data), 0)
+    }
+    pub fn draw(&mut self, f: &mut Frame) {
+        match self {
+            Self::Consent(confirm, ..) => confirm.draw(f),
+            Self::Busy(stop, step, total) => {
+                let n = step.load(Ordering::Acquire);
+                f.line("On-device authoring");
+                f.line("");
+                if stop.load(Ordering::Acquire) {
+                    f.line("Stopping…")
+                } else if n < 3 {
+                    f.line(&format!("Reviewing the skill   {}/3", n + 1))
+                } else if n < discovery::REVIEW_LIMIT {
+                    f.line("Checking coverage gaps…")
+                } else {
+                    f.line(&format!(
+                        "Drafting tests   {}/{}",
+                        n + 1 - discovery::REVIEW_LIMIT,
+                        total
+                    ))
+                }
+                f.footer("Esc Stop and keep saved work")
+            }
+            Self::List(data, row) => {
+                let selected = data.selected();
+                f.pair("Skill tests", "Unverified", false);
+                f.line(&format!(
+                    "{} reviews   {} of {} drafted",
+                    data.reviews.len(),
+                    data.completed(),
+                    data.requested
+                ));
+                f.line("");
+                if selected.is_empty() {
+                    f.line("No ranked tests yet.");
+                    f.footer("I Review notes   Esc Main");
+                    return;
+                }
+                let visible = f.height - 7;
+                let start = (*row + 1).saturating_sub(visible);
+                for (index, r) in selected.iter().enumerate().skip(start).take(visible) {
+                    let mark = if index == *row { ">" } else { " " };
+                    let label = if r.test.is_some() {
+                        format!("P {}", r.priority)
+                    } else if r.issue.is_some() {
+                        "Incomplete".into()
+                    } else {
+                        "Pending".into()
+                    };
+                    f.pair(
+                        &format!("{mark}  {:02}  {}", index + 1, r.idea.title),
+                        &label,
+                        index == *row,
+                    )
+                }
+                f.line("");
+                f.line("Priority order · no scores yet");
+                f.footer("Enter Test   I Why   Esc Main");
+            }
+        }
+    }
+}
+
+impl Screen {
+    pub fn propose_discovery(&mut self, skill: Snapshot, count: usize, after: Option<ActivityId>) {
+        match discovery::preview(&skill, count, after) {
+            Ok(summary) => {
+                self.discovery = Some(Panel::Consent(
+                    Confirm::new("Create tests on this Mac?", summary, "Create tests"),
+                    skill,
+                    count,
+                    after,
+                ))
+            }
+            Err(e) => self.error(e),
+        }
+    }
+    pub fn discovery_key(&mut self, key: KeyCode, height: usize) {
+        use KeyCode::*;
+        let Some(view) = self.discovery.as_mut() else {
+            return;
+        };
+        match view {
+            Panel::Consent(confirm, ..) => {
+                let Some(approved) = confirm.key(key, height) else {
+                    return;
+                };
+                let Some(Panel::Consent(_, skill, count, previous)) = self.discovery.take() else {
+                    unreachable!()
+                };
+                if !approved {
+                    return;
+                }
+                let stop = Arc::new(AtomicBool::new(false));
+                let step = Arc::new(AtomicUsize::new(0));
+                self.discovery = Some(Panel::Busy(stop.clone(), step.clone(), count));
+                self.defer(move || {
+                    let result = cli::history().and_then(|db| {
+                        db.discover(&skill, count, previous, &stop, |n| {
+                            step.store(n, Ordering::Release)
+                        })
+                    });
+                    let history = History::load();
+                    Ok(Box::new(move |s| {
+                        s.history = history;
+                        s.discovery = None;
+                        match result {
+                            Ok(d) => {
+                                s.discovery = Some(Panel::list(d));
+                                s.choosing = false;
+                            }
+                            Err(e) => s.error(e),
+                        }
+                    }))
+                });
+                if self.job.is_none() {
+                    self.discovery = None;
+                }
+            }
+            Panel::Busy(stop, ..) => {
+                if key == Escape {
+                    stop.store(true, Ordering::Release)
+                }
+            }
+            Panel::List(d, row) => {
+                let rows = d.selected();
+                match key {
+                    Escape => {
+                        self.discovery = None;
+                        self.choosing = false;
+                    }
+                    Char('i') if rows.is_empty() => {
+                        let mut notes = String::new();
+                        for (role, ideas) in &d.reviews {
+                            notes.push_str(&format!("{role}\n"));
+                            for idea in ideas {
+                                notes.push_str(&format!("  {}\n", idea.title));
+                            }
+                        }
+                        self.overlay = Some(Overlay::new("Saved review notes", notes))
+                    }
+                    Enter | Char('i') if !rows.is_empty() => {
+                        let r = &rows[*row];
+                        let idea = &r.idea;
+                        let body = if key == Enter
+                            && let Some(t) = &r.test
+                        {
+                            format!(
+                                "{}\n\n{}\n\nSkill rule · line {}\n{}\n\nExpected\n{}\n\nChecks\n• {}\n\nCounterexample\n{}",
+                                t.task,
+                                t.setup,
+                                idea.line,
+                                idea.quote,
+                                t.expected,
+                                t.checks.join("\n• "),
+                                t.counterexample
+                            )
+                        } else {
+                            let roles = r.reviewers.iter().cloned().collect::<Vec<_>>().join(", ");
+                            format!(
+                                "From line {} · {roles}\n{}\n\n{}\n\n{}\n\nPriority {}\nImpact {} × 5 + frequency {} + 2 per additional reviewer.\n\nUnverified draft. No evaluation has started.",
+                                idea.line,
+                                idea.quote,
+                                idea.failure,
+                                idea.risk,
+                                r.priority,
+                                idea.impact,
+                                idea.frequency
+                            )
+                        };
+                        let reason = r
+                            .issue
+                            .as_deref()
+                            .or_else(|| r.test.as_ref()?.review_note());
+                        let body = if let Some(reason) = reason {
+                            format!("{reason}\n\n{body}")
+                        } else {
+                            body
+                        };
+                        self.overlay = Some(Overlay::new(
+                            format!("{:02}  {}", *row + 1, idea.title),
+                            body,
+                        ));
+                    }
+                    _ => {
+                        scroll(key, row, height - 7);
+                        *row = (*row).min(rows.len().saturating_sub(1));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::{attach, options};
+    use opentui::testing::TestApp;
+
+    #[test]
+    fn consent_defaults_to_cancel_and_never_edits_the_picker() {
+        let app = TestApp::with_options(80, 24, options());
+        let mut state = Screen {
+            choosing: true,
+            ..Screen::default()
+        };
+        let skill = Snapshot::paste("Keep the original flags".as_bytes()).unwrap();
+        state.propose_discovery(skill, 10, None);
+        attach(&app, state, true);
+        assert!(app.text().contains(">  Cancel"));
+        assert!(app.text().contains("15 local requests"));
+        app.press("enter");
+        assert!(app.text().contains("New evaluation"));
+    }
+
+    #[test]
+    fn only_fresh_skill_setups_offer_model_authoring() {
+        use mdbench::draft::Conditions;
+        let mut setup = crate::ui::Setup::default();
+        assert_eq!(setup.creates_skill_tests(), discovery::ENABLED);
+        setup.config.conditions = Conditions::Compare;
+        assert!(!setup.creates_skill_tests());
+        setup.config.conditions = Conditions::Skill;
+        setup.config.source = Some(cli::BUILTIN.into());
+        assert!(!setup.creates_skill_tests());
+    }
+}

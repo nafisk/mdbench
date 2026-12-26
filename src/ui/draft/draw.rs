@@ -163,7 +163,7 @@ impl Review {
                 } else if self.draft.rows().iter().any(|r| r.custom.is_some()) {
                     "E Edit   A Add   D Remove   ? Help"
                 } else {
-                    "R Run   G Generate   E Edit   ? Help"
+                    "R Run   G Generate recorded   E Edit   ? Help"
                 });
             }
         }

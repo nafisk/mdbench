@@ -1,0 +1,557 @@
+//! Skill-specific authoring is private, unverified work. It cannot create a run.
+use super::*;
+use crate::{
+    identity::ActivityId,
+    input::Snapshot,
+    report::{Problem, Result, Status},
+    store::Store,
+};
+use serde::de::DeserializeOwned;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+mod model;
+pub use model::ENABLED;
+
+const REVIEW: &str = include_str!("../../policies/skill-review.md");
+const AUTHOR: &str = include_str!("../../policies/test-drafting.md");
+const FOLLOW_UP: &str = include_str!("../../policies/next-review.md");
+const INITIAL: usize = 3;
+pub const REVIEW_LIMIT: usize = 5;
+const ROLES: [(&str, &str); REVIEW_LIMIT] = [
+    (
+        "Core tasks",
+        "Focus on the most common work and the central promise. Favor the first section.",
+    ),
+    (
+        "Boundaries",
+        "Focus on the middle of the skill. Seek ambiguous inputs, conflicting constraints and boundary conditions.",
+    ),
+    (
+        "Regressions",
+        "Focus on the final instructions. Find shortcuts that break an existing guarantee or lose data.",
+    ),
+    (
+        "Gaps",
+        "Identify overlooked decisions and preserve behaviors the main task can break.",
+    ),
+    (
+        "Tradeoffs",
+        "Test competing constraints. Focus on concrete outcomes an easy solution misses.",
+    ),
+];
+const MODEL: &str = "Apple SystemLanguageModel.default (on device)";
+pub const MAX_TESTS: usize = 12;
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Idea {
+    #[serde(default)]
+    pub line: usize,
+    pub quote: String,
+    pub title: String,
+    pub failure: String,
+    pub risk: String,
+    pub impact: u8,
+    pub frequency: u8,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Review {
+    ideas: Vec<Idea>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Test {
+    pub setup: String,
+    pub task: String,
+    pub expected: String,
+    pub checks: [String; 3],
+    pub counterexample: String,
+}
+
+impl Test {
+    /// A calculated value can be valid. Flag it for inspection without grading it.
+    pub fn review_note(&self) -> Option<&'static str> {
+        fn numbers(text: &str) -> impl Iterator<Item = &str> {
+            text.split(|c: char| !c.is_ascii_digit())
+                .filter(|n| !n.is_empty())
+        }
+        let supplied = numbers(&self.setup)
+            .chain(numbers(&self.task))
+            .collect::<BTreeSet<_>>();
+        self.checks.iter().chain([&self.expected])
+            .flat_map(|text| numbers(text))
+            .any(|n| !supplied.contains(n))
+            .then_some("Check the numbers. The proposed answer or checks use values absent from the task and setup.")
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Ranked {
+    pub idea: Idea,
+    pub reviewers: BTreeSet<String>,
+    pub priority: u8,
+    pub test: Option<Test>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Discovery {
+    pub id: ActivityId,
+    pub skill: Digest,
+    pub previous: Option<ActivityId>,
+    pub requested: usize,
+    pub model: String,
+    pub instructions: Digest,
+    pub reviews: BTreeMap<String, Vec<Idea>>,
+    pub ranked: Vec<Ranked>,
+}
+
+impl Discovery {
+    pub fn selected(&self) -> &[Ranked] {
+        &self.ranked[..self.requested.min(self.ranked.len())]
+    }
+    pub fn completed(&self) -> usize {
+        self.selected()
+            .iter()
+            .filter(|row| row.test.is_some())
+            .count()
+    }
+}
+
+fn tokens(text: &str) -> BTreeSet<String> {
+    text.nfkc()
+        .flat_map(char::to_lowercase)
+        .collect::<String>()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|s| s.chars().any(char::is_alphabetic))
+        .filter(|s| {
+            !matches!(
+                *s,
+                "the" | "a" | "an" | "of" | "and" | "to" | "for" | "in" | "with" | "test"
+            )
+        })
+        .map(String::from)
+        .collect()
+}
+
+fn overlaps(a: &Idea, b: &Idea) -> bool {
+    let (x, y) = (tokens(&a.title), tokens(&b.title));
+    if !x.is_empty() && x == y {
+        return true;
+    }
+    let (x, y) = (tokens(&a.failure), tokens(&b.failure));
+    !x.is_empty()
+        && (x == y
+            || (a.line == b.line && x.intersection(&y).count() * 4 >= 3 * x.union(&y).count()))
+}
+
+fn rank(reviews: &BTreeMap<String, Vec<Idea>>, previous: &[Ranked]) -> Vec<Ranked> {
+    let mut rows: Vec<Ranked> = Vec::new();
+    // Different descriptions of the same quoted rule get a single slot.
+    // If every idea cites one short skill, distinguish the failures instead.
+    let rules = reviews
+        .values()
+        .flatten()
+        .map(|i| tokens(&i.quote))
+        .collect::<BTreeSet<_>>();
+    let same = |a: &Idea, b: &Idea| {
+        let key = tokens(&a.quote);
+        overlaps(a, b) || (rules.len() > 1 && key.len() >= 2 && key == tokens(&b.quote))
+    };
+    // Impact dominates frequency. Each additional independent reviewer adds two.
+    let base = |idea: &Idea| 5 * idea.impact + idea.frequency;
+    for (role, ideas) in reviews {
+        for idea in ideas {
+            if previous.iter().any(|old| same(idea, &old.idea)) {
+                continue;
+            }
+            if let Some(row) = rows.iter_mut().find(|r| same(idea, &r.idea)) {
+                row.reviewers.insert(role.clone());
+                if base(idea) > base(&row.idea) {
+                    row.idea = idea.clone()
+                }
+                row.priority = base(&row.idea) + 2 * (row.reviewers.len() as u8 - 1);
+            } else {
+                rows.push(Ranked {
+                    idea: idea.clone(),
+                    priority: base(idea),
+                    reviewers: BTreeSet::from([role.clone()]),
+                    test: None,
+                    issue: None,
+                })
+            }
+        }
+    }
+    rows.sort_by_key(|r| {
+        (
+            std::cmp::Reverse(r.priority),
+            std::cmp::Reverse(r.idea.impact),
+            normalized(&r.idea.title),
+        )
+    });
+    rows
+}
+
+fn cancelled() -> Problem {
+    Problem {
+        code: "cancelled",
+        message: "Stopped local drafting. Saved work is available in history.".into(),
+        status: Status::Cancelled,
+    }
+}
+fn invalid() -> Problem {
+    Problem::invalid(
+        "proposal",
+        "The model returned an incomplete or invalid draft. No evaluation started.",
+    )
+}
+
+type Generate = fn(&str, &str, bool, &AtomicBool) -> Result<Vec<u8>>;
+
+fn ask<T: Serialize + DeserializeOwned>(
+    generate: Generate,
+    policy: &str,
+    prompt: &str,
+    draft: bool,
+    stop: &AtomicBool,
+) -> Result<T> {
+    if stop.load(Ordering::Acquire) {
+        return Err(cancelled());
+    }
+    input::check_text(prompt)?;
+    let bytes = generate(policy, prompt, draft, stop)?;
+    if stop.load(Ordering::Acquire) {
+        return Err(cancelled());
+    }
+    let raw = std::str::from_utf8(&bytes).map_err(|_| invalid())?;
+    if !crate::evidence::structured::unique(raw) {
+        return Err(invalid());
+    }
+    let response: T = serde_json::from_str(raw).map_err(|_| invalid())?;
+    store::encode(&response).map_err(|_| invalid())?;
+    Ok(response)
+}
+
+fn filled(s: &str) -> bool {
+    !s.trim().is_empty() && s.len() <= 8192
+}
+fn scope(skill: &Snapshot, count: usize) -> Result<()> {
+    if !(1..=MAX_TESTS).contains(&count) {
+        return Err(Problem::invalid("count", "Choose 1 to 12 skill tests."));
+    }
+    if !skill.files().is_empty() || skill.markdown().trim().is_empty() {
+        return Err(Problem::invalid(
+            "skill",
+            "Choose one nonempty Markdown skill.",
+        ));
+    }
+    input::check_text(skill.markdown())?;
+    Ok(())
+}
+
+// Resolve quotations against the captured bytes. A model-supplied number
+// could instead refer to a Markdown list or a line in the system prompt.
+fn locate(idea: &mut Idea, lines: &[&str]) -> bool {
+    let quote = idea.quote.trim().trim_matches(['"', '\'', '`']);
+    let key = normalized(quote);
+    if key.chars().filter(|c| c.is_alphanumeric()).count() < 4 {
+        return false;
+    }
+    let body = if lines.first().is_some_and(|s| s.trim() == "---") {
+        lines
+            .iter()
+            .skip(1)
+            .position(|s| matches!(s.trim(), "---" | "..."))
+            .map_or(0, |n| n + 2)
+    } else {
+        0
+    };
+    let mut markdown = String::new();
+    let mut offsets = Vec::new();
+    for (n, line) in lines.iter().enumerate().skip(body) {
+        if line.trim_start().starts_with('#') || line.trim().is_empty() {
+            markdown.push('\n');
+            continue;
+        }
+        offsets.push((markdown.len(), n + 1));
+        markdown.push_str(&normalized(line));
+    }
+    let Some(start) = markdown.find(&key) else {
+        return false;
+    };
+    let Some((_, line)) = offsets.iter().rev().find(|(offset, _)| *offset <= start) else {
+        return false;
+    };
+    idea.line = *line;
+    true
+}
+
+// All reviewers see the complete file. Give each a different starting point
+// so a long list near the top cannot crowd out the instructions at the end.
+fn focus(lines: &[&str], index: usize, covered: &[Ranked], previous: &[Ranked]) -> String {
+    let mut rules: Vec<_> = lines
+        .iter()
+        .enumerate()
+        .filter(|(n, s)| {
+            let line = s.trim();
+            !line.starts_with(['#', '`'])
+                && !line.starts_with("name:")
+                && !line.starts_with("description:")
+                && !line.ends_with(':')
+                && line.chars().filter(|c| c.is_alphanumeric()).count() >= 5
+                && line.len() <= 350
+                && !covered.iter().chain(previous).any(|r| r.idea.line == n + 1)
+        })
+        .map(|(_, line)| line.trim())
+        .collect();
+    if rules.is_empty() {
+        return String::new();
+    }
+    let start = if index < INITIAL {
+        rules.len() * index / INITIAL
+    } else {
+        rules.len() * (index - INITIAL) / 2
+    };
+    rules.rotate_left(start);
+    let examples = rules.into_iter().take(5).collect::<Vec<_>>().join("\n");
+    format!(
+        "\nFocus on different rules from this list. Copy exact quotes from the source.\n{examples}"
+    )
+}
+
+pub fn preview(skill: &Snapshot, count: usize, previous: Option<ActivityId>) -> Result<String> {
+    scope(skill, count)?;
+    let prior = previous
+        .map(|id| format!("\nPrior draft titles from {id}"))
+        .unwrap_or_default();
+    Ok(format!(
+        "Read the reviewed skill in three fresh Apple on-device sessions. Check gaps with up to two more. Rank and draft up to {count} tests.{prior}\n\nUp to {} local requests · $0\nNo tools, cloud or evaluation\nPrivate drafts need validation.",
+        REVIEW_LIMIT + count
+    ))
+}
+
+impl Store {
+    fn save_discovery(&self, draft: &Discovery) -> Result<()> {
+        let body = store::encode(draft)?;
+        let tx = self.immediate()?;
+        tx.execute("INSERT INTO skill_reviews VALUES(?1,?2,?3) ON CONFLICT(id) DO UPDATE SET body=excluded.body,digest=excluded.digest",
+            rusqlite::params![draft.id.to_string(),body,Digest::document(body.as_bytes()).to_string()])?;
+        tx.commit()?;
+        Ok(())
+    }
+    pub fn discovery(&self, id: ActivityId) -> Result<Discovery> {
+        let (body, digest): (String, String) = self.db.query_row(
+            "SELECT body,digest FROM skill_reviews WHERE id=?1",
+            [id.to_string()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let d: Discovery = store::decode(&body)?;
+        if d.id != id || Digest::document(body.as_bytes()).to_string() != digest {
+            return Err(store::Error::Corrupt.into());
+        }
+        Ok(d)
+    }
+    pub fn discoveries(&self) -> Result<Vec<ActivityId>> {
+        if self.schema()? < 27 {
+            return Ok(Vec::new());
+        }
+        let mut q = self
+            .db
+            .prepare("SELECT id FROM skill_reviews ORDER BY rowid DESC")?;
+        q.query_map([], |r| r.get::<_, String>(0))?
+            .map(|s| s?.parse().map_err(|_| store::Error::Corrupt.into()))
+            .collect()
+    }
+    pub fn discover(
+        &self,
+        skill: &Snapshot,
+        count: usize,
+        previous: Option<ActivityId>,
+        stop: &AtomicBool,
+        progress: impl Fn(usize),
+    ) -> Result<Discovery> {
+        if crate::policy::grant::untrusted_job() {
+            return Err(Problem::invalid(
+                "restricted_job",
+                "Use a trusted local session.",
+            ));
+        }
+        self.draft_tests(skill, count, previous, stop, progress, model::generate)
+    }
+    fn draft_tests(
+        &self,
+        skill: &Snapshot,
+        count: usize,
+        previous: Option<ActivityId>,
+        stop: &AtomicBool,
+        progress: impl Fn(usize),
+        generate: Generate,
+    ) -> Result<Discovery> {
+        scope(skill, count)?;
+        if self.read_only() {
+            return Err(store::Error::ReadOnly.into());
+        }
+        let earlier = previous.map(|id| self.discovery(id)).transpose()?;
+        if earlier
+            .as_ref()
+            .is_some_and(|d| d.skill != skill.digest("instruction"))
+        {
+            return Err(Problem::invalid(
+                "skill",
+                "A follow-up needs the exact skill used by the earlier draft.",
+            ));
+        }
+        let prior = earlier
+            .as_ref()
+            .map(Discovery::selected)
+            .unwrap_or_default();
+        let mut policy = REVIEW.to_owned();
+        let mut prompt = format!(
+            "Skill to analyze\n{}\n\nGive five different tests from the perspective assigned below.",
+            skill.markdown()
+        );
+        if earlier.is_some() {
+            policy.push_str(FOLLOW_UP);
+            let titles = prior.iter().map(|r| &r.idea.title).collect::<Vec<_>>();
+            prompt.push_str(&format!("\nPrevious titles\n{}", store::encode(&titles)?))
+        }
+        let mut d = Discovery {
+            id: ActivityId::new().map_err(|_| store::Error::Io)?,
+            skill: skill.digest("instruction"),
+            previous,
+            requested: count,
+            model: MODEL.into(),
+            instructions: Digest::document(
+                store::encode(&(
+                    &policy,
+                    ROLES,
+                    AUTHOR,
+                    "ranking-v1",
+                    Digest::text(include_str!("discovery/Model.swift")),
+                ))?
+                .as_bytes(),
+            ),
+            reviews: BTreeMap::new(),
+            ranked: Vec::new(),
+        };
+        let lines = skill.markdown().lines().collect::<Vec<_>>();
+        for (index, (name, lens)) in ROLES.iter().enumerate() {
+            let mut request = format!("{prompt}\n{lens}");
+            if index >= INITIAL {
+                if d.ranked.len() >= count && d.reviews.len() >= INITIAL {
+                    break;
+                }
+                let covered = d.ranked.iter().map(|r| &r.idea.title).collect::<Vec<_>>();
+                request.push_str(&format!(
+                    "\nAlready covered, avoid repeating these topics\n{}",
+                    store::encode(&covered)?
+                ));
+            }
+            request.push_str(&focus(&lines, index, &d.ranked, prior));
+            progress(index);
+            let review: Review = match ask(generate, &policy, &request, false, stop) {
+                Err(e) if e.code == "proposal" => Review { ideas: vec![] },
+                result => result?,
+            };
+            if review.ideas.len() > 5 {
+                return Err(invalid());
+            }
+            let ideas: Vec<_> = review
+                .ideas
+                .into_iter()
+                .filter_map(|mut i| locate(&mut i, &lines).then_some(i))
+                .filter(|i| {
+                    filled(&i.quote)
+                        && filled(&i.title)
+                        && !tokens(&i.title).is_empty()
+                        && filled(&i.failure)
+                        && filled(&i.risk)
+                        && (1..=5).contains(&i.impact)
+                        && (1..=5).contains(&i.frequency)
+                })
+                .collect();
+            if !ideas.is_empty() {
+                d.reviews.insert(name.to_string(), ideas);
+            }
+            if index + 1 >= INITIAL {
+                d.ranked = rank(&d.reviews, prior);
+            }
+            if d.reviews.is_empty() {
+                continue;
+            }
+
+            self.save_discovery(&d)?;
+        }
+        if d.reviews.len() < INITIAL {
+            return Err(Problem::invalid(
+                "coverage",
+                "Too few independent reviews cited real skill text. Inspect saved notes before retrying.",
+            ));
+        }
+        if d.ranked.is_empty() {
+            return Err(Problem::invalid(
+                "overlap",
+                "No distinct decisions remained. Inspect the saved proposals.",
+            ));
+        }
+        for i in 0..d.selected().len() {
+            progress(REVIEW_LIMIT + i);
+            let idea = &d.ranked[i].idea;
+            let request = format!(
+                "Behavior to test: {}\nTypical error: {}\nConsequence: {}\nRelevant rule: {}\n\nSkill for context only\n{}\n\nDesign an original practical exercise testing the chosen behavior in this skill's domain. Include the full starting material.",
+                idea.title,
+                idea.failure,
+                idea.risk,
+                idea.quote,
+                skill.markdown()
+            );
+            let result = ask(generate, AUTHOR, &request, true, stop).and_then(|test: Test| {
+                if ![
+                    &test.task,
+                    &test.setup,
+                    &test.expected,
+                    &test.counterexample,
+                ]
+                .into_iter()
+                .chain(&test.checks)
+                .all(|s| filled(s))
+                    || test
+                        .checks
+                        .iter()
+                        .map(|s| normalized(s))
+                        .collect::<BTreeSet<_>>()
+                        .len()
+                        != 3
+                    || d.selected()
+                        .iter()
+                        .filter_map(|r| r.test.as_ref())
+                        .any(|t| {
+                            normalized(&t.task) == normalized(&test.task)
+                                && normalized(&t.setup) == normalized(&test.setup)
+                        })
+                {
+                    return Err(invalid());
+                }
+                Ok(test)
+            });
+            match result {
+                Ok(test) => d.ranked[i].test = Some(test),
+                Err(e) if matches!(e.code, "declined" | "generation") => {
+                    d.ranked[i].issue = Some(e.message)
+                }
+                Err(e) if e.code == "proposal" => {
+                    d.ranked[i].issue = Some("Rejected response. Review the proposal.".into())
+                }
+                Err(e) => return Err(e),
+            }
+            self.save_discovery(&d)?;
+        }
+        Ok(d)
+    }
+}
+
+#[cfg(test)]
+mod tests;

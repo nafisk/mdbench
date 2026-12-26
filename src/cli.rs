@@ -1,5 +1,6 @@
 //! Headless operations keep terminal initialization and execution out of local review.
 mod authoring;
+mod discovery;
 mod manage;
 mod runs;
 use crate::{
@@ -28,7 +29,9 @@ mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
 mdbench plan --skill FILE [--also-skill FILE]... [--compare-without-skill]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
 mdbench plan --regrade RUN --settings FILE [--reverify]
-mdbench plan --skill FILE --generate [--tests N]
+mdbench discover --skill FILE [--tests N] [--after ID] [--on-device]
+mdbench discover list | show ID
+mdbench plan --skill FILE --generate [--tests N] (recorded simulation)
 mdbench plan --extend DRAFT --tests TOTAL
 mdbench plan --repair DRAFT --case N | --propose-checks DRAFT --case N
 mdbench plan --continue-draft DRAFT | --reconcile-draft DRAFT
@@ -696,6 +699,7 @@ pub fn run(args: &[OsString]) -> Result<Report> {
         }
     }
     match args.as_slice() {
+        ["discover", rest @ ..] => discovery::run(rest),
         ["plan", "--regrade", name, "--settings", file, flags @ ..]
             if matches!(flags, [] | ["--reverify"]) =>
         {

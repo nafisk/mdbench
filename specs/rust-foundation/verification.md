@@ -1238,3 +1238,45 @@ All listeners closed and the test workspaces were removed. The raw CLI still adv
 - `cargo test --locked --offline --no-default-features` passed 237 tests. The guarded test ran separately, and the three opt-in host and restricted CI rehearsals were outside this scope.
 - With the pinned OpenTUI library, `cargo test --locked --offline --features tui --bin mdbench --test cli --test journey --test offline` passed 39 tests. `python3 -B tests/terminal.py` exercised the separate terminal restoration and panic checks.
 - `cargo fmt --all -- --check`, `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings` and the offline OpenTUI build passed.
+
+## T67 ranked skill drafts
+
+On 2026-12-26 the operator approved on-device authoring for synthetic skills
+and an isolated Ponytail copy. This check covers authoring only. It grants
+no permission for external calls, execution of generated code or grading.
+
+- `cargo test --locked --offline --no-default-features` passed 249 tests.
+- With the pinned OpenTUI kit, `cargo test --locked --offline --features tui`
+  passed 267 tests. `cargo test --locked --offline --features tui,on-device --lib --bin mdbench --test discovery` passed 139 tests.
+  These suites overlap. They exclude opt-in worker, sandbox, second-host,
+  loopback client and terminal panic rehearsals where applicable.
+- `cargo fmt --check` and `cargo clippy --locked --offline --features tui,on-device --lib --bin mdbench --test discovery -- -D warnings` passed.
+- `python3 -B tests/authoring.py` and `MDBENCH_HEADLESS="$HEADLESS" python3 -B tests/parity.py` passed with the recorded TUI and an independent headless binary.
+  All 20 answers, 120 checks and both averages agreed. A separate terminal
+  exercise verified default cancellation, history navigation, rationale,
+  test details and restoration on exit with the local model build.
+- `mdbench discover --skill Ponytail.md --on-device --json` used four fresh
+  sessions of the same local model for review. The app grouped 15 cited
+  proposals into 10 ranked drafts. A synthetic release editor with
+  `--tests 2` used three reviewer sessions and produced two writing drafts.
+  Checked all selected source quotes, priorities and ordering against the
+  private copies. Both `discover show ID --json` results matched the original
+  outputs byte for byte. Both installed Ponytail files matched the isolated
+  input. The disabled build refused generation. Restricted CI cannot dispatch.
+- A real `discover --skill Release.md --after ID --tests 1 --on-device`
+  follow-up shifted from release scope to date handling. The parent was
+  byte-identical on reopening. The new record had the same skill fingerprint,
+  a different instruction fingerprint and the original ID as its parent.
+- Deterministic fixtures cover cancellation, corrupt storage, duplicate
+  votes, invalid output, missing coverage, follow-up identity, failed
+  generation and separation from scored history. Earlier device runs exposed
+  repeated ideas, rejected responses and an interrupted request. Each test
+  is now saved separately and an individual generation error leaves a gap.
+
+**Limit of the evidence.** The ranking estimates importance. It measures no
+skill performance. A proposed check required a mutex after requesting its
+removal. A writing draft invented a release date and triggered a numerical
+warning. Such warnings also catch legitimate calculations. Quote matching
+does not establish that a proposed exercise tests its cited rule. These
+records are private, unverified proposals. They have no runnable plan,
+validated reference, controls or authorization to score. T65 remains open.

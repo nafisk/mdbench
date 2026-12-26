@@ -182,3 +182,15 @@ fn vim_edits_move_by_grapheme() {
     e.toggle();
     assert_eq!(cursor, e.cursor);
 }
+
+#[test]
+fn local_test_counts_are_bounded_without_limiting_recorded_packs() {
+    let mut setup = Setup::default();
+    setup.config.count = discovery::MAX_TESTS;
+    setup.key(Char('+'), 24);
+    let expected = discovery::MAX_TESTS + usize::from(!discovery::ENABLED);
+    assert_eq!(setup.config.count, expected);
+    setup.config.source = Some(cli::BUILTIN.into());
+    setup.key(Char('+'), 24);
+    assert_eq!(setup.config.count, expected + 1);
+}
