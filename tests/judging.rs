@@ -459,3 +459,33 @@ fn comparisons_follow_the_judgments_actual_limits() {
     );
     assert_eq!(result["data"]["delta"]["amount"], "0.0");
 }
+
+#[test]
+fn damaged_environment_refuses_reverification_without_new_work() {
+    let (home, db) = original("1");
+    let again = [REGRADE, &["--reverify"]].concat();
+    home.json(&again, "", 0);
+    let count = || {
+        db.query_row("SELECT count(*) FROM stage_attempts", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+    };
+    let before = count();
+    db.execute_batch("DROP TRIGGER immutable_asset").unwrap();
+    assert!(
+        db.execute(
+            "UPDATE pack_files SET body='damaged' WHERE path='environment.md'",
+            []
+        )
+        .unwrap()
+            > 0
+    );
+    let denied = home.json(&again, "", 2);
+    assert!(denied["errors"].to_string().contains("environment"));
+    assert_eq!(count(), before);
+    assert_eq!(
+        home.json(&["show", "1"], "", 0)["data"]["cases"][0]["trials"][0]["score"],
+        9
+    );
+}

@@ -425,7 +425,7 @@ Design §§6, 8–9. No live profile is selectable until its own evidence is com
   - Use a preapproved local Linux OCI engine and pinned image. Probe read-only mounts, ownership, denied access, network isolation, hard resource limits and cleanup. Keep the capability disabled without proof.
   - **Verify** Run inert probes and forced termination on the selected host, either Linux Docker Engine or a Linux VM on macOS. Enable only the tested host profile. Refuse missing or changed capabilities without automatic pulls or host fallback.
 
-- [ ] **T64 · Verify bounded patches away from answers**
+- [ ] **T64 · Verify bounded patches away from answers** · [Offline checks, qualification blocked](verification.md#t64)
   - **Needs** T12, T33, T46, T47, T63 · **Req** 3.3, 3.7, 4.7, 5.7, 6.6
   - **Files** `src/verify.rs`, `packs/cli-maintenance/`, `tests/isolation.rs`
   - Supply one input per check to isolated candidate code, keeping private answers and the grading decision outside. Reuse this path for controls and regrades. Permit measured patch results only after actual isolated verification.
