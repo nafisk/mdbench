@@ -1087,3 +1087,19 @@ The scripted client checks the reviewed attempt, stage, client, reservation, inp
 - `python3 -B tests/imports.py`
 - `python3 -B tests/parity.py`
 - `python3 -B tests/oci_probe_test.py`
+
+### T66 follow-up
+
+2026-12-26 · Criteria 4.6, 4.8, 5.1, 5.8
+
+Replayed the trusted operator’s grant command under the unchanged sandbox profile, with the same disposable policy, working directory and history and no CI marker. macOS denied execution and the grant count stayed at one. The restricted producer could not read or append to the verified existing policy, ledger, WAL, shared memory file or authority marker. Replaying the permitted request still caused exactly one dispatch. Passed 21 focused test executions across both builds including opt-in checks, formatting and Clippy. T66 remains blocked until cross-host allowance separation is verified on independent hosts. No production CI endpoint was enabled.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --test ci -- --include-ignored`
+- `cargo test --locked --offline --no-default-features --test grants --test admission`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --test ci -- --include-ignored`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+- `shasum -a 256 tests/fixtures/restricted.sb`
