@@ -1,8 +1,8 @@
 feature: rust-foundation
-phase: design
+phase: tasks
 approved:
   requirements: true
-  design: false
+  design: true
   tasks: false
 current_task: null
 history:
@@ -20,4 +20,20 @@ history:
     status: approved
     date: 2026-12-25
     reviewed_commit: 118cfa77f5cda02e65602d2d0bf5bc8d83900c2f
+  - phase: design_review
+    status: drafted
+    date: 2026-12-25
+    requirements_commit: 118cfa77f5cda02e65602d2d0bf5bc8d83900c2f
+  - phase: design_review
+    status: revised
+    date: 2026-12-25
+    reviewed_commit: e22768f41ed21278dac043757b9637165885a7f0
+    reviewers:
+      - {model: astra, effort: ultra, completed: 3}
+      - {model: neon, effort: xhigh, completed: 3}
+    scope: [experimental_validity, consent, isolation, scheduling, recovery, terminal_workflow, benchmark_fidelity, cli_integration]
+  - phase: design_review
+    status: approved
+    date: 2026-12-25
+    reviewed_commit: 4a12b98d5a9b5a146cbc96e3170803a84edcf2d9
 updated: 2026-12-25
