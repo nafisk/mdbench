@@ -64,7 +64,7 @@ mdbench grant apply --file "${MDBENCH_HOME:-$HOME/.mdbench}/operator/local.json"
 mdbench grant revoke "$GRANT_ID" --json
 ```
 
-The template binds the full plan, reviewed root fingerprints, user ID and local history partition. The current profile permits local execution with a zero spending ceiling and no judge. Replacing the database with a copy, changing account or moving to another host invalidates that partition. Revocation releases reservations that have yet to reach handoff. Grant provisioning and execution in detected CI environments are disabled. The local policy assumes an operator-controlled account and storage. Keep untrusted processes out of that account.
+The template binds the full plan, reviewed root fingerprints, user ID and local history partition. The offline profile permits the reviewed local stages with a zero spending ceiling. Only a judged plan can request the recorded judge. Replacing the database with a copy, changing account or moving to another host invalidates that partition. Revocation releases reservations that have yet to reach handoff. Grant provisioning and execution in detected CI environments are disabled. The local policy assumes an operator-controlled account and storage. Keep untrusted processes out of that account.
 
 ## Save and inspect a simulated run
 
@@ -224,3 +224,21 @@ version. A launch with a fresh request creates a new run. The result records
 the application and schema versions, skill availability and observed use.
 Recorded runs cannot verify use. A retired case carries a warning. A
 quarantined case blocks replay while its prior score remains available.
+
+### Launch a planned comparison
+
+```sh
+mdbench plan --skill v1/SKILL.md --also-skill v2/SKILL.md --compare-without-skill
+mdbench plan --from 1 --compare-without-skill
+```
+
+Repeat `--also-skill` for distinct skill versions. Add `--compare-without-skill`
+to include the unaided condition. The second example reruns the selected
+saved skill and an unaided baseline. Both start with a local preview.
+
+Approval covers every condition on one suite. Each gets a separate run.
+A fresh random seed shuffles the order and the first position rotates across
+cases. In JSON, `data.schedule` gives the group, seed, planned slots and trial
+IDs in actual dispatch order. Retries keep their trial ID. The judge receives
+only the authorized evidence and checks. Matching runs from separate launches
+remain historical. A successful simulation demonstrates the workflow only.

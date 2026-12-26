@@ -558,3 +558,16 @@ All 159 tests passed. A case retired after the grant invalidates new launches un
 - `cargo test --locked --no-default-features`
 - `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
 - `cargo test --locked --offline --test replay --test judging`
+
+## T36
+
+Launch planned comparisons · 2026-12-26 · Criteria 1.8, 4.6, 5.2, 7.3, 7.7, 7.8
+
+All 162 tests passed. Ten cases yielded 20 handoffs in frozen order, with each condition leading five times. Reversing completion order under different worker limits preserved the seeded assignment. Two reviewed skills and an unaided baseline had three distinct input digests, one suite and identical blinded judge packets. Selecting the second snapshot replayed only that version. Separate launches stayed historical and incomplete results withheld changes.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --lib --test replay --test offline -- three_conditions planned_pair fixed_seed`
+
+**Limitations** The recorded provider has no cost or sampling. Balanced scheduling exercises the protocol and cannot demonstrate a real skill effect.

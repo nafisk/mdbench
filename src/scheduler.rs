@@ -38,6 +38,7 @@ pub enum Next {
 
 #[derive(Default)]
 pub struct Scheduler {
+    planned: bool,
     pending: VecDeque<Job>,
     positions: BTreeSet<usize>,
     active: BTreeMap<usize, Job>,
@@ -46,6 +47,13 @@ pub struct Scheduler {
 }
 
 impl Scheduler {
+    pub(crate) fn for_plan(planned: bool) -> Self {
+        Self {
+            planned,
+            ..Self::default()
+        }
+    }
+
     pub fn enqueue(&mut self, job: Job) -> bool {
         if !self.positions.insert(job.position) {
             return false;
@@ -134,6 +142,11 @@ impl Scheduler {
                 wake = Some(wake.map_or(ready_at, |t: u64| t.min(ready_at)));
                 continue;
             }
+            // A comparison already has a randomized, balanced queue.
+            if self.planned {
+                best = Some(((false, false), i));
+                break;
+            }
             let rank = self
                 .last
                 .as_ref()
@@ -159,6 +172,74 @@ impl Scheduler {
             Next::Blocked(blocked)
         } else {
             Next::Completion
+        }
+    }
+}
+
+/// Randomize the condition permutation, then rotate the lead. In every
+/// complete block each condition occupies every position exactly once.
+pub(crate) fn permutation(seed: crate::identity::Digest, count: usize) -> Vec<usize> {
+    use crate::identity::Digest;
+    let mut order: Vec<_> = (0..count).collect();
+    order.sort_by_cached_key(|&i| Digest::list(&[seed, Digest::integer(i as i128)]));
+    order
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{identity::Digest, policy::Settings};
+    #[test]
+    fn fixed_seed_preserves_dispatch_across_occupancy_and_reverse_completions() {
+        let simulate = |workers| {
+            let order = permutation(Digest::text("fixed"), 3);
+            let settings = Settings::default();
+            let caps = Limits {
+                workers,
+                workspaces: workers,
+                execution: workers,
+                judging: workers,
+                providers: [("local".into(), workers)].into(),
+                aggregate: settings.aggregate,
+                available_budget: 0,
+            };
+            let mut queue = Scheduler::for_plan(true);
+            for position in 0..30 {
+                assert!(queue.enqueue(Job {
+                    position,
+                    case: format!("case-{}", position / 3),
+                    condition: order[(position / 3 + position % 3) % 3],
+                    phase: Phase::Execution,
+                    provider: "local".into(),
+                    resources: settings.execution.resources.clone(),
+                    maximum: 0,
+                    ready_at: 0
+                }));
+            }
+            let mut active = vec![];
+            let mut started = vec![];
+            loop {
+                match queue.next(&caps, 0) {
+                    Next::Start(i) => {
+                        let job = &queue.active[&i];
+                        started.push((job.case.clone(), job.condition));
+                        active.push(i);
+                    }
+                    Next::Completion => {
+                        queue.finish(active.pop().unwrap()).unwrap();
+                    }
+                    Next::Done => return started,
+                    other => panic!("unexpected {other:?}"),
+                }
+            }
+        };
+        let single = simulate(1);
+        assert_eq!(single, simulate(4));
+        for group in single.as_chunks::<3>().0 {
+            assert_eq!(
+                group.iter().map(|(_, c)| *c).collect::<BTreeSet<_>>().len(),
+                3
+            );
         }
     }
 }

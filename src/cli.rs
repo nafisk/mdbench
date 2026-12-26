@@ -23,10 +23,11 @@ use std::{
 const BUILTIN: &str = "mdbench/cli-maintenance";
 pub const HELP: &str = "mdbench [SKILL.md | DIRECTORY]
 mdbench plan --skill FILE_OR_DIRECTORY [--pack NAME] [--tests N] [--json]
+mdbench plan --skill FILE [--also-skill FILE]... [--compare-without-skill]
 mdbench plan --without-skill --pack NAME [--tests N] [--json]
 mdbench plan --regrade RUN --settings FILE [--reverify]
 mdbench plan --continue RUN | --reconcile RUN
-mdbench plan --from RUN --rerun | --without-skill
+mdbench plan --from RUN --rerun | --without-skill | --compare-without-skill
 mdbench plan --from RUN --new-version FILE_OR_DIRECTORY [--accept-name-change]
 mdbench plan --from RUN --skill FILE_OR_DIRECTORY [--tests N]
 mdbench close RUN
@@ -201,12 +202,16 @@ fn select_error(err: draft::Error) -> Problem {
 fn plan(args: &[&str]) -> Result<Report> {
     use crate::run::Replay;
     if let ["--from", name, action, rest @ ..] = args
-        && matches!(*action, "--rerun" | "--without-skill" | "--new-version")
+        && matches!(
+            *action,
+            "--rerun" | "--without-skill" | "--new-version" | "--compare-without-skill"
+        )
     {
         let mut db = history()?;
         let parent = db.resolve_run(name)?;
         let choice = match (*action, rest) {
             ("--rerun", []) => Replay::Rerun,
+            ("--compare-without-skill", []) => Replay::CompareWithoutSkill,
             ("--without-skill", []) => Replay::WithoutSkill,
             ("--new-version", [path, flags @ ..])
                 if matches!(flags, [] | ["--accept-name-change"]) =>
@@ -227,12 +232,13 @@ fn plan(args: &[&str]) -> Result<Report> {
     let mut setup = Setup::default();
     let mut parent = None;
     let mut skill = None;
+    let mut additional = vec![];
     let mut settings = None;
     let mut local = None;
     let mut seen = std::collections::BTreeSet::new();
     let mut args = args.iter().copied();
     while let Some(flag) = args.next() {
-        if !seen.insert(flag) {
+        if flag != "--also-skill" && !seen.insert(flag) {
             return Err(usage());
         }
         let mut value = || {
@@ -243,6 +249,7 @@ fn plan(args: &[&str]) -> Result<Report> {
         match flag {
             "--from" => parent = Some(value()?),
             "--skill" => skill = Some(value()?),
+            "--also-skill" => additional.push(value()?),
             "--settings" => settings = Some(value()?),
             "--pack-root" => local = Some(manage::directory(value()?)?),
             "--behavior" => {
@@ -283,6 +290,9 @@ fn plan(args: &[&str]) -> Result<Report> {
             _ => return Err(usage()),
         }
     }
+    if !additional.is_empty() && (skill.is_none() || additional.contains(&"-")) {
+        return Err(usage());
+    }
     let skill = match (skill, setup.conditions) {
         (None, Conditions::WithoutSkill) if setup.source.is_some() => Skill::NoSkill,
         (Some(_), Conditions::WithoutSkill) => return Err(usage()),
@@ -315,7 +325,11 @@ fn plan(args: &[&str]) -> Result<Report> {
         parent: parent.map(|run| db.resolve_run(run)).transpose()?,
         ..Preview::default()
     };
-    let plan = db.save_plan(id, &draft, pack, &skill, &preview, settings)?;
+    let mut skills = vec![skill];
+    for path in additional {
+        skills.push(capture(path)?)
+    }
+    let plan = db.save_conditions(id, &draft, pack, &skills, &preview, settings)?;
     show_plan(&db, plan, false, local.as_ref())
 }
 
@@ -449,6 +463,23 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
         estimate.judge_attempts,
         estimate.budget
     );
+    if candidate.conditions().len() > 1 {
+        write!(
+            text,
+            "\nBalanced comparison · {} runs",
+            candidate.conditions().len()
+        )
+        .unwrap();
+        for (i, c) in candidate.conditions().iter().enumerate() {
+            match c {
+                crate::plan::Condition::Skill(pin) => write!(text, "\n  {}  Skill {pin}", i + 1),
+                crate::plan::Condition::WithoutSkill => {
+                    write!(text, "\n  {}  Without skill", i + 1)
+                }
+            }
+            .unwrap();
+        }
+    }
     if let Some(parent) = review.parent {
         write!(text, "\nLinked to run {parent}").unwrap();
     }

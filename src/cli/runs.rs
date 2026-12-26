@@ -101,9 +101,14 @@ fn receipt_report(db: &Store, receipt: Receipt, replay_status: bool) -> Result<R
         results.push(view);
     }
     let ids = json!({"grade_set":selected,"plan":receipt.plan,"request":receipt.request,"runs":receipt.runs});
+    let schedule = if receipt.runs.len() > 1 {
+        db.comparison_schedule(receipt.runs[0])?
+    } else {
+        None
+    };
     let mut response = Report::complete(
         ids,
-        json!({"receipt":receipt,"results":results,"simulated":true}),
+        json!({"receipt":receipt,"results":results,"simulated":true,"schedule":schedule}),
         text,
     );
     if replay_status {

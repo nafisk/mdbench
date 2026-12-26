@@ -299,12 +299,22 @@ impl Store {
             )?;
             runs.push(id);
         }
+        let seed = Digest::text(&activity()?.to_string());
+        if runs.len() > 1 {
+            tx.execute(
+                "INSERT INTO comparison_groups VALUES(?1,?2,'balanced-rotation/v1')",
+                params![key, seed.to_string()],
+            )?;
+        }
+        let order = crate::scheduler::permutation(seed, runs.len());
         let mut work = vec![];
         for repetition in 1..=candidate.repetitions() {
             for (index, member) in candidate.members().iter().enumerate() {
                 // Alternate the leading condition without changing the review order.
                 for offset in 0..runs.len() {
-                    let condition = (index + repetition - 1 + offset) % runs.len();
+                    let stride = (candidate.members().len() % runs.len()).max(1);
+                    let condition =
+                        order[(index + (repetition - 1) * stride + offset) % runs.len()];
                     let run = runs[condition];
                     let trial = activity()?;
                     let request = Request {

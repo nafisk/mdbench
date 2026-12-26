@@ -10,6 +10,7 @@ use crate::{
 
 pub enum Replay {
     Rerun,
+    CompareWithoutSkill,
     WithoutSkill,
     NewVersion {
         snapshot: Snapshot,
@@ -65,12 +66,20 @@ impl Store {
             .map_err(|_| {
                 Problem::invalid("assets", "Restore the exact saved pack to replay this run.")
             })?;
+        let paired = matches!(action, Replay::CompareWithoutSkill);
         let skill = match action {
             Replay::WithoutSkill => Skill::NoSkill,
             Replay::Rerun if saved.run.skill.is_none() => Skill::NoSkill,
-            Replay::Rerun => {
-                let snapshot =
-                    Snapshot::restored(self.reviewed_files(saved.plan)?, review.input_root)?;
+            Replay::Rerun | Replay::CompareWithoutSkill => {
+                let pin = saved.run.skill.ok_or_else(|| {
+                    Problem::invalid("skill", "Select the run that supplied a skill.")
+                })?;
+                let root = review
+                    .condition_roots
+                    .get(&pin)
+                    .copied()
+                    .unwrap_or(review.input_root);
+                let snapshot = Snapshot::restored(self.condition_files(saved.plan, pin)?, root)?;
                 if Some(snapshot.digest("instruction")) != saved.run.skill {
                     return Err(store::Error::Corrupt.into());
                 }
@@ -80,8 +89,10 @@ impl Store {
                 snapshot,
                 accept_name_change,
             } => {
-                if saved.run.skill.is_some() && !accept_name_change {
-                    let previous = self.reviewed_files(saved.plan)?;
+                if let Some(pin) = saved.run.skill
+                    && !accept_name_change
+                {
+                    let previous = self.condition_files(saved.plan, pin)?;
                     let old = previous.get("SKILL.md").and_then(|text| name(text));
                     if old != name(snapshot.markdown()) {
                         return Err(Problem::invalid(
@@ -94,6 +105,7 @@ impl Store {
             }
         };
         let conditions = match &skill {
+            Skill::Reviewed(_) if paired => Conditions::Compare,
             Skill::Reviewed(_) => Conditions::Skill,
             Skill::NoSkill => Conditions::WithoutSkill,
         };

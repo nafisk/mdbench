@@ -161,6 +161,7 @@ pub struct Side {
 pub struct Comparison {
     pub candidate: Side,
     pub baseline: Side,
+    pub group: Option<Digest>,
     pub collection: &'static str,
     pub observation: &'static str,
     pub simulated: bool,
@@ -299,6 +300,7 @@ fn compare(
     Ok(Comparison {
         candidate: side(a, &x, left)?,
         baseline: side(b, &y, right)?,
+        group: None,
         collection: "historical",
         observation: if x
             .rows
@@ -362,12 +364,20 @@ impl Store {
             .transpose()?;
         let a = self.inspect_set(run, None, set)?;
         let b = self.inspect_set(baseline, None, against_set)?;
-        compare(
+        let mut result = compare(
             &a,
             &b,
             self.comparison_controls(&a)?.as_ref(),
             self.comparison_controls(&b)?.as_ref(),
-        )
+        )?;
+        if run != baseline
+            && let Some(schedule) = self.comparison_schedule(run)?
+            && schedule.planned.iter().any(|s| s.run == baseline)
+        {
+            result.collection = "planned";
+            result.group = Some(schedule.group);
+        }
+        Ok(result)
     }
 }
 
@@ -413,6 +423,75 @@ pub fn native_change(
         unit,
         false,
     ))
+}
+
+#[derive(Serialize)]
+pub struct Schedule {
+    pub group: Digest,
+    pub seed: Digest,
+    pub algorithm: String,
+    pub planned: Vec<Slot>,
+    pub dispatched: Vec<ActivityId>,
+}
+
+#[derive(Serialize)]
+pub struct Slot {
+    pub run: ActivityId,
+    pub trial: ActivityId,
+    pub case: String,
+    pub repetition: usize,
+}
+
+impl Store {
+    pub fn comparison_schedule(&self, run: ActivityId) -> Result<Option<Schedule>> {
+        use rusqlite::OptionalExtension;
+        if self.schema()? < 21 {
+            return Ok(None);
+        }
+        let group:Option<(String,String,String)>=self.db.query_row(
+            "SELECT request_id,seed,algorithm FROM comparison_groups JOIN launch_runs USING(request_id)
+             WHERE run_id=?1",[run.to_string()],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;
+        let Some((key, seed, algorithm)) = group else {
+            return Ok(None);
+        };
+        let mut planned = vec![];
+        let mut stmt = self.db.prepare(
+            "SELECT run_id,trial,case_id,repetition FROM launch_slots
+            JOIN trial_bindings USING(trial) WHERE request_id=?1 ORDER BY position",
+        )?;
+        let mut rows = stmt.query([&key])?;
+        while let Some(r) = rows.next()? {
+            planned.push(Slot {
+                run: r
+                    .get::<_, String>(0)?
+                    .parse()
+                    .map_err(|_| store::Error::Corrupt)?,
+                trial: r
+                    .get::<_, String>(1)?
+                    .parse()
+                    .map_err(|_| store::Error::Corrupt)?,
+                case: r.get(2)?,
+                repetition: usize::try_from(r.get::<_, i64>(3)?)
+                    .map_err(|_| store::Error::Corrupt)?,
+            });
+        }
+        let dispatched = self
+            .db
+            .prepare(
+                "SELECT trial FROM dispatch_log d JOIN launch_slots s USING(trial)
+            WHERE s.request_id=?1 ORDER BY d.position",
+            )?
+            .query_map([&key], |r| r.get::<_, String>(0))?
+            .map(|row| row?.parse().map_err(|_| store::Error::Corrupt))
+            .collect::<store::Result<Vec<_>>>()?;
+        Ok(Some(Schedule {
+            group: key.parse().map_err(|_| store::Error::Corrupt)?,
+            seed: seed.parse().map_err(|_| store::Error::Corrupt)?,
+            algorithm,
+            planned,
+            dispatched,
+        }))
+    }
 }
 
 #[cfg(test)]

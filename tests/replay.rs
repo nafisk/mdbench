@@ -265,3 +265,62 @@ fn failed_upgrade_keeps_old_scores_readable() {
     let compared = h.json(&["compare", "1", "--against", "1"], "", 0);
     assert_eq!(compared["data"]["candidate"]["average"], first["average"]);
 }
+
+#[test]
+fn three_conditions_use_distinct_reviewed_bytes_on_one_frozen_suite() {
+    let (h, _) = fixture();
+    let other = h.0.join("skills/second.md");
+    fs::write(&other, "---\nname: second\n---\nCheck all inputs").unwrap();
+    let p = file_plan(
+        &h,
+        &[
+            "plan",
+            "--skill",
+            "SKILL.md",
+            "--also-skill",
+            "second.md",
+            "--compare-without-skill",
+            "--tests",
+            "1",
+            "--pack",
+            "cli-judged",
+        ],
+    );
+    assert_eq!(p["data"]["review"]["candidate"]["slots"], 3);
+    assert_eq!(p["data"]["review"]["estimate"]["judge_attempts"], 3);
+    fs::remove_file(other).unwrap();
+    launch(&h, &p, "three");
+    let group = h.json(&["request", "show", "three"], "", 0);
+    let runs = group["data"]["results"].as_array().unwrap();
+    assert_eq!(runs.len(), 3);
+    assert_ne!(runs[0]["run"]["skill"], runs[1]["run"]["skill"]);
+    assert!(runs[2]["run"]["skill"].is_null());
+    for row in runs {
+        assert_eq!(row["run"]["suite"], p["ids"]["suite"]);
+        assert_eq!(
+            row["provenance"]["skill_available"],
+            row["run"]["skill"].is_string()
+        );
+    }
+    let db = rusqlite::Connection::open(h.0.join("history/history.db")).unwrap();
+    let count = |sql: &str| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(
+        count("SELECT COUNT(DISTINCT input_digest) FROM trial_outputs"),
+        3
+    );
+    assert_eq!(count("SELECT COUNT(*) FROM judge_projections"), 3);
+    assert_eq!(
+        count("SELECT COUNT(DISTINCT digest) FROM judge_projections"),
+        1
+    );
+    let rerun = h.json(&["plan", "--from", "2", "--rerun"], "", 0);
+    assert_eq!(
+        rerun["data"]["review"]["candidate"]["conditions"][0]["skill"],
+        runs[1]["run"]["skill"]
+    );
+    assert_eq!(rerun["data"]["inputs"].as_array().unwrap().len(), 1);
+    let paired = h.json(&["plan", "--from", "2", "--compare-without-skill"], "", 0);
+    assert_eq!(paired["data"]["review"]["candidate"]["slots"], 2);
+    assert_eq!(paired["ids"]["suite"], p["ids"]["suite"]);
+    h.json(&["plan", "--from", "3", "--compare-without-skill"], "", 2);
+}

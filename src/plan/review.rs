@@ -53,6 +53,8 @@ pub struct Review {
     pub estimate: Estimate,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_root: Option<Digest>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub condition_roots: BTreeMap<Digest, Option<Digest>>,
     pub files: BTreeMap<String, Digest>,
     pub judged: Vec<String>,
     pub authoring: Option<Digest>,
@@ -60,6 +62,18 @@ pub struct Review {
 }
 
 impl Review {
+    fn prefix(&self, pin: Digest) -> Result<String> {
+        if !self.candidate.conditions().contains(&Condition::Skill(pin)) {
+            return Err(Error::Stale);
+        }
+        if self.condition_roots.is_empty() {
+            Ok(String::new())
+        } else if self.condition_roots.contains_key(&pin) {
+            Ok(format!("{pin}/"))
+        } else {
+            Err(Error::Stale)
+        }
+    }
     pub fn id(&self) -> Result<Digest> {
         Ok(Digest::document(store::encode(self)?.as_bytes()))
     }
@@ -94,7 +108,67 @@ impl Store {
         options: &Preview,
         settings: Settings,
     ) -> Result<Digest> {
-        let candidate = prepare(draft, pack, skill, options).map_err(Error::Blocked)?;
+        self.save_conditions(
+            id,
+            draft,
+            pack,
+            std::slice::from_ref(skill),
+            options,
+            settings,
+        )
+    }
+
+    pub fn save_conditions(
+        &mut self,
+        id: ActivityId,
+        draft: &Draft,
+        pack: &Pack,
+        skills: &[Skill],
+        options: &Preview,
+        settings: Settings,
+    ) -> Result<Digest> {
+        let skill = skills.first().ok_or(Error::Blocked(Block::MissingSkill))?;
+        let mut candidate = prepare(draft, pack, skill, options).map_err(Error::Blocked)?;
+        let mut condition_roots = BTreeMap::new();
+        let mut files = BTreeMap::new();
+        if skills.len() > 1 {
+            if draft.setup().conditions == crate::draft::Conditions::WithoutSkill {
+                return Err(Error::Blocked(Block::InvalidInput));
+            }
+            candidate.conditions.clear();
+            for input in skills {
+                let Skill::Reviewed(snapshot) = input else {
+                    return Err(Error::Blocked(Block::MissingSkill));
+                };
+                let mut conditions = super::conditions(
+                    crate::draft::Conditions::Skill,
+                    input,
+                    &options.capabilities,
+                )
+                .map_err(Error::Blocked)?;
+                let pin = snapshot.digest("instruction");
+                if condition_roots.insert(pin, snapshot.input_root).is_some() {
+                    return Err(Error::Blocked(Block::InvalidInput));
+                }
+                candidate.conditions.append(&mut conditions);
+                for (name, body) in snapshot_files(&candidate, input) {
+                    files.insert(format!("{pin}/{name}"), body);
+                }
+            }
+            if draft.setup().conditions == crate::draft::Conditions::Compare {
+                candidate.conditions.push(Condition::WithoutSkill)
+            }
+            candidate.slots = candidate
+                .members
+                .len()
+                .checked_mul(candidate.conditions.len())
+                .and_then(|n| n.checked_mul(candidate.repetitions))
+                .ok_or(Error::Blocked(Block::TooManyTrials))?;
+        } else {
+            for (name, body) in snapshot_files(&candidate, skill) {
+                files.insert(name.to_string(), body);
+            }
+        }
         let judged: Vec<_> = candidate
             .members()
             .iter()
@@ -115,7 +189,6 @@ impl Store {
         let estimate = settings
             .estimate(&candidate, judged.len())
             .map_err(Error::Denied)?;
-        let files = snapshot_files(&candidate, skill);
         let body = store::encode(draft)?;
         let draft_digest = Digest::document(body.as_bytes());
         if let Some(parent) = options.parent {
@@ -138,6 +211,7 @@ impl Store {
             schema: 2,
             grading_manifest: Some(Digest::document(store::encode(pack.manifest())?.as_bytes())),
             regrade: None,
+            condition_roots,
             input_root: match skill {
                 Skill::Reviewed(snapshot) if !files.is_empty() => snapshot.input_root,
                 _ => None,
@@ -153,7 +227,7 @@ impl Store {
             calibration: options.calibration,
             files: files
                 .iter()
-                .map(|(&name, data)| (name.to_owned(), Digest::bytes(data.as_bytes())))
+                .map(|(name, data)| (name.to_owned(), Digest::bytes(data.as_bytes())))
                 .collect(),
         };
         review.comparison = Some(crate::compare::Controls::freeze(&review, draft)?);
@@ -229,15 +303,42 @@ impl Store {
         }
         for condition in review.candidate.conditions() {
             if let Condition::Skill(digest) = condition {
-                let mut attachments = review.files.clone();
+                let prefix = review.prefix(*digest)?;
+                let mut attachments = review
+                    .files
+                    .iter()
+                    .filter_map(|(key, &value)| {
+                        key.strip_prefix(&prefix)
+                            .map(|name| (name.to_owned(), value))
+                    })
+                    .collect::<BTreeMap<_, _>>();
                 attachments.remove("SKILL.md");
-                let entry = result.get("SKILL.md").ok_or(Error::Stale)?;
+                let entry = result
+                    .get(&format!("{prefix}SKILL.md"))
+                    .ok_or(Error::Stale)?;
                 if identity::skill(entry.as_bytes(), &attachments, "instruction") != *digest {
                     return Err(Error::Stale);
                 }
             }
         }
         Ok(result)
+    }
+
+    /// Scope the returned files to one condition, with no sibling names or content.
+    pub(crate) fn condition_files(
+        &self,
+        plan: Digest,
+        pin: Digest,
+    ) -> Result<BTreeMap<String, String>> {
+        let prefix = self.review(plan)?.prefix(pin)?;
+        let files = self.reviewed_files(plan)?;
+        Ok(files
+            .into_iter()
+            .filter_map(|(key, value)| {
+                key.strip_prefix(&prefix)
+                    .map(|name| (name.to_owned(), value))
+            })
+            .collect())
     }
 
     /// Recheck the effective plan, not a mutable path or a grant cached at review time.
