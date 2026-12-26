@@ -657,6 +657,11 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
     let data = json!({"review":review,"cases":cases,"inputs":inputs,
         "stale":stale,"workers":draft.setup().workers,"notices":notices,"masked":["skill_contents","private_assets"],"dispatched":false});
     let mut report = Report::complete(ids, data, text);
+    if !crate::runtime::supports(&review) {
+        let reason = "Preview only. Use the pinned zero-cost simulation. Live provider and isolation checks are incomplete.";
+        report.data["launch_blocked"] = json!(reason);
+        write!(report.text, "\n{reason}").unwrap();
+    }
     if notices.iter().any(|event| event["action"] == "retired") {
         let warning =
             "A saved case is retired. Check the notice and replacement before approving replay.";

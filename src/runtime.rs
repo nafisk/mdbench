@@ -31,6 +31,10 @@ pub(crate) fn bundled_revision() -> Digest {
         .expect("bundled revision")
 }
 
+pub(crate) fn recorded_identity(stage: &crate::policy::Stage) -> bool {
+    stage.recipient == "local" && stage.agent == "recorded-v1" && stage.model == "simulation-v1"
+}
+
 pub(crate) fn supports(review: &crate::plan::review::Review) -> bool {
     let candidate = &review.candidate;
     let stage = &review.settings.execution;
@@ -43,9 +47,8 @@ pub(crate) fn supports(review: &crate::plan::review::Review) -> bool {
                 && review.authoring.is_some())
             || (candidate.source().revision == crate::judge::revision()
                 && crate::judge::supported(review)))
-        && stage.recipient == "local"
-        && stage.agent == "recorded-v1"
-        && stage.model == "simulation-v1"
+        && recorded_identity(stage)
+        && review.settings.budget == 0
         && stage.max_cost == Some(0)
         && review.settings.privileges.is_empty()
 }

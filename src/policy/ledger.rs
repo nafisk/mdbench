@@ -243,6 +243,19 @@ impl Store {
                 (judge, review.grading_policy()?.to_string())
             }
         };
+        // Even a pre-existing grant cannot reserve work for an unqualified
+        // client. Synthetic ledger tests use the recorded identity with
+        // artificial costs. Issuance and dispatch separately require zero cost.
+        if !review.candidate.simulated()
+            || !settings.privileges.is_empty()
+            || !crate::runtime::recorded_identity(&settings.execution)
+            || settings
+                .judge
+                .as_ref()
+                .is_some_and(|s| !crate::judge::recorded_identity(s))
+        {
+            return Err(Error::Permission(Denial::InvalidScope));
+        }
         if request.phase == Phase::Judging {
             let exhausted:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM judgment_limits l WHERE grant_id=?1 AND maximum<=
                 (SELECT count(*) FROM stage_attempts a WHERE a.grant_id=l.grant_id AND stage='judging' AND state!='released'))",

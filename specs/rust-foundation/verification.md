@@ -1006,3 +1006,16 @@ Separated each JSON input from its expected value and all other examples. The tr
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** Blocked on T63. This is framing and recorded comparison evidence only. No starter, candidate or control patch ran. All 114 inputs still require the approved isolated host.
+
+## T65
+
+Qualify the live profile only with explicit permission · 2026-12-26 · Criteria 4.2, 4.7, 5.1, 5.2, 5.8, 7.3
+
+Added a preview-only explanation for unsupported profiles. Tested a changed client, endpoint and model with an already stored grant. Each failed grant creation, reservation and launch before any attempt, binding, request or history entry appeared. The real dispatch path continues to require local, zero-cost recorded profiles. Passed 39 targeted checks and Clippy.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib -- policy:: runtime::codex`
+- `cargo test --locked --offline --no-default-features --test admission --test grants --test review --test headless --test judging`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+
+**Limitations** Blocked by T63–T64 and separate authorization for runtime, provider and credential use. There is no verified live transport, approval for a bounded real pair, model receipt or billing evidence. No live call was attempted.

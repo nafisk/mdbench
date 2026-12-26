@@ -50,7 +50,9 @@ impl Fixture {
             fs::write(dest.join("pack.json"), manifest.to_string()).unwrap();
             pack = Pack::load(&Root::open(&dest).unwrap(), None).unwrap();
             preview.capabilities.checks.push(CheckKind::Combined);
-            let stage = settings.execution.clone();
+            let mut stage = settings.execution.clone();
+            stage.agent = "recorded-judge-v1".into();
+            stage.model = "simulation-judge-v1".into();
             settings.projection = Some(Projection {
                 producer: "execution".into(),
                 recipient: stage.recipient.clone(),
