@@ -40,6 +40,9 @@ pub(super) struct Setup {
     pub config: draft::Setup,
     number: Editor,
     pub requested: bool,
+    pub saved: Option<discovery::Choice>,
+    pub once: Option<discovery::Choice>,
+    offer_models: bool,
     pub snapshot: Option<Snapshot>,
     pub path: Editor,
     pub selected_path: Option<String>,
@@ -81,6 +84,11 @@ impl Setup {
             config: draft::Setup::default(),
             number: Editor::default(),
             requested: false,
+            saved: None,
+            once: None,
+            offer_models: discovery::ENABLED
+                || discovery::installed(discovery::Choice::Astra)
+                || discovery::installed(discovery::Choice::Neon),
             pending: None,
         };
         if supplied {
@@ -304,7 +312,7 @@ impl Setup {
                 Char('?') => {
                     self.dialog = Some(Overlay::new(
                         "Choose a skill",
-                        "Enter  Edit file or selection\nB  Paste instructions\nI  Inspect reviewed copy\nTab  Next control\nP  Change benchmark\nC  Change comparison\n+/-  Test count\nEsc  Go back",
+                        "Enter  Edit file or selection\nB  Paste instructions\nI  Inspect reviewed copy\nTab  Next control\nP  Change benchmark\nM  Model for this draft\nS  Default model\nC  Change comparison\n+/-  Test count\nEsc  Go back",
                     ))
                 }
                 Tab | BackTab | Up | Down => {
@@ -389,11 +397,22 @@ impl Setup {
         (self.config.count > discovery::MAX_TESTS).then_some("Choose 1 to 12 skill tests.")
     }
 
-    pub fn creates_skill_tests(&self) -> bool {
-        discovery::ENABLED
-            && self.parent.is_none()
+    pub fn choice(&self) -> discovery::Choice {
+        self.once.or(self.saved).unwrap_or(if self.offer_models {
+            discovery::Choice::Both
+        } else {
+            discovery::Choice::Recorded
+        })
+    }
+
+    pub fn fresh(&self) -> bool {
+        self.parent.is_none()
             && self.config.source.is_none()
             && self.config.conditions == Conditions::Skill
+    }
+
+    pub fn creates_skill_tests(&self) -> bool {
+        self.fresh() && self.choice() != discovery::Choice::Recorded
     }
 
     fn source(&mut self) {
@@ -443,7 +462,7 @@ impl Setup {
                 }
                 if self.parent.is_none() {
                     let default_pack = if self.creates_skill_tests() {
-                        "From skill · on device"
+                        "From skill"
                     } else {
                         "Auto · recorded"
                     };
@@ -458,7 +477,24 @@ impl Setup {
                         &format!("Mode   {}", mode(self.config.conditions)),
                     );
                 }
-                f.line("");
+                if self.fresh() {
+                    let choice = if self.once.is_none() && self.saved.is_none() {
+                        "Choose model"
+                    } else {
+                        self.choice().label()
+                    };
+                    f.pair(
+                        &format!("   M  {choice}"),
+                        if self.once.is_some() {
+                            "This time"
+                        } else {
+                            "S Settings"
+                        },
+                        false,
+                    );
+                } else {
+                    f.line("");
+                }
                 f.choice(
                     self.focus == Focus::Review,
                     if self.parent.is_some() {

@@ -184,13 +184,25 @@ fn vim_edits_move_by_grapheme() {
 }
 
 #[test]
-fn local_test_counts_are_bounded_without_limiting_recorded_packs() {
-    let mut setup = Setup::default();
-    setup.config.count = discovery::MAX_TESTS;
-    setup.key(Char('+'), 24);
-    let expected = discovery::MAX_TESTS + usize::from(!discovery::ENABLED);
-    assert_eq!(setup.config.count, expected);
-    setup.config.source = Some(cli::BUILTIN.into());
-    setup.key(Char('+'), 24);
-    assert_eq!(setup.config.count, expected + 1);
+fn model_test_counts_are_bounded_without_limiting_recorded_packs() {
+    for choice in [
+        discovery::Choice::Both,
+        discovery::Choice::Apple,
+        discovery::Choice::Neon,
+    ] {
+        let mut setup = Setup {
+            saved: Some(choice),
+            ..Setup::default()
+        };
+        setup.config.count = discovery::MAX_TESTS;
+        setup.key(Char('+'), 24);
+        assert_eq!(setup.config.count, discovery::MAX_TESTS);
+        setup.once = Some(discovery::Choice::Recorded);
+        setup.key(Char('+'), 24);
+        assert_eq!(setup.config.count, discovery::MAX_TESTS + 1);
+        setup.once = None;
+        setup.config.source = Some(cli::BUILTIN.into());
+        setup.key(Char('+'), 24);
+        assert_eq!(setup.config.count, discovery::MAX_TESTS + 2);
+    }
 }

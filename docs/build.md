@@ -46,6 +46,12 @@ python3 tests/opentui_build.py
 
 Run `target/debug/mdbench` in a terminal. Use `NO_COLOR=1` for monochrome. Scripts, JSON and help stay outside the renderer. The terminal test drives the executable plus a test-only panic handler through a pseudoterminal. A forced kill cannot run terminal cleanup.
 
+## Create tests with a signed-in CLI
+
+The default build supports Astra and Neon through [existing Codex and
+Antigravity sign-ins](authoring-connection.md). Enable `tui` for the model
+picker. Only the optional Apple adapter needs `on-device`.
+
 ## On-device skill review
 
 On Apple Silicon with macOS 26 or later, a compatible Swift compiler and

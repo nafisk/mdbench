@@ -380,3 +380,60 @@ fn an_audit_is_private_advice_and_an_invalid_review_is_never_accepted() {
     assert!(row.test.is_some() && row.audit.is_none() && row.issue.is_some());
     assert!(db.history().unwrap().is_empty());
 }
+
+#[test]
+fn saved_defaults_survive_restart_and_approvals_bind_scope() {
+    let (home, db) = fixture();
+    assert!(db.authoring_model().unwrap().is_none());
+    if crate::policy::grant::untrusted_job() {
+        assert!(db.set_authoring_model(Choice::Both).is_err());
+        return;
+    }
+    db.set_authoring_model(Choice::Both).unwrap();
+    drop(db);
+    let db = Store::open(&home.0).unwrap();
+    assert_eq!(db.authoring_model().unwrap(), Some(Choice::Both));
+    let skill = Snapshot::paste(b"Keep order".as_slice()).unwrap();
+    let scope = |choice, count| Plan::new(&skill, count, None, choice).unwrap().id;
+    assert_ne!(scope(Choice::Astra, 1), scope(Choice::Neon, 1));
+    assert_ne!(scope(Choice::Both, 1), scope(Choice::Both, 2));
+    assert!(Plan::new(&skill, 1, None, Choice::Recorded).is_err());
+    assert!(db.discoveries().unwrap().is_empty());
+}
+
+#[test]
+fn a_combined_draft_records_each_models_actual_role() {
+    let (_home, db) = fixture();
+    let skill = Snapshot::paste(b"Keep order".as_slice()).unwrap();
+    let plan = Plan::new(&skill, 2, None, Choice::Both).unwrap();
+    let n = std::cell::Cell::new(0usize);
+    let draft = db
+        .produce(
+            &skill,
+            plan,
+            &AtomicBool::new(false),
+            |_| {},
+            |m, _| {
+                assert_eq!(m, Choice::Both);
+                Ok(())
+            },
+            |m, p, s, stage, flag| {
+                let i = n.get();
+                n.set(i + 1);
+                let want = match stage {
+                    Stage::Review if i == 1 => Choice::Neon,
+                    Stage::Audit => Choice::Neon,
+                    _ => Choice::Astra,
+                };
+                assert_eq!(m, want);
+                fake(p, s, stage, flag)
+            },
+        )
+        .unwrap();
+    assert_eq!(n.get(), 7);
+    let loaded = db.discovery(draft.id).unwrap();
+    assert_eq!(loaded.models["Boundaries"], "gemini-4-neon");
+    assert_eq!(loaded.models["Test writer"], "gpt-6.3-astra");
+    assert_eq!(loaded.models["Independent review"], "gemini-4-neon");
+    assert!(db.history().unwrap().is_empty());
+}

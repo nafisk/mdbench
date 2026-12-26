@@ -9,6 +9,10 @@ use crate::{
 use serde::de::DeserializeOwned;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+mod choice;
+mod provider;
+pub use choice::{Choice, Plan};
+pub use provider::{connected, installed};
 mod model;
 pub use model::ENABLED;
 
@@ -114,6 +118,8 @@ pub struct Discovery {
     pub previous: Option<ActivityId>,
     pub requested: usize,
     pub model: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub models: BTreeMap<String, String>,
     pub instructions: Digest,
     pub reviews: BTreeMap<String, Vec<Idea>>,
     pub ranked: Vec<Ranked>,
@@ -209,7 +215,7 @@ fn rank(reviews: &BTreeMap<String, Vec<Idea>>, previous: &[Ranked]) -> Vec<Ranke
 fn cancelled() -> Problem {
     Problem {
         code: "cancelled",
-        message: "Stopped local drafting. Saved work is available in history.".into(),
+        message: "Stopped drafting. Saved work is available in history.".into(),
         status: Status::Cancelled,
     }
 }
@@ -228,10 +234,11 @@ enum Stage {
     Audit,
 }
 
+#[cfg(test)]
 type Generate = fn(&str, &str, Stage, &AtomicBool) -> Result<Vec<u8>>;
 
 fn ask<T: Serialize + DeserializeOwned>(
-    generate: Generate,
+    generate: impl FnOnce(&str, &str, Stage, &AtomicBool) -> Result<Vec<u8>>,
     policy: &str,
     prompt: &str,
     stage: Stage,
@@ -387,8 +394,7 @@ impl Store {
     pub fn discover(
         &self,
         skill: &Snapshot,
-        count: usize,
-        previous: Option<ActivityId>,
+        plan: Plan,
         stop: &AtomicBool,
         progress: impl Fn(usize),
     ) -> Result<Discovery> {
@@ -398,8 +404,23 @@ impl Store {
                 "Use a trusted local session.",
             ));
         }
-        self.draft_tests(skill, count, previous, stop, progress, model::generate)
+        if Plan::new(skill, plan.count, plan.previous, plan.choice)?.id != plan.id {
+            return Err(Problem::invalid(
+                "approval",
+                "The authoring request changed. Review it again.",
+            ));
+        }
+        self.produce(
+            skill,
+            plan,
+            stop,
+            progress,
+            provider::preflight,
+            provider::generate,
+        )
     }
+
+    #[cfg(test)]
     fn draft_tests(
         &self,
         skill: &Snapshot,
@@ -409,7 +430,31 @@ impl Store {
         progress: impl Fn(usize),
         generate: Generate,
     ) -> Result<Discovery> {
-        scope(skill, count)?;
+        self.produce(
+            skill,
+            Plan::new(skill, count, previous, Choice::Apple)?,
+            stop,
+            progress,
+            |_, _| Ok(()),
+            |_, p, s, k, flag| generate(p, s, k, flag),
+        )
+    }
+
+    fn produce(
+        &self,
+        skill: &Snapshot,
+        plan: Plan,
+        stop: &AtomicBool,
+        progress: impl Fn(usize),
+        preflight: impl FnOnce(Choice, &AtomicBool) -> Result<()>,
+        generate: impl Fn(Choice, &str, &str, Stage, &AtomicBool) -> Result<Vec<u8>>,
+    ) -> Result<Discovery> {
+        let Plan {
+            choice,
+            count,
+            previous,
+            ..
+        } = plan;
         if self.read_only() {
             return Err(store::Error::ReadOnly.into());
         }
@@ -423,6 +468,7 @@ impl Store {
                 "A follow-up needs the exact skill used by the earlier draft.",
             ));
         }
+        preflight(choice, stop)?;
         let prior = earlier
             .as_ref()
             .map(Discovery::selected)
@@ -442,20 +488,26 @@ impl Store {
             skill: skill.digest("instruction"),
             previous,
             requested: count,
-            model: MODEL.into(),
-            instructions: Digest::document(
-                store::encode(&(
-                    &policy,
-                    ROLES,
-                    AUTHOR,
-                    AUDIT,
-                    "ranking-v1",
-                    Digest::text(include_str!("discovery/Model.swift")),
-                ))?
-                .as_bytes(),
-            ),
+            model: choice.identity().into(),
+            models: BTreeMap::from([
+                (
+                    "Test writer".into(),
+                    choice.route(Stage::Draft, 0).identity().into(),
+                ),
+                (
+                    "Independent review".into(),
+                    choice.route(Stage::Audit, 0).identity().into(),
+                ),
+            ]),
+            instructions: choice::instructions(previous.is_some())?,
             reviews: BTreeMap::new(),
             ranked: Vec::new(),
+        };
+        let route = |index| {
+            let generate = &generate;
+            move |policy: &str, prompt: &str, stage, stop: &AtomicBool| {
+                generate(choice.route(stage, index), policy, prompt, stage, stop)
+            }
         };
         let lines = skill.markdown().lines().collect::<Vec<_>>();
         for (index, (name, lens)) in ROLES.iter().enumerate() {
@@ -472,7 +524,7 @@ impl Store {
             }
             request.push_str(&focus(&lines, index, &d.ranked, prior));
             progress(index);
-            let review: Review = match ask(generate, &policy, &request, Stage::Review, stop) {
+            let review: Review = match ask(route(index), &policy, &request, Stage::Review, stop) {
                 Err(e) if e.code == "proposal" => Review { ideas: vec![] },
                 result => result?,
             };
@@ -494,6 +546,10 @@ impl Store {
                 })
                 .collect();
             if !ideas.is_empty() {
+                d.models.insert(
+                    name.to_string(),
+                    choice.route(Stage::Review, index).identity().into(),
+                );
                 d.reviews.insert(name.to_string(), ideas);
             }
             if index + 1 >= INITIAL {
@@ -529,7 +585,7 @@ impl Store {
                 skill.markdown()
             );
             let result =
-                ask(generate, AUTHOR, &request, Stage::Draft, stop).and_then(|test: Test| {
+                ask(route(i), AUTHOR, &request, Stage::Draft, stop).and_then(|test: Test| {
                     if ![
                         &test.task,
                         &test.setup,
@@ -580,7 +636,7 @@ impl Store {
                 "rule": d.ranked[i].idea.quote,
                 "test": test,
             }))?;
-            let result: Result<Audit> = ask(generate, AUDIT, &request, Stage::Audit, stop);
+            let result: Result<Audit> = ask(route(i), AUDIT, &request, Stage::Audit, stop);
             match result {
                 Ok(a) if filled(&a.reason) => {
                     d.ranked[i].audit = Some(a);
