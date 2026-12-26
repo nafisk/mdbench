@@ -195,7 +195,7 @@ Design §§4, 6. Make fan-out, cancellation and uncertain charges safe before ad
   - Persist job owners, unique runtime labels and request handles. Require abandoned owner locks before cleanup. Reconcile proven receipts or keep uncertain work blocked. Resume only missing safe stages with renewed authority.
   - **Verify** Kill before handoff commit, after commit, after send before acknowledgment and after saving the answer. Race two different continuation keys. Keep uncertain charges reserved with zero redispatches and settle once. Reuse saved answers. A stale heartbeat cannot transfer ownership.
 
-- [ ] **T29 · Expose continuation and reconciliation**
+- [x] **T29 · Expose continuation and reconciliation** · [Verified](verification.md#t29)
   - **Needs** T23, T28 · **Req** 4.6, 4.8, 5.10, 7.1
   - **Files** `src/cli.rs`, `src/recovery.rs`
   - Add `plan --continue`, `--reconcile` and explicit `close` for partial runs. Show unresolved amounts and safe remedies. A changed plan or repetition of finalized work gets a linked run.

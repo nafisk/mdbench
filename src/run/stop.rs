@@ -34,17 +34,22 @@ pub(crate) fn interrupt_owner(
         params![owner, reason, cancelled],
     )?;
     if changed > 0 {
-        tx.execute(
-            "UPDATE stage_attempts SET state='released',charged=0
-            WHERE owner=?1 AND state='reserved'",
-            [owner],
-        )?;
-        tx.execute(
-            "UPDATE stage_attempts SET state='unresolved'
-            WHERE owner=?1 AND state='sent'",
-            [owner],
-        )?;
+        release_unfinished(tx, owner)?;
     }
+    Ok(())
+}
+
+pub(super) fn release_unfinished(tx: &rusqlite::Transaction<'_>, owner: &str) -> store::Result<()> {
+    tx.execute(
+        "UPDATE stage_attempts SET state='released',charged=0
+            WHERE owner=?1 AND state='reserved'",
+        [owner],
+    )?;
+    tx.execute(
+        "UPDATE stage_attempts SET state='unresolved'
+            WHERE owner=?1 AND state='sent'",
+        [owner],
+    )?;
     Ok(())
 }
 

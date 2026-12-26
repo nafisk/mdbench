@@ -29,6 +29,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/011_occupancy.sql"),
     include_str!("../migrations/012_receipts.sql"),
     include_str!("../migrations/013_recovery.sql"),
+    include_str!("../migrations/014_operations.sql"),
 ];
 const SCHEMA: i32 = MIGRATIONS.len() as i32;
 const MAX_RUN_BYTES: usize = 32 * FILE_LIMIT;
@@ -451,8 +452,12 @@ impl Store {
 
     pub fn get(&self, id: ActivityId) -> Result<Record> {
         let key = id.to_string();
-        let tx = self.db.unchecked_transaction()?;
-        let (version, text, digest): (i32, String, String) = tx.query_row(
+        let _snapshot = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
+        let (version, text, digest): (i32, String, String) = self.db.query_row(
             "SELECT version,record,digest FROM runs WHERE id=?1",
             [&key],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
@@ -463,13 +468,13 @@ impl Store {
         let run: Run = decode(&text)?;
         let mut remaining = MAX_RUN_BYTES - text.len();
         let (measurements, metrics_digest) = read_children(
-            &tx,
+            &self.db,
             &key,
             &mut remaining,
             "SELECT ordinal,record,digest FROM measurements WHERE run_id=?1 ORDER BY ordinal",
         )?;
         let (evidence, evidence_digest) = read_children(
-            &tx,
+            &self.db,
             &key,
             &mut remaining,
             "SELECT ordinal,record,digest FROM evidence WHERE run_id=?1 ORDER BY ordinal",
@@ -482,7 +487,6 @@ impl Store {
         if actual.to_string() != digest || run.id != id {
             return Err(Error::Corrupt);
         }
-        tx.commit()?;
         Ok(Record {
             run,
             measurements,

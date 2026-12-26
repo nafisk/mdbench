@@ -93,3 +93,28 @@ The running command saves progress and exits 130 on cancellation. Inspect it
 with `mdbench request show example-1`. Reusing its request key returns that
 receipt. Completed grades remain visible. Unsent work is released and
 unconfirmed deliveries keep their maximum charge reserved.
+
+### Recover or close a run
+
+Use the history number or the full run ID. Planning and review never start a
+worker. After process loss, check saved receipts first.
+
+```sh
+mdbench plan --reconcile 1 --json
+mdbench run "$CHECK_PLAN" --approve "$CHECK_PLAN" --request check-1
+mdbench plan --continue 1 --json
+mdbench review "$CONTINUE_PLAN"
+mdbench run "$CONTINUE_PLAN" --approve "$CONTINUE_PLAN" --grant "$GRANT" --request resume-1
+```
+
+Set each plan variable to the preceding command's `ids.plan`. The receipt
+check uses local records only. A live coordinator keeps ownership. An
+unconfirmed delivery keeps its maximum charge reserved. Review outstanding
+request IDs with `mdbench show 1`. Continuation requires a valid grant for the
+original `ids.source_plan` and a fresh request key. The preview identifies
+saved answers that need only grading. The original request keeps its exit status.
+
+`mdbench close 1` closes the interrupted evaluation, including paired runs.
+This permanently prevents continuation and keeps grades and outstanding
+charges. For changed inputs, use `mdbench plan --from 1 --skill ./new/SKILL.md`.
+Running a completed plan with a fresh key also creates a linked run.

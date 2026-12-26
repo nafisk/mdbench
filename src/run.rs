@@ -114,7 +114,7 @@ impl Store {
         self.receipt(request_id(key)?)
     }
 
-    fn receipt(&self, key: Digest) -> Result<Receipt> {
+    pub(crate) fn receipt(&self, key: Digest) -> Result<Receipt> {
         let (plan, status, reason): (String, String, Option<String>) = self.db.query_row(
             "SELECT plan,status,reason FROM requests WHERE id=?1 AND principal=?2",
             params![key.to_string(), principal()],
@@ -235,9 +235,23 @@ impl Store {
         let mut runs = vec![];
         for (i, condition) in candidate.conditions().iter().enumerate() {
             let id = if i == 0 { first } else { activity()? };
+            let parent = match review.parent {
+                Some(id) => Some(id),
+                None => tx
+                    .query_row(
+                        "SELECT h.run_id FROM history h JOIN launch_runs l USING(run_id)
+                JOIN requests r ON r.id=l.request_id WHERE r.plan=?1 AND l.position=?2
+                AND r.status!='active' AND r.principal=?3 ORDER BY h.number DESC LIMIT 1",
+                        params![plan, i as i64, principal()],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .optional()?
+                    .map(|s| s.parse().map_err(|_| store::Error::Corrupt))
+                    .transpose()?,
+            };
             let run = Run {
                 id,
-                parent: None,
+                parent,
                 started,
                 title: candidate.source().name.clone(),
                 version: candidate.source().release.clone(),
@@ -338,6 +352,8 @@ impl Store {
                 true,
             )?;
         }
+        // All owned threads have joined. A panicked worker may have left a claim.
+        stop::release_unfinished(&tx, &work[0].request.owner.to_string())?;
         if progress.capacity > 0 {
             tx.execute(
                 "INSERT INTO occupancy VALUES(?1,?2,?3)",
