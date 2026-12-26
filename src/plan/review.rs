@@ -3,7 +3,7 @@ use super::{Block, Candidate, Capabilities, Condition, Preview, prepare};
 use crate::{
     draft::Draft,
     identity::{self, ActivityId, Digest},
-    input::{self, Skill},
+    input::{self, Root, Skill},
     pack::{CheckKind, Pack},
     policy::{Denial, Estimate, Scope, Settings},
     store::{self, Store},
@@ -210,6 +210,17 @@ impl Store {
         scope: &Scope,
         now: i64,
     ) -> Result<Review> {
+        self.check_review_at(requested, approved, scope, now, None)
+    }
+
+    pub fn check_review_at(
+        &self,
+        requested: Digest,
+        approved: Digest,
+        scope: &Scope,
+        now: i64,
+        local: Option<&Root>,
+    ) -> Result<Review> {
         let review = self.review(requested)?;
         scope
             .check(approved, requested, review.settings.budget, now)
@@ -225,15 +236,32 @@ impl Store {
             return Err(Error::Stale);
         }
         self.reviewed_files(requested)?;
-        let pack = self.pinned_pack(review.candidate.source().revision, None)?;
-        for member in review.candidate.members() {
-            if let Some(pin) = pack.case_revision(&member.id)
-                && self
-                    .case_notices(pin)?
-                    .iter()
-                    .any(|n| n.action == crate::pack::registry::Action::Quarantine)
-            {
+        let draft: Draft = store::decode(&body)?;
+        let source = review.candidate.source().revision;
+        if draft.source().revision != source
+            || draft.rows().len() != review.candidate.members().len()
+        {
+            return Err(Error::Stale);
+        }
+        for (row, member) in draft.rows().iter().zip(review.candidate.members()) {
+            if row.id != member.id {
                 return Err(Error::Stale);
+            }
+            if let Some(pin) = row.origin {
+                let stored: String = self.db.query_row(
+                    "SELECT digest FROM pack_members WHERE revision=?1 AND upstream=?2",
+                    params![source.to_string(), row.id],
+                    |r| r.get(0),
+                )?;
+                if stored != pin.to_string()
+                    || self
+                        .case_notices(pin)?
+                        .iter()
+                        .any(|n| n.action == crate::pack::registry::Action::Quarantine)
+                {
+                    return Err(Error::Stale);
+                }
+                self.pinned_case(source, &member.id, local)?;
             }
         }
         Ok(review)

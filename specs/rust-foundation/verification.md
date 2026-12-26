@@ -246,3 +246,14 @@ Persisted versioned review documents, exact reviewed files, capability and polic
 - `cargo test --locked --offline --test review`
 
 **Limitations** This is a local preview and scope check. Atomic reservation and operator grant management follow in T20 and T23. No requests were sent.
+
+### T16 follow-up
+
+2026-12-26 · Criteria 2.2, 2.5, 2.6, 5.2, 7.6, 8.1
+
+Indexed transitive dependencies without storing restricted bodies. Public lookup hides private files. Rechecking a saved plan verifies only the selected pins and retains quarantine through unchanged releases. All 71 tests passed, including changed restricted inputs, altered manifests, credential rejection and admission with only the needed files. Older unindexed pins use full verification until reinstalled. A missing external ancestor still blocks installation so its quarantine cannot be bypassed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --test registry`
