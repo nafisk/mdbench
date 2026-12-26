@@ -364,3 +364,28 @@ Open an imported entry from Main to inspect its test rows and reported totals.
 Enter opens a test or metric. I shows omissions, source, filters and reasons a
 comparison is unavailable. C lists historical baselines. Enter on a disabled
 baseline explains which controls or measurements are missing.
+
+## Review a calibration pilot
+
+```sh
+mdbench plan --from 1 --pilot --target score-8
+mdbench review PLAN_ID
+mdbench grant template PLAN_ID --json
+# Apply the separate pilot grant using the operator procedure above.
+mdbench run PLAN_ID --approve PLAN_ID --grant PILOT_GRANT_ID --request pilot-01
+mdbench pilot show 1
+```
+
+The initial target is at least 8 of 10. A declared binary benchmark would require
+`success-1`. The local recording profile supports the ten-point target only. A pilot
+pairs five trials with the skill and five without it for each test. A ten-test pilot
+therefore schedules 100 trials before retries. View requested seeds and actual
+dispatch order in the run receipt. The recordings are deterministic, so the seeds
+are allocation records only. Counts stay inconclusive and never promote a case.
+
+Findings follow the frozen suite, skill, environment, model, grading and pilot policy.
+An updated skill starts unmeasured. Use the original history number to view older
+counts. With ten valid independent observations, the [Wilson interval](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
+estimates the hit probability for one condition on one case. It cannot quantify the
+effect of the skill across tests. A human reviews any proposed regression case and
+its new revision requires a fresh baseline.

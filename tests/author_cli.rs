@@ -285,3 +285,60 @@ fn a_concurrent_edit_either_prevents_admission_or_leaves_the_frozen_run_intact()
     );
     home.json(&["plan", "--draft", id], "", 2);
 }
+
+#[test]
+fn pilot_is_explicit_and_findings_follow_the_saved_skill() {
+    let h = Home::new();
+    let base = h.json(
+        &["plan", "--skill", "-", "--tests", "1"],
+        "first instruction",
+        0,
+    );
+    run(&h, &base, "before-pilot", 0);
+    assert_eq!(
+        h.json(&["pilot", "show", "1"], "", 0)["data"]["status"],
+        "unmeasured"
+    );
+    h.json(&["plan", "--from", "1", "--pilot"], "", 2);
+    h.json(
+        &["plan", "--from", "1", "--pilot", "--target", "success-1"],
+        "",
+        2,
+    );
+    let p = h.json(
+        &["plan", "--from", "1", "--pilot", "--target", "score-8"],
+        "",
+        0,
+    );
+    assert_eq!(p["data"]["review"]["pilot"]["independent"], false);
+    let receipt = run(&h, &p, "run-pilot", 0);
+    assert_eq!(
+        receipt["data"]["schedule"]["planned"]
+            .as_array()
+            .unwrap()
+            .len(),
+        10
+    );
+    let findings = h.json(&["pilot", "show", "1"], "", 0);
+    assert_eq!(findings["data"]["status"], "inconclusive");
+    let trial = &findings["data"]["matching"][0]["cases"][0];
+    assert_eq!(trial["with_skill"]["observed"], 5);
+    assert_eq!(trial["without_skill"]["observed"], 5);
+    assert!(trial["flag"].is_null() && trial["with_skill"]["wilson_95"].is_null());
+    for n in ["2", "3"] {
+        assert_eq!(
+            h.json(&["pilot", "show", n], "", 0)["data"]["matching"],
+            findings["data"]["matching"]
+        );
+    }
+    let next = h.json(
+        &["plan", "--from", "1", "--new-version", "-"],
+        "second instruction",
+        0,
+    );
+    run(&h, &next, "changed", 0);
+    let now = h.json(&["pilot", "show", "4"], "", 0);
+    assert_eq!(now["data"]["status"], "unmeasured");
+    assert_eq!(now["data"]["other_runs"].as_array().unwrap().len(), 1);
+    assert_eq!(h.json(&["pilot", "show", "1"], "", 0), findings);
+}

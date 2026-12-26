@@ -373,7 +373,7 @@ Design §§5, 7–8. Keep native metrics and calibration separate from ordinary 
   - Require a distinct pilot grant. Freeze target and direction. Dispatch five independent samples per condition per case, randomize order, blind judges, vary seeds and forbid answer reuse. Record guarantees and actual outcomes.
   - **Verify** Evaluation-only approval or no target blocks launch. Execute a simulated ten-case pilot including retries. Count exactly 100 planned trials. Inspect seeds, order and blinded inputs. Test both ≥8/10 and binary success = 1.
 
-- [ ] **T56 · Interpret and retain pilot findings**
+- [x] **T56 · Interpret and retain pilot findings** · [Verified](verification.md#t56)
   - **Needs** T16, T29, T55 · **Req** 2.4, 8.1, 8.2, 8.3, 8.4
   - **Files** `src/calibration.rs`, `src/cli.rs`, `src/store.rs`
   - Expose pilot plans and findings in scripts. Preserve prior findings and calibration provenance. Require human review before promotion to regression and a fresh baseline for new revisions.
