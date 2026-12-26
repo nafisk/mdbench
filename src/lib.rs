@@ -13,11 +13,15 @@ pub fn parse(args: &[OsString]) -> Result<Command, &'static str> {
         [arg] if arg == "-h" || arg == "--help" || arg == "help" => Ok(Command::Help),
         [arg] if !arg.is_empty() && !arg.as_encoded_bytes().starts_with(b"-") => {
             let path = Path::new(arg);
+            let commands = [
+                "list", "plan", "run", "show", "compare", "request", "close", "review", "grant",
+                "draft", "pack",
+            ];
             if path.components().count() > 1
                 || path
                     .extension()
                     .is_some_and(|s| s.eq_ignore_ascii_case("md"))
-                || path.is_dir()
+                || (!arg.to_str().is_some_and(|arg| commands.contains(&arg)) && path.is_dir())
             {
                 return Ok(Command::Interactive(Some(arg.clone())));
             }

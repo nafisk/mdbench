@@ -571,3 +571,24 @@ All 162 tests passed. Ten cases yielded 20 handoffs in frozen order, with each c
 - `cargo test --locked --offline --lib --test replay --test offline -- three_conditions planned_pair fixed_seed`
 
 **Limitations** The recorded provider has no cost or sampling. Balanced scheduling exercises the protocol and cannot demonstrate a real skill effect.
+
+## T37
+
+Qualify optional OpenTUI packaging · 2026-12-26 · Criteria 4.1, 9.2, 9.4
+
+Built both variants offline on Apple Silicon with OpenTUI 0.9.19. All 163 headless tests and five focused renderer/CLI tests passed. Both Clippy runs were clean. Confirmed headless dependencies and links exclude OpenTUI, corrupt header and static library each fail separately, and list still works beside a directory named list. Seven PTY runs checked termios, file flags, cursor and alternate-screen restoration after ordinary and path entry, Ctrl+C, INT, HUP, TERM and a test-only panic. The monochrome frame uses the terminal's default foreground. No binary or native files are committed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"`
+- `cargo build --locked --offline --no-default-features`
+- `cargo tree --locked --offline --no-default-features > target/headless-tree.txt && ! grep -i opentui target/headless-tree.txt`
+- `otool -L target/debug/mdbench > target/headless-links.txt && ! grep -i opentui target/headless-links.txt`
+- `python3 tests/opentui_build.py`
+- `cargo build --locked --offline --features tui`
+- `cargo test --locked --offline --features tui --bin mdbench --test cli`
+- `python3 tests/terminal.py`
+- `cargo clippy --locked --offline --features tui --all-targets -- -D warnings`
+
+**Limitations** Only the Apple Silicon native archive has been qualified. This task provides the terminal shell. Reader, setup and active-work cancellation follow in T38–T41. The panic harness runs separately under a PTY. SIGKILL cannot restore a terminal.

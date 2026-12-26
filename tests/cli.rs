@@ -45,3 +45,23 @@ fn interactive_requests_explain_how_to_get_the_renderer() {
         );
     }
 }
+
+#[cfg(feature = "tui")]
+#[test]
+fn interactive_mode_never_takes_over_a_pipe() {
+    for args in [&[][..], &["SKILL.md"]] {
+        let result = run(args);
+        assert_eq!(result.status.code(), Some(2));
+        assert!(result.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("needs a terminal"));
+    }
+}
+
+#[test]
+fn json_never_enters_the_terminal() {
+    let result = run(&["SKILL.md", "--json"]);
+    assert_eq!(result.status.code(), Some(2));
+    let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["errors"][0]["code"], "arguments");
+    assert!(!result.stdout.contains(&27));
+}
