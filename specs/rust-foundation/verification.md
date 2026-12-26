@@ -717,3 +717,16 @@ Added a separately scoped validation preview and a durable key per draft, positi
 - `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
 
 **Limitations** A recorded control is a local lookup with no execution, model call or spend. Its claim and observation commit together. The preview counts five control lookups per selected code case as an upper bound, including cached observations.
+
+## T46
+
+Validate patches without executing them · 2026-12-26 · Criteria 4.7, 5.2, 5.7, 6.6
+
+Implemented exact, bounded in-memory diff application. The verifier checks both hunk coordinates and the full resulting manifest. It retains starter, submission and result digests. All 40 bundled control patches applied to fresh starters. Tests cover separated and overlapping hunks, cross-file edits, final newlines, links and escapes, duplicate targets, modes, renames, binary data, resource limits and the distinction between an invalid submission and unavailable evidence. Library tests, patch tests, formatting and Clippy passed.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --offline --no-default-features --lib`
+- `cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings`
+- `cargo test --locked --offline --no-default-features --test patch`
+
+**Limitations** The accepted format is the documented restricted unified diff with plain a/ and b/ headers. No code is executed and the starter remains unchanged.

@@ -309,7 +309,7 @@ Design §§4–7. Extend the existing draft and scheduler. No second execution p
   - Preview validation counts, cost and recipients separately. Claim each draft, slot, control, digest, policy and stage once. Exclude candidate skill bytes and candidate sessions. Record expected versus observed outcomes.
   - **Verify** Test attempts on one slot with different control IDs and identical retries. Inspect bounded inputs for skill markers. Verify an evaluation grant cannot pay for validation. Keep disagreements in draft.
 
-- [ ] **T46 · Validate patches without executing them**
+- [x] **T46 · Validate patches without executing them** · [Verified](verification.md#t46)
   - **Needs** T08, T21 · **Req** 4.7, 5.2, 5.7, 6.6
   - **Files** `src/patch.rs`, `tests/patch.rs`
   - Parse bounded UTF-8 unified diffs against an allowlist of existing text files. Apply exact hunks in memory. Compare manifests. Do not run code or shell commands.
