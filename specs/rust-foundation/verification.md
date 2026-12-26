@@ -384,3 +384,16 @@ Screened and bounded verifier output before grading and retained explicit omissi
 - `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
 - `cargo test --offline --locked --test offline --test artifacts`
 - `cargo test --offline --locked --lib runtime::tests`
+
+## T25
+
+Schedule ready work fairly · 2026-12-26 · Criteria 5.3, 5.4, 5.9, 7.3
+
+Added bounded parallel execution, stable result ordering, separate stage and shared provider capacities, fair selection, backoff deadlines and measured peak occupancy. All 116 tests passed. A deterministic eight-job test kept two slots full until drain. Verified lower capacity during execution, provider sharing, exhaustion without spinning, and the --workers ceiling in the offline CLI.
+
+- `cargo fmt --all -- --check`
+- `cargo test --locked --no-default-features`
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings`
+- `cargo test --offline --locked --test scheduler --test offline`
+
+**Limitations** The current runner uses local recorded trials. Provider backoff and judge sharing were exercised with deterministic scheduler inputs.

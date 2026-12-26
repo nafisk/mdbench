@@ -1,5 +1,6 @@
 //! One deliberate approval freezes every condition and trial before the first reservation.
 mod inspect;
+mod workers;
 use crate::{
     identity::{ActivityId, Digest},
     input,
@@ -81,6 +82,8 @@ pub struct Receipt {
     pub runs: Vec<ActivityId>,
     pub status: String,
     pub reason: Option<String>,
+    pub capacity: Option<i64>,
+    pub peak: Option<i64>,
 }
 impl Receipt {
     pub fn exit(&self) -> Status {
@@ -120,7 +123,17 @@ impl Store {
             .query_map([key.to_string()], |r| r.get::<_, String>(0))?
             .map(|r| r?.parse().map_err(|_| store::Error::Corrupt))
             .collect::<store::Result<Vec<_>>>()?;
+        let occupancy: Option<(i64, i64)> = self
+            .db
+            .query_row(
+                "SELECT capacity,peak FROM occupancy WHERE request_id=?1",
+                [key.to_string()],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
         Ok(Receipt {
+            capacity: occupancy.map(|v| v.0),
+            peak: occupancy.map(|v| v.1),
             request: key,
             plan: plan.parse().map_err(|_| store::Error::Corrupt)?,
             runs,
@@ -282,26 +295,13 @@ impl Store {
         let Some(work) = self.freeze(launch, key)? else {
             return self.receipt(key);
         };
-        let mut scored = 0;
         let planned = work.len();
-        let mut reason = None;
-        for item in work {
-            let reservation = match self.reserve(&item.request, None) {
-                Ok(r) => r,
-                Err(e) => {
-                    reason = Some(Problem::from(e).message);
-                    break;
-                }
-            };
-            match self.recorded_trial(&item.request, reservation.id, item.trial) {
-                Ok(out) if out.grade.is_some() => scored += 1,
-                Ok(_) => reason = Some("Some required evidence was unavailable.".into()),
-                Err(_) => {
-                    reason = Some("A trial stopped before grading completed.".into());
-                    break;
-                }
-            }
-        }
+        let progress = self.schedule(&work).unwrap_or_else(|e| workers::Progress {
+            reason: Some(e.message),
+            ..Default::default()
+        });
+        let scored = progress.scored;
+        let reason = progress.reason;
         let status = if scored == planned {
             "complete"
         } else if scored > 0 {
@@ -310,6 +310,16 @@ impl Store {
             "failed"
         };
         let tx = self.write()?;
+        if progress.capacity > 0 {
+            tx.execute(
+                "INSERT INTO occupancy VALUES(?1,?2,?3)",
+                params![
+                    key.to_string(),
+                    progress.capacity as i64,
+                    progress.peak as i64
+                ],
+            )?;
+        }
         tx.execute(
             "UPDATE requests SET status=?1,reason=?2 WHERE id=?3 AND status='active'",
             params![status, reason, key.to_string()],

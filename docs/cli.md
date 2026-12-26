@@ -81,3 +81,7 @@ Use a fresh request key for new work. Keep the key for recovery. The same key an
 The current simulation uses predetermined sample patches and synthetic verifier results. The output exercises the analysis and storage path. It cannot tell you whether a skill helped. Comparisons create a run for each condition with a common suite. A launch freezes all conditions and slots together. Later draft edits affect future launches.
 
 The summary reports scores in review order, the average of scored test averages, and coverage. A dash indicates an unavailable score. Use the focused trial view to inspect permitted output, attempts and check findings. The displayed output is untrusted text. A saved answer can remain available even if grading failed.
+
+## Workers
+
+By default, the offline scheduler fills the available worker slots, subject to the host's parallelism and the reviewed aggregate resource limits. Use `--workers 2` on `plan` to lower the ceiling. The number of tests and repetitions stays the same. Inspect `data.receipt.capacity` and `data.receipt.peak` to compare permitted simultaneous work and observed occupancy. Results keep their review order even when a later case finishes first.
