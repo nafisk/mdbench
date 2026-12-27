@@ -4,7 +4,6 @@ pub(crate) mod oci;
 use crate::{
     evidence::{self, Artifact, Kind, Scope, State},
     identity::{ActivityId, Digest},
-    input::Root,
     pack::Pack,
     plan::Condition,
     policy::ledger::{self, Phase, Request},
@@ -219,9 +218,8 @@ impl Store {
     fn context(
         &self,
         request: &Request,
-        revision: Digest,
+        review: &crate::plan::review::Review,
         condition: Condition,
-        local: Option<&Root>,
     ) -> Result<Context> {
         let instructions = match condition {
             Condition::Skill(pin) => self
@@ -229,16 +227,18 @@ impl Store {
                 .map_err(|_| Error::Stale)?,
             Condition::WithoutSkill => BTreeMap::new(),
         };
-        let inputs = self.pinned_case(revision, &request.case, local)?;
-        let verified = self.pinned_pack(revision, local)?;
-        let public = verified.public_files(&request.case).ok_or(Error::Stale)?;
-        if inputs.len() != public.len()
-            || public
-                .iter()
-                .any(|(path, value)| inputs.get(*path).map(String::as_str) != Some(*value))
-        {
-            return Err(Error::Stale);
-        }
+        let pack = self
+            .reviewed_pack(review, Some(&request.case))
+            .map_err(|e| match e {
+                store::Error::Corrupt | store::Error::Missing => Error::Stale,
+                other => Error::Store(other),
+            })?;
+        let inputs = pack
+            .public_files(&request.case)
+            .ok_or(Error::Stale)?
+            .into_iter()
+            .map(|(path, body)| (path.to_owned(), body.to_owned()))
+            .collect();
         Ok(Context {
             simulated: true,
             case: request.case.clone(),
@@ -370,7 +370,7 @@ impl Store {
             return Err(Error::Unsupported);
         }
         let condition = candidate.conditions()[request.condition];
-        let context = self.context(request, revision, condition, None)?;
+        let context = self.context(request, &review, condition)?;
         let input = context.digest();
         let limit =
             usize::try_from(stage.resources.output_bytes).map_err(|_| Error::Unsupported)?;
@@ -484,9 +484,8 @@ impl Store {
         let answer = answer.parse().map_err(|_| Error::Stale)?;
         let context = self.context(
             request,
-            review.candidate.source().revision,
+            &review,
             review.candidate.conditions()[request.condition],
-            None,
         )?;
         if context.digest().to_string() != input {
             return Err(Error::Stale);
@@ -547,7 +546,7 @@ impl Store {
                     && values.simulated
                     && values.answer == Digest::bytes(saved.as_bytes())
                 {
-                    let pack = self.pinned_pack(revision, None)?;
+                    let pack = self.reviewed_pack(review, Some(&request.case))?;
                     if review.judged.contains(&request.case) {
                         let case = pack
                             .manifest()

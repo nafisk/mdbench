@@ -273,8 +273,14 @@ fn partial_set_has_no_fallback_and_same_evidence_is_charged_once() {
 fn missing_starter_blocks_reverification_only_and_lost_patch_blocks_both() {
     let (home, db) = original("1");
     let again = [REGRADE, &["--reverify"]].concat();
+    db.execute_batch("DROP TRIGGER immutable_asset; UPDATE pack_files SET body='changed' WHERE path='conflicting-rows/task.md';").unwrap();
+    home.json(&["plan", "--from", "1", "--rerun"], "", 0);
     let replay = home.json(&again, "", 0);
-    db.execute_batch("DROP TRIGGER immutable_asset; UPDATE pack_files SET body='changed' WHERE path='export-flags/export.py';").unwrap();
+    db.execute(
+        "UPDATE pack_files SET body='changed' WHERE path='export-flags/export.py'",
+        [],
+    )
+    .unwrap();
     let blocked = home.json(&again, "", 2);
     assert!(
         blocked["errors"][0]["message"]
