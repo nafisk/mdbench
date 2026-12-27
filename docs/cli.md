@@ -297,9 +297,9 @@ select an existing pack directly.
 
 | Model | Who proposes cases | Writer | Independent review |
 | --- | --- | --- | --- |
-| Astra + Neon | Both, in alternating sessions | Astra | Neon |
+| Astra + Neon XHigh | Both, in alternating sessions | Astra | Neon XHigh |
 | Astra | Astra | Astra | Fresh Astra session |
-| Neon | Neon | Neon | Fresh Neon session |
+| Neon XHigh | Neon | Neon | Fresh Neon session |
 | Apple on device | Apple | Apple | Fresh local session |
 | Recorded tests | Existing library | No generation | Existing controls |
 
@@ -342,7 +342,8 @@ Each completed draft is saved first. A fresh session receives only that
 test and the cited rule. It checks whether the assignment is solvable and
 whether the expected answer and checks agree. Inspect its reasoning with
 **Enter**. A missing review stays visible. A review cannot certify a test.
-Ten drafts now require at most 25 requests including these checks.
+Ten drafts require at most 25 generation requests including these reviews.
+Before external generation, mdBench also checks each selected CLI once.
 
 The app saves each review and draft in private history. Esc stops after
 saving completed work. Reopen **Skill tests** on Main. An incomplete set

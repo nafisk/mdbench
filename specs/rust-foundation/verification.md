@@ -1326,3 +1326,20 @@ identity was verified. The Antigravity stream tests use a stand-in. A listed
 model is availability information only. The CLI adapters are for private,
 unverified authoring, with included usage confirmed by the operator. They
 cannot establish billing limits or authorize scored trials. T65 remains open.
+
+## T69 Provider checks
+
+On December 27 the signed-in Codex status and Antigravity model list were
+checked with permission. The original picker missed the installed Neon
+variants. The corrected picker reports Codex signed in, Neon XHigh listed
+and both checks successful. The confirmation names `gemini-4-neon-xhigh`
+and distinguishes client checks from generation requests. Cancel remained
+the initial selection. No cloud generation or evaluation was authorized.
+
+`python3 -B tests/model_selection.py target/debug/mdbench` covers the tabular
+model listing, a different effort level, denied or unavailable rows,
+diagnostics and metered billing indicators. Failed preflight sent no
+generation prompt. The pinned Codex loopback authoring test completed all
+five synthetic requests. The combined build passed its discovery tests
+and strict Clippy. Account status still does not establish generation
+access or guarantee the costs of a particular account.

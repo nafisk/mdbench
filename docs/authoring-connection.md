@@ -8,8 +8,8 @@ own sign-in, credential storage, account selection and logout.
 | Choice | Sign in outside mdBench | Check in the picker with C |
 | --- | --- | --- |
 | Astra | Run `codex login` and choose ChatGPT | `codex login status` reports a ChatGPT sign-in |
-| Neon | Open `agy` and sign in | `agy models` lists `gemini-4-neon` |
-| Astra + Neon | Sign in to both | Both checks must succeed before sharing |
+| Neon XHigh | Open `agy` and sign in | `agy models` lists `gemini-4-neon-xhigh` |
+| Astra + Neon XHigh | Sign in to both | Both checks must succeed before sharing |
 
 If `agy` is outside your shell path, try `~/.gemini/bin/agy`. mdBench looks
 there, in `~/.local/bin` and in the standard system and Homebrew directories
@@ -37,7 +37,7 @@ The initial reviews use the captured Markdown and, for a follow-up, earlier
 titles. Gap reviews can see topics already covered. The writer receives the
 skill and selected idea. The independent reviewer receives only the cited rule
 and one test, including the proposed answer. In combined mode Astra
-(`gpt-6.3-astra`) and Neon (`gemini-4-neon`) alternate skill reviews.
+(`gpt-6.3-astra`) and Neon (`gemini-4-neon-xhigh`) alternate skill reviews.
 Astra writes each draft. Neon reviews it. Local history records the requested
 models, proposals and independent findings. These drafts cannot start trials.
 

@@ -212,24 +212,33 @@ fn check(choice: Choice, stop: &AtomicBool) -> Result<()> {
     if stop.load(Ordering::Acquire) {
         return Err(cancelled());
     }
-    if let Ok(text) = text
-        && !["api key", "pay-as-you-go", "vertex ai"]
-            .iter()
-            .any(|m| text.contains(m))
-    {
+    if let Ok(text) = text {
+        if [
+            "api key",
+            "pay-as-you-go",
+            "pay as you go",
+            "vertex ai",
+            "metered",
+            "usage-based",
+        ]
+        .iter()
+        .any(|m| text.contains(m))
+        {
+            return Err(Problem::invalid(
+                "billing",
+                "Check billing in the provider CLI. Only included usage is supported.",
+            ));
+        }
+        // Codex prints sign-in on stderr. Antigravity prints tab-separated
+        // IDs and display names. A model mentioned in an error is not a listing.
         let ready = match choice {
-            Choice::Astra => text.lines().any(|line| {
-                matches!(
-                    line.trim(),
-                    "logged in using chatgpt" | "logged in with chatgpt"
-                )
-            }),
-            Choice::Neon => text.lines().any(|s| {
-                s.split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
-                    .any(|m| m == choice.identity())
-                    && !["unavailable", "disabled", "locked", "not available"]
-                        .iter()
-                        .any(|x| s.contains(x))
+            Choice::Astra => matches!(
+                text.trim(),
+                "logged in using chatgpt" | "logged in with chatgpt"
+            ),
+            Choice::Neon => text.lines().any(|line| {
+                line.trim() == choice.identity()
+                    || line.split_once('\t') == Some((choice.identity(), "gemini neon (xhigh)"))
             }),
             _ => false,
         };
@@ -242,7 +251,7 @@ fn check(choice: Choice, stop: &AtomicBool) -> Result<()> {
         if choice == Choice::Astra {
             "Check codex login status. Sign in with ChatGPT using codex login."
         } else {
-            "Neon access unconfirmed. Open agy to sign in, then check agy models."
+            "Open agy to sign in and check that agy models lists Neon XHigh."
         },
     ))
 }

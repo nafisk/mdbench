@@ -487,7 +487,7 @@ The numbers follow the [approved examples](requirements.md#acceptance-examples) 
   - Save the draft before a fresh reviewer examines its quoted rule, setup, task and private rubric for missing facts, contradictions or weak coverage. Show actionable concerns without grading or executing anything. Preserve earlier history.
   - **Verify** Check request bounds, interruption, missing and malformed reviews, independent inputs, CLI and terminal disclosures and a synthetic on-device smoke test.
 
-- [x] **T69 · Choose the authoring model** · [Verification](verification.md#t69-authoring-models)
+- [x] **T69 · Choose the authoring model** · [Verification](verification.md#t69-authoring-models) · [Provider checks](verification.md#t69-provider-checks)
   - **Needs** T68 · **Req** 4.1, 4.2, 4.7, 4.8, 5.1, 5.8
   - Select Astra or Neon at onboarding, change a default in Settings and override it for one draft. Keep sign-in with the provider, require approval for external work and preserve recorded packs and existing scores.
   - **Verify** Check saved preferences, provider availability, exact model routing, overrides, consent, cancellation and failures with synthetic inputs. Keep live calls subject to separate permission.
