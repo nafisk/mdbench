@@ -507,4 +507,10 @@ history:
     status: verified
     scope: [cli_model_variant, preflight_rejection, no_cloud_generation]
     evidence: "verification.md#t69-provider-checks"
+  - phase: implementation_review
+    task: T67
+    date: 2026-12-27
+    status: verified
+    scope: [word_boundaries, deterministic_grouping, independent_review, synthetic_follow_up]
+    evidence: "verification.md#t67-quote-and-ranking-regression-tests"
 updated: 2026-12-27

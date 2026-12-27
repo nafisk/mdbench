@@ -319,14 +319,17 @@ and prior titles. Neon also receives the draft and private rubric to check it.
 Three separate sessions are instructed to use no tools and read the
 same captured Markdown. They consider core work, boundaries and regressions.
 Each can suggest five decisions. The app checks the quoted text against the
-skill and consolidates repeated suggestions. If there is too little coverage,
+skill, preserving word boundaries across wrapped lines. The reviewer sees
+the spelling in the source. If there is too little coverage,
 up to two more sessions look for gaps using the existing titles.
 
 Priority is **5 × impact + frequency + 2 × additional reviewers**. Impact
 and frequency are each 1 to 5. A group's strongest individual assessment
 sets the base, and a reviewer counts once per group. Ties use higher impact
 and then title. Grouping uses words in the titles, cited phrases and failure
-descriptions. Paraphrases can still slip through. Inspect the reasoning with
+descriptions. A proposal linking two groups joins them before scoring, so
+review order does not decide which duplicates survive. Paraphrases can
+still slip through. Inspect the reasoning with
 **I** and open a test with **Enter**. Priority is independent of any
 performance score.
 
