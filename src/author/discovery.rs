@@ -177,36 +177,56 @@ fn rank(reviews: &BTreeMap<String, Vec<Idea>>, previous: &[Ranked]) -> Vec<Ranke
         let key = tokens(&a.quote);
         overlaps(a, b) || (rules.len() > 1 && key.len() >= 2 && key == tokens(&b.quote))
     };
-    // Impact dominates frequency. Each additional independent reviewer adds two.
-    let base = |idea: &Idea| 5 * idea.impact + idea.frequency;
+    // One proposal can link two existing groups. Keep all members until
+    // grouping is finished so a change in reviewer order cannot split them.
+    let mut groups: Vec<Vec<(&String, &Idea)>> = Vec::new();
     for (role, ideas) in reviews {
         for idea in ideas {
-            if previous.iter().any(|old| same(idea, &old.idea)) {
-                continue;
+            let mut group = vec![(role, idea)];
+            for linked in groups.extract_if(.., |g| g.iter().any(|(_, other)| same(idea, other))) {
+                group.extend(linked);
             }
-            if let Some(row) = rows.iter_mut().find(|r| same(idea, &r.idea)) {
-                row.reviewers.insert(role.clone());
-                if base(idea) > base(&row.idea) {
-                    row.idea = idea.clone()
-                }
-                row.priority = base(&row.idea) + 2 * (row.reviewers.len() as u8 - 1);
-            } else {
-                rows.push(Ranked {
-                    idea: idea.clone(),
-                    priority: base(idea),
-                    reviewers: BTreeSet::from([role.clone()]),
-                    test: None,
-                    audit: None,
-                    issue: None,
-                })
-            }
+            groups.push(group);
         }
+    }
+    let base = |idea: &Idea| 5 * idea.impact + idea.frequency;
+    for group in groups {
+        if group
+            .iter()
+            .any(|(_, idea)| previous.iter().any(|old| same(idea, &old.idea)))
+        {
+            continue;
+        }
+        let idea = group
+            .iter()
+            .map(|&(_, i)| i)
+            .min_by_key(|&i| {
+                (
+                    std::cmp::Reverse(base(i)),
+                    normalized(&i.title),
+                    &i.title,
+                    &i.quote,
+                    &i.failure,
+                    &i.risk,
+                )
+            })
+            .expect("each group starts with a proposal");
+        let reviewers: BTreeSet<_> = group.into_iter().map(|(r, _)| r.clone()).collect();
+        rows.push(Ranked {
+            idea: idea.clone(),
+            priority: base(idea) + 2 * (reviewers.len() as u8 - 1),
+            reviewers,
+            test: None,
+            audit: None,
+            issue: None,
+        });
     }
     rows.sort_by_key(|r| {
         (
             std::cmp::Reverse(r.priority),
             std::cmp::Reverse(r.idea.impact),
             normalized(&r.idea.title),
+            r.idea.title.clone(),
         )
     });
     rows
@@ -282,7 +302,8 @@ fn scope(skill: &Snapshot, count: usize) -> Result<()> {
 // could instead refer to a Markdown list or a line in the system prompt.
 fn locate(idea: &mut Idea, lines: &[&str]) -> bool {
     let quote = idea.quote.trim().trim_matches(['"', '\'', '`']);
-    let key = normalized(quote);
+    let words = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let key = words(quote).to_ascii_lowercase();
     if key.chars().filter(|c| c.is_alphanumeric()).count() < 4 {
         return false;
     }
@@ -303,14 +324,25 @@ fn locate(idea: &mut Idea, lines: &[&str]) -> bool {
             continue;
         }
         offsets.push((markdown.len(), n + 1));
-        markdown.push_str(&normalized(line));
+        markdown.push_str(&words(line));
+        markdown.push(' ');
     }
-    let Some(start) = markdown.find(&key) else {
+    // ASCII case folding keeps byte offsets valid. Give the auditor the
+    // source spelling, including spaces between words on wrapped lines.
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let folded = markdown.to_ascii_lowercase();
+    let Some((start, _)) = folded.match_indices(&key).find(|&(pos, _)| {
+        let left = &markdown[..pos];
+        let right = &markdown[pos + key.len()..];
+        !(key.starts_with(word) && left.ends_with(word)
+            || key.ends_with(word) && right.starts_with(word))
+    }) else {
         return false;
     };
     let Some((_, line)) = offsets.iter().rev().find(|(offset, _)| *offset <= start) else {
         return false;
     };
+    idea.quote = markdown[start..start + key.len()].to_owned();
     idea.line = *line;
     true
 }

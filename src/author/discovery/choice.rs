@@ -208,7 +208,7 @@ pub(super) fn instructions(follow_up: bool) -> Result<Digest> {
             ROLES,
             AUTHOR,
             AUDIT,
-            "ranking-v1",
+            "ranking-v2",
             Digest::text(include_str!("Model.swift")),
             Digest::text(include_str!("choice.rs")),
             Digest::text(include_str!("../discovery.rs")),

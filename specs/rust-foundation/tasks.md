@@ -477,7 +477,7 @@ The numbers follow the [approved examples](requirements.md#acceptance-examples) 
 
 ## Follow-up requested during implementation
 
-- [x] **T67 · Generate ranked drafts from the reviewed skill** · [Verification](verification.md#t67-ranked-skill-drafts)
+- [x] **T67 · Generate ranked drafts from the reviewed skill** · [Verification](verification.md#t67-ranked-skill-drafts) · [Quote and ranking regression tests](verification.md#t67-quote-and-ranking-regression-tests)
   - **Needs** T43, T50 · **Req** 2.2–2.4, 3.1–3.8, 4.1, 5.4
   - Read the reviewed file in independent, tool-free reviewer sessions. Consolidate overlapping proposals, rank the most important decisions first and use separate instructions for writing concrete tests. Save the results and provenance for inspection. Preserve explicit pack selection and frozen comparisons.
   - **Verify** Exercise distinct skills, overlap, ranking, cancellation, repeat viewing, unavailable models and isolation from scoring. Test the local adapter separately from deterministic checks. No cloud provider, credentials or execution of generated text.

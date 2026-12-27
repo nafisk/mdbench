@@ -1343,3 +1343,18 @@ generation prompt. The pinned Codex loopback authoring test completed all
 five synthetic requests. The combined build passed its discovery tests
 and strict Clippy. Account status still does not establish generation
 access or guarantee the costs of a particular account.
+
+## T67 Quote and ranking regression tests
+
+A reviewer could cite "nowhere" for "now here". A second fixture linked two
+proposals through a third and produced different group counts depending on
+which reviewer went first. Both regression tests failed on the previous code.
+
+The matcher now preserves word breaks and copies source spelling. Ranking
+groups linked proposals before choosing their representative and computing
+the distinct reviewer bonus. Reordering the same assessments keeps the
+same result. Existing drafts remain as they were when generated.
+
+- `cargo test --locked --offline --features tui,on-device --lib --bin mdbench --test discovery` passed 145 tests. The operator-only isolation check and terminal panic fixture are separate. Formatting and strict Clippy passed.
+- `python3 -B tests/model_selection.py target/debug/mdbench` and the pinned Codex authoring loopback passed. A separate fixture generated ten drafts from 23 synthetic requests and ten distinct follow-up drafts from 24. Both sets kept priority order, all twenty reviews and identical JSON on reopen.
+- `discover --skill Release.md --tests 1 --on-device --json` using an isolated sample produced a draft with a revision request. The CLI and terminal reopened it. The reviewer's reasoning about conflicting dates was questionable. A review remains advice. No cloud generation or scoring ran.

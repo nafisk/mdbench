@@ -437,3 +437,62 @@ fn a_combined_draft_records_each_models_actual_role() {
     assert_eq!(loaded.models["Independent review"], "gemini-4-neon-xhigh");
     assert!(db.history().unwrap().is_empty());
 }
+
+#[test]
+fn quotations_preserve_word_boundaries_and_the_source_spelling() {
+    let mut proposal = idea("Download", 3, 2);
+    let lines = [
+        "The download is now here.",
+        "Use the CacheKey for a preorder.",
+    ];
+    for text in ["The download is nowhere", "order", "Use the Cache Key"] {
+        proposal.quote = text.into();
+        assert!(!locate(&mut proposal, &lines), "{text}");
+    }
+    proposal.quote = "the cachekey".into();
+    assert!(locate(&mut proposal, &lines));
+    assert_eq!(proposal.quote, "the CacheKey");
+    assert_eq!(proposal.line, 2);
+    proposal.quote = "the release date".into();
+    assert!(!locate(&mut proposal, &["the release", "", "date"]));
+    assert!(locate(&mut proposal, &["the release", "   date"]));
+    assert_eq!(proposal.quote, "the release date");
+    assert_eq!(proposal.line, 1);
+}
+
+#[test]
+fn a_bridge_between_two_proposals_groups_all_three_in_any_order() {
+    let mut a = idea("Check date", 5, 5);
+    a.quote = "Confirm the launch window".into();
+    let mut bridge = idea("Check date", 2, 1);
+    bridge.quote = "Read the manifest".into();
+    let mut c = idea("Source precedence", 3, 2);
+    c.quote = bridge.quote.clone();
+    for sequence in [[&a, &bridge, &c], [&bridge, &c, &a], [&c, &a, &bridge]] {
+        let reviews = BTreeMap::from([
+            (
+                "A".into(),
+                vec![sequence[0].clone(), idea("Keep ties", 2, 3)],
+            ),
+            ("B".into(), vec![sequence[1].clone()]),
+            ("C".into(), vec![sequence[2].clone()]),
+        ]);
+        let rows = rank(&reviews, &[]);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].idea.quote, a.quote);
+        assert_eq!(rows[0].priority, 34);
+        assert_eq!(rows[0].reviewers.len(), 3);
+        assert_eq!(rank(&reviews, &rows[..1]).len(), 1);
+    }
+}
+
+#[test]
+fn title_ties_keep_the_same_order_when_spacing_differs() {
+    let a = idea("Now here", 3, 3);
+    let b = idea("Nowhere", 3, 3);
+    for pair in [vec![a.clone(), b.clone()], vec![b, a]] {
+        let rows = rank(&BTreeMap::from([("A".into(), pair)]), &[]);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].idea.title, "Now here");
+    }
+}
