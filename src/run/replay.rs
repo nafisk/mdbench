@@ -68,11 +68,9 @@ impl Store {
                 ));
             }
         }
-        let pack = self
-            .pinned_pack(review.candidate.source().revision, None)
-            .map_err(|_| {
-                Problem::invalid("assets", "Restore the exact saved pack to replay this run.")
-            })?;
+        let pack = self.reviewed_pack(&review, None).map_err(|_| {
+            Problem::invalid("assets", "Restore the exact saved pack to replay this run.")
+        })?;
         let pilot = match action {
             Replay::Pilot(target) => Some(crate::calibration::Pilot::recorded(target)),
             _ => None,

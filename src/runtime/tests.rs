@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     draft::{Conditions, Draft, Setup},
-    input::{Skill, Snapshot},
+    input::{Root, Skill, Snapshot},
     plan::Preview,
     policy::Settings,
 };
@@ -95,13 +95,8 @@ fn contexts_contain_only_the_selected_case_and_condition() {
         f.request.condition = i;
         f.request.run = id();
         let context =
-            f.db.context(
-                &f.request,
-                bundled_revision(),
-                review.candidate.conditions()[i],
-                None,
-            )
-            .unwrap();
+            f.db.context(&f.request, &review, review.candidate.conditions()[i])
+                .unwrap();
         assert!(context.simulated);
         assert!(context.inputs.keys().all(|k| k == "environment.md"
             || (k.starts_with(&format!("{name}/")) && !k.contains("private/"))));
@@ -342,10 +337,63 @@ fn a_trial_cannot_move_to_another_case() {
 }
 
 #[test]
+fn recorded_trial_only_needs_assets_of_the_selected_case() {
+    for (path, needed) in [
+        ("conflicting-rows/task.md", false),
+        ("export-flags/task.md", true),
+        ("export-flags/private/records.json", true),
+        ("environment.md", true),
+    ] {
+        let mut f = Fixture::with_setup(Setup {
+            count: 1,
+            conditions: Conditions::Compare,
+            ..Setup::default()
+        });
+        f.db.db
+            .execute_batch("DROP TRIGGER immutable_asset")
+            .unwrap();
+        assert_eq!(
+            f.db.db
+                .execute("UPDATE pack_files SET body='damaged' WHERE path=?1", [path])
+                .unwrap(),
+            1
+        );
+        if needed {
+            assert!(f.db.reserve(&f.request, None).is_err(), "{path}");
+        } else {
+            let scope = f.reserve();
+            let outcome =
+                f.db.recorded_trial(&f.request, scope.job, scope.trial)
+                    .unwrap();
+            assert_eq!(outcome.grade.unwrap().score, 9);
+        }
+    }
+}
+
+#[test]
+fn updated_file_metadata_cannot_replace_the_reviewed_case_pin() {
+    let mut f = Fixture::new();
+    let scope = f.reserve();
+    let replacement = "different assignment";
+    f.db.db
+        .execute_batch("DROP TRIGGER immutable_asset")
+        .unwrap();
+    assert_eq!(f.db.db.execute(
+        "UPDATE pack_files SET body=?1, size=?2, digest=?3 WHERE path='export-flags/task.md'",
+        params![replacement, replacement.len() as i64, Digest::bytes(replacement.as_bytes()).to_string()],
+    ).unwrap(), 1);
+    assert_eq!(
+        f.db.recorded_trial(&f.request, scope.job, scope.trial),
+        Err(Error::Stale)
+    );
+}
+
+#[test]
 fn indexed_inputs_must_match_the_verified_manifest() {
     for query in [
         "INSERT INTO case_assets SELECT revision,'export-flags',path FROM pack_files WHERE path='conflicting-rows/task.md'",
         "DELETE FROM case_assets WHERE path='export-flags/task.md'",
+        "DELETE FROM case_assets WHERE path='export-flags/private/records.json'",
     ] {
         let mut f = Fixture::new();
         let scope = f.reserve();

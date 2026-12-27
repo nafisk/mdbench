@@ -143,23 +143,7 @@ impl Pack {
         let mut cases = BTreeMap::new();
         let source = Digest::text(&manifest.source);
         for case in &manifest.cases {
-            validate(case)?;
-            let mut dependencies = BTreeMap::new();
-            for (path, private) in case.references() {
-                let digest = asset_digest(path, private, &definitions, &assets, &mut hashes, 0)?;
-                dependencies.insert(path.to_string(), digest);
-            }
-            let id = Digest::record(
-                "case/v1",
-                &BTreeMap::from([
-                    ("source".into(), source),
-                    ("case".into(), screened(case)?),
-                    (
-                        "assets".into(),
-                        Digest::record("dependencies", &dependencies),
-                    ),
-                ]),
-            );
+            let id = case_digest(case, source, &definitions, &assets, &mut hashes)?;
             if cases.insert(case.id.clone(), id).is_some() {
                 return Err(Error::Duplicate);
             }
@@ -299,6 +283,32 @@ pub(crate) fn screened(value: &impl serde::Serialize) -> Result<Digest> {
     Ok(Digest::text(&data.to_string()))
 }
 
+fn case_digest(
+    case: &Case,
+    source: Digest,
+    definitions: &BTreeMap<&str, &Asset>,
+    assets: &BTreeMap<String, String>,
+    hashes: &mut BTreeMap<String, Digest>,
+) -> Result<Digest> {
+    validate(case)?;
+    let mut dependencies = BTreeMap::new();
+    for (path, private) in case.references() {
+        let digest = asset_digest(path, private, definitions, assets, hashes, 0)?;
+        dependencies.insert(path.to_string(), digest);
+    }
+    Ok(Digest::record(
+        "case/v1",
+        &BTreeMap::from([
+            ("source".into(), source),
+            ("case".into(), screened(case)?),
+            (
+                "assets".into(),
+                Digest::record("dependencies", &dependencies),
+            ),
+        ]),
+    ))
+}
+
 /// Check visibility on every edge, including cache hits. Depth also bounds cycles.
 fn asset_digest(
     path: &str,
@@ -327,7 +337,10 @@ fn asset_digest(
         &BTreeMap::from([
             ("path".into(), Digest::text(path)),
             ("private".into(), Digest::boolean(private)),
-            ("bytes".into(), Digest::bytes(files[path].as_bytes())),
+            (
+                "bytes".into(),
+                Digest::bytes(files.get(path).ok_or(Error::Dependency)?.as_bytes()),
+            ),
             ("includes".into(), Digest::list(&children)),
         ]),
     );

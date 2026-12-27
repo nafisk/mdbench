@@ -524,14 +524,17 @@ fn show_plan(db: &Store, id: Digest, detail: bool, local: Option<&Root>) -> Resu
     let notices = manage::lifecycle(db, &draft)?;
     let quarantined = notices.iter().any(|n| n["action"] == "quarantined");
     let stale = changed || quarantined;
-    let pack = db
-        .pinned_pack(candidate.source().revision, local)
-        .map_err(|_| {
-            Problem::invalid(
-                "assets",
-                "Supply the reviewed pack with --pack-root DIRECTORY.",
-            )
-        })?;
+    let pack = if local.is_none() && crate::runtime::supports(&review) {
+        db.reviewed_pack(&review, None)
+    } else {
+        db.pinned_pack(candidate.source().revision, local)
+    }
+    .map_err(|_| {
+        Problem::invalid(
+            "assets",
+            "Supply the reviewed pack with --pack-root DIRECTORY.",
+        )
+    })?;
     let estimate = &review.estimate;
     let mut text = format!(
         "Local preview · {} tests × {} conditions × {} trials = {} trials\nPlan {id}\nDraft {} · revision {}\n{} · {} execution attempts · {} judge attempts · budget {}",

@@ -97,7 +97,7 @@ impl Store {
         let manifest = self.grading_manifest(review)?;
         let pack = if reverify {
             Some(
-                self.pinned_pack(review.candidate.source().revision, None)
+                self.reviewed_pack(review, None)
                     .map_err(crate::plan::review::Error::verifier_assets)?,
             )
         } else {

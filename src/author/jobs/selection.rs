@@ -172,7 +172,7 @@ impl Store {
         if d.revision != revision || d.slots.len() != draft.rows().len() {
             return Err(denied());
         }
-        let pack = self.pinned_pack(recorded::revision(), None)?;
+        let pack = self.reviewed_pack(review, None)?;
         let options = self.reviewed_selection(&d, &pack)?;
         if options.authoring != Some(token) {
             return Err(denied());

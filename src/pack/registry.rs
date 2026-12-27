@@ -196,17 +196,24 @@ impl Store {
         local: Option<&Root>,
         review: bool,
     ) -> Result<String> {
-        let (digest, size, body, private, cached): (String, i64, Option<String>, bool, bool) =
-            self.db.query_row(
-                "SELECT f.digest,f.size,f.body,f.private,p.cacheable
+        let mut stmt = self.db.prepare(
+            "SELECT f.path,f.private,f.digest,f.size,f.body,p.cacheable
              FROM pack_files f JOIN pack_revisions p USING(revision)
              WHERE f.revision=?1 AND f.path=?2",
-                params![revision.to_string(), path],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-            )?;
-        if private && !review {
+        )?;
+        let mut rows = stmt.query(params![revision.to_string(), path])?;
+        let row = rows.next()?.ok_or(Error::Missing)?;
+        if row.get::<_, bool>(1)? && !review {
             return Err(Error::UnsafeData);
         }
+        Self::read_asset(row, path, local)
+    }
+
+    fn read_asset(row: &rusqlite::Row<'_>, path: &str, local: Option<&Root>) -> Result<String> {
+        let digest: String = row.get(2)?;
+        let size: i64 = row.get(3)?;
+        let body: Option<String> = row.get(4)?;
+        let cached: bool = row.get(5)?;
         if cached != body.is_some() {
             return Err(Error::Corrupt);
         }
@@ -240,30 +247,119 @@ impl Store {
         id: &str,
         local: Option<&Root>,
     ) -> Result<BTreeMap<String, String>> {
-        let mut stmt = self.db.prepare(
-            "SELECT a.path,f.private FROM case_assets a JOIN pack_files f USING(revision,path)
-             WHERE a.revision=?1 AND a.upstream=?2 ORDER BY a.path",
-        )?;
-        let mut rows = stmt.query(params![revision.to_string(), id])?;
-        let mut files = BTreeMap::new();
-        while let Some(row) = rows.next()? {
-            let path: String = row.get(0)?;
-            let body = self.resolve_file(revision, &path, local, true)?;
-            if !row.get::<_, bool>(1)? {
-                files.insert(path, body);
-            }
-        }
+        let mut files = self.indexed_assets(revision, id, local, None)?;
         if files.is_empty() {
             // Revisions installed before the case index can still be resolved in full.
             let pack = self.pinned_pack(revision, local)?;
-            return Ok(pack
+            files = pack
                 .public_files(id)
                 .ok_or(Error::Missing)?
                 .into_iter()
                 .map(|(k, v)| (k.to_owned(), v.to_owned()))
-                .collect());
+                .collect();
         }
         Ok(files)
+    }
+
+    fn indexed_assets(
+        &self,
+        revision: Digest,
+        id: &str,
+        local: Option<&Root>,
+        definitions: Option<&BTreeMap<&str, &super::Asset>>,
+    ) -> Result<BTreeMap<String, String>> {
+        let mut stmt = self.db.prepare(
+            "SELECT f.path,f.private,f.digest,f.size,f.body,p.cacheable
+             FROM case_assets a JOIN pack_files f USING(revision,path)
+             JOIN pack_revisions p USING(revision)
+             WHERE a.revision=?1 AND a.upstream=?2 ORDER BY a.path",
+        )?;
+        let mut rows = stmt.query(params![revision.to_string(), id])?;
+        let mut files = BTreeMap::new();
+        let mut remaining = super::PACK_LIMIT;
+        while let Some(row) = rows.next()? {
+            let path: String = row.get(0)?;
+            let private: bool = row.get(1)?;
+            let body = Self::read_asset(row, &path, local)?;
+            remaining = remaining.checked_sub(body.len()).ok_or(Error::TooLarge)?;
+            if let Some(defs) = definitions {
+                if defs.get(path.as_str()).ok_or(Error::Corrupt)?.private != private {
+                    return Err(Error::Corrupt);
+                }
+            } else if private {
+                continue;
+            }
+            files.insert(path, body);
+        }
+        Ok(files)
+    }
+
+    /// Only the selected assets are loaded. The review pins the original manifest
+    /// and draft, so the case index alone can never authorize a file.
+    pub(crate) fn reviewed_pack(
+        &self,
+        review: &crate::plan::review::Review,
+        only: Option<&str>,
+    ) -> Result<Pack> {
+        let revision = review.candidate.source().revision;
+        let manifest = self.grading_manifest(review)?;
+        let draft = self.draft(review.draft, Some(review.candidate.draft_revision()))?;
+        if Digest::document(store::encode(&draft)?.as_bytes()) != review.draft_digest
+            || draft.source().revision != revision
+        {
+            return Err(Error::Corrupt);
+        }
+        let defs: BTreeMap<_, _> = manifest
+            .assets
+            .iter()
+            .map(|a| (a.path.as_str(), a))
+            .collect();
+        let mut assets = BTreeMap::new();
+        let mut cases = BTreeMap::new();
+        for item in draft.rows() {
+            if only.is_some_and(|id| id != item.id) {
+                continue;
+            }
+            let Some(pin) = item.origin else { continue };
+            let case = manifest
+                .cases
+                .iter()
+                .find(|c| c.id == item.id)
+                .ok_or(Error::Corrupt)?;
+            let files = self.indexed_assets(revision, &item.id, None, Some(&defs))?;
+            if files.is_empty()
+                && !self.db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM case_assets WHERE revision=?1)",
+                    [revision.to_string()],
+                    |r| r.get::<_, bool>(0),
+                )?
+            {
+                return self.pinned_pack(revision, None);
+            }
+            let mut hashes = BTreeMap::new();
+            let actual = super::case_digest(
+                case,
+                Digest::text(&manifest.source),
+                &defs,
+                &files,
+                &mut hashes,
+            )
+            .map_err(|_| Error::Corrupt)?;
+            if actual != pin || hashes.len() != files.len() {
+                return Err(Error::Corrupt);
+            }
+            cases.insert(item.id.clone(), pin);
+            assets.extend(files);
+        }
+        if only.is_some_and(|id| !cases.contains_key(id)) {
+            return Err(Error::Missing);
+        }
+        Ok(Pack {
+            manifest,
+            revision,
+            cases,
+            assets,
+        })
     }
 
     pub fn pinned_pack(&self, revision: Digest, local: Option<&Root>) -> Result<Pack> {
