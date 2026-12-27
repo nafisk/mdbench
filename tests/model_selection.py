@@ -9,7 +9,7 @@ import tempfile
 import time
 
 astra = "gpt-6.3-astra"
-neon = "gemini-4-neon"
+neon = "gemini-4-neon-xhigh"
 
 
 def fake_client():
@@ -26,6 +26,8 @@ def fake_client():
         assert not sys.stdin.read()
         with (home / "checks").open("a") as log:
             print(args[0], file=log)
+        if fault == ("metered-astra" if codex else "metered-neon"):
+            print("Billing mode: metered", file=sys.stderr)
         if codex:
             assert args == ["login", "status"]
             print(
@@ -39,9 +41,14 @@ def fake_client():
             assert args == ["models"]
             print(
                 {
-                    "missing": "gemini-4-neon-preview",
+                    "missing": "gemini-4-neon-high\tGemini Neon (High)",
+                    "preview": neon + "-preview",
+                    "notice": "Cannot find " + neon,
+                    "denied": neon + "   access denied",
+                    "bad-label": neon + "\tGemini Neon (XHigh) disabled",
+                    "diagnostic": "Error: model " + neon + " not found",
                     "locked": neon + " unavailable",
-                }.get(fault, neon)
+                }.get(fault, neon + "\tGemini Neon (XHigh)")
             )
         return
     model = args[args.index("--model") + 1]
@@ -232,13 +239,31 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
     plan = call(*args)
     assert not (base / "checks").read_text() and plan["data"]["model"] == "both"
     assert call("settings", "--check")["data"]["checks_passed"] == ["astra", "neon"]
+    assert plan["data"]["recipient"] == f"{astra} + {neon}"
+    assert neon in plan["data"]["approval_summary"]
     approval = plan["ids"]["approval"]
     call(*args, "--model", "astra", "--approve", approval, status=2)
     skill.write_text("Keep order changed")
     call(*args, "--approve", approval, status=2)
     skill.write_text("Keep order")
-    for error in ("api", "signedout", "missing", "locked"):
+    for error in (
+        "api",
+        "signedout",
+        "missing",
+        "preview",
+        "notice",
+        "locked",
+        "denied",
+        "bad-label",
+        "diagnostic",
+        "metered-astra",
+        "metered-neon",
+    ):
         fault.write_text(error)
+        blocked = "astra" if error in ("api", "signedout", "metered-astra") else "neon"
+        assert (
+            blocked not in call("settings", "--check")["data"]["checks_passed"]
+        ), error
         call(*args, "--approve", approval, status=2)
         assert not calls.read_text()
     fault.write_text("pause")
@@ -273,6 +298,9 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
         result = call(*launch)
         assert result["data"]["trials"] == 0 and not result["data"]["validated"]
         assert result["data"]["tests"][0]["audit"]["needs_revision"]
+        assert result["data"]["draft"]["models"]["Independent review"] == (
+            astra if name == "astra" else neon
+        )
         assert call("settings")["data"]["default"] == "both"
         rows = [line.split(maxsplit=2) for line in calls.read_text().splitlines()]
         assert len({d for _, _, d in rows}) == 5

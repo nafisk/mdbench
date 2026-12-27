@@ -501,4 +501,10 @@ history:
     status: verified
     scope: [authoring_settings, cli_sign_ins, synthetic_clients, loopback_codex, no_live_generation]
     evidence: "verification.md#t69-authoring-models"
-updated: 2026-12-26
+  - phase: implementation_review
+    task: T69
+    date: 2026-12-27
+    status: verified
+    scope: [cli_model_variant, preflight_rejection, no_cloud_generation]
+    evidence: "verification.md#t69-provider-checks"
+updated: 2026-12-27

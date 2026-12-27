@@ -432,8 +432,8 @@ fn a_combined_draft_records_each_models_actual_role() {
         .unwrap();
     assert_eq!(n.get(), 7);
     let loaded = db.discovery(draft.id).unwrap();
-    assert_eq!(loaded.models["Boundaries"], "gemini-4-neon");
+    assert_eq!(loaded.models["Boundaries"], "gemini-4-neon-xhigh");
     assert_eq!(loaded.models["Test writer"], "gpt-6.3-astra");
-    assert_eq!(loaded.models["Independent review"], "gemini-4-neon");
+    assert_eq!(loaded.models["Independent review"], "gemini-4-neon-xhigh");
     assert!(db.history().unwrap().is_empty());
 }

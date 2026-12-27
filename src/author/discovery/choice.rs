@@ -33,8 +33,8 @@ impl Choice {
     pub fn label(self) -> &'static str {
         match self {
             Self::Astra => "Astra",
-            Self::Neon => "Neon",
-            Self::Both => "Astra + Neon",
+            Self::Neon => "Neon XHigh",
+            Self::Both => "Astra + Neon XHigh",
             Self::Apple => "Apple on device",
             Self::Recorded => "Recorded tests",
         }
@@ -93,9 +93,9 @@ impl Choice {
     pub fn identity(self) -> &'static str {
         match self {
             Self::Astra => "gpt-6.3-astra",
-            Self::Neon => "gemini-4-neon",
+            Self::Neon => "gemini-4-neon-xhigh",
             Self::Apple => MODEL,
-            Self::Both => "gpt-6.3-astra + gemini-4-neon",
+            Self::Both => "gpt-6.3-astra + gemini-4-neon-xhigh",
             Self::Recorded => "recorded",
         }
     }
@@ -184,12 +184,17 @@ impl Plan {
             ""
         };
         Ok(format!(
-            "{} · {} tests\n{}\n\nShare this reviewed skill{}, proposals and test material with {}.\nUp to {} CLI requests. Quota may be used.\nApprove only if your plan covers this work and extra billing is disabled. No evaluation will start.",
+            "{} · {} tests\n{}\n\nShare this reviewed skill{}, proposals and test material with {}.\n{}, then up to {} generation requests. Quota may be used.\nApprove only if your plan covers this work and extra billing is disabled. No evaluation will start.",
             self.choice.label(),
             self.count,
             self.choice.details(),
             prior,
             self.choice.identity(),
+            if self.choice == Choice::Both {
+                "Two account checks"
+            } else {
+                "One account check"
+            },
             REVIEW_LIMIT + 2 * self.count
         ))
     }

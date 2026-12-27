@@ -54,14 +54,14 @@ impl Picker {
         let choice = Choice::ALL[self.selected];
         frame.prose(choice.details(), &mut 0, 2);
         frame.line("");
-        if choice.external() {
-            frame.line(match choice {
-                Choice::Astra => "Sign in separately with codex login",
-                Choice::Neon => "Open agy to sign in. Check agy models.",
-                _ => "Sign in with codex login and agy",
-            });
-        } else if saved.is_some() {
-            frame.line("* Saved default");
+        let checked = self.checked.as_deref().unwrap_or_default();
+        let needs = |m| (choice == m || choice == Choice::Both) && !checked.contains(&m);
+        match (needs(Choice::Astra), needs(Choice::Neon)) {
+            (true, true) => frame.line("Sign in with codex login and agy"),
+            (true, false) => frame.line("Sign in separately with codex login"),
+            (false, true) => frame.line("Open agy to sign in. Check agy models."),
+            _ if saved.is_some() => frame.line("* Saved default"),
+            _ => {}
         }
         frame.footer(match self.purpose {
             Purpose::Once => "Enter Once   C Check CLIs   Esc Back",
