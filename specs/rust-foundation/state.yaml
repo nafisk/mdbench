@@ -513,4 +513,10 @@ history:
     status: verified
     scope: [word_boundaries, deterministic_grouping, independent_review, synthetic_follow_up]
     evidence: "verification.md#t67-quote-and-ranking-regression-tests"
+  - phase: implementation_review
+    task: T69
+    date: 2026-12-27
+    status: verified
+    scope: [malformed_output, saved_notes, partial_inspection, follow_up_scope]
+    evidence: "verification.md#t69-recovery-and-follow-ups"
 updated: 2026-12-27

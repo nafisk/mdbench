@@ -174,7 +174,7 @@ fn run(mut cmd: Command, input: &[u8], stop: &AtomicBool, check: bool) -> Result
                         if !status.success() || !data.is_empty() {
                             return Err(failure());
                         }
-                        return String::from_utf8(output).map_err(|_| invalid());
+                        return String::from_utf8(output).map_err(|_| failure());
                     }
                 }
                 Ok(n) => {
@@ -236,10 +236,14 @@ fn check(choice: Choice, stop: &AtomicBool) -> Result<()> {
                 text.trim(),
                 "logged in using chatgpt" | "logged in with chatgpt"
             ),
-            Choice::Neon => text.lines().any(|line| {
-                line.trim() == choice.identity()
-                    || line.split_once('\t') == Some((choice.identity(), "gemini neon (xhigh)"))
-            }),
+            Choice::Neon => {
+                text.trim() == choice.identity()
+                    || text.lines().any(|line| {
+                        line.split_once('\t') == Some((choice.identity(), "gemini neon (xhigh)"))
+                    }) && !["status: unavailable", "not logged in", "access denied"]
+                        .iter()
+                        .any(|s| text.contains(s))
+            }
             _ => false,
         };
         if ready {

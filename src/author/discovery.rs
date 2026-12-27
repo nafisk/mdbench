@@ -235,7 +235,7 @@ fn rank(reviews: &BTreeMap<String, Vec<Idea>>, previous: &[Ranked]) -> Vec<Ranke
 fn cancelled() -> Problem {
     Problem {
         code: "cancelled",
-        message: "Stopped drafting. Saved work is available in history.".into(),
+        message: "Stopped drafting. History keeps any completed steps.".into(),
         status: Status::Cancelled,
     }
 }
@@ -501,16 +501,18 @@ impl Store {
             ));
         }
         preflight(choice, stop)?;
-        let prior = earlier
-            .as_ref()
-            .map(Discovery::selected)
-            .unwrap_or_default();
+        let completed: Vec<_> = earlier
+            .into_iter()
+            .flat_map(|d| d.ranked.into_iter().take(d.requested))
+            .filter(|row| row.test.is_some())
+            .collect();
+        let prior = completed.as_slice();
         let mut policy = REVIEW.to_owned();
         let mut prompt = format!(
             "Skill to analyze\n{}\n\nGive five different tests from the perspective assigned below.",
             skill.markdown()
         );
-        if earlier.is_some() {
+        if previous.is_some() {
             policy.push_str(FOLLOW_UP);
             let titles = prior.iter().map(|r| &r.idea.title).collect::<Vec<_>>();
             prompt.push_str(&format!("\nPrevious titles\n{}", store::encode(&titles)?))
@@ -556,13 +558,12 @@ impl Store {
             }
             request.push_str(&focus(&lines, index, &d.ranked, prior));
             progress(index);
-            let review: Review = match ask(route(index), &policy, &request, Stage::Review, stop) {
+            let review = match ask::<Review>(route(index), &policy, &request, Stage::Review, stop) {
+                Ok(review) if review.ideas.len() <= 5 => review,
+                Ok(_) => Review { ideas: vec![] },
                 Err(e) if e.code == "proposal" => Review { ideas: vec![] },
-                result => result?,
+                Err(e) => return Err(e),
             };
-            if review.ideas.len() > 5 {
-                return Err(invalid());
-            }
             let ideas: Vec<_> = review
                 .ideas
                 .into_iter()

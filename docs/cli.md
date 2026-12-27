@@ -385,7 +385,8 @@ mdbench discover --skill SKILL.md --after "$ID" --on-device --json
 ```
 
 Use `ids.discovery` as `ID`. A follow-up reads the same skill and takes
-the earlier titles into account. It creates a separate draft and keeps the
+only the titles of previously drafted tests into account. Pending and failed
+proposals remain eligible. A follow-up creates a separate draft and keeps the
 original intact. A changed skill needs a fresh discovery. Use **V** on an
 existing result to compare versions under a frozen benchmark instead.
 
@@ -397,7 +398,10 @@ A generation request has a 120-second deadline on device and 180 seconds
 with Codex or Antigravity.
 A model refusal or context overflow can interrupt generation. There is no
 silent truncation or fallback. A rejected draft is marked and the rejected
-text is discarded. A short set returns exit 3. Restricted CI cannot dispatch.
+text is discarded. Creating a short set returns exit 3. Inspecting an existing
+draft with `discover show` returns exit 0 even if `data.partial` is true.
+An interrupted set can contain just the saved reviewer notes. Restricted
+CI cannot dispatch.
 
 Edit [review instructions](../policies/skill-review.md),
 [drafting instructions](../policies/test-drafting.md),
