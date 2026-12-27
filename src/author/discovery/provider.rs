@@ -260,14 +260,24 @@ fn check(choice: Choice, stop: &AtomicBool) -> Result<()> {
     ))
 }
 
+pub fn require_clients(choice: Choice) -> Result<()> {
+    if matches!(choice, Choice::Astra | Choice::Both) {
+        client(Choice::Astra)?;
+    }
+    if matches!(choice, Choice::Neon | Choice::Both) {
+        client(Choice::Neon)?;
+    }
+    Ok(())
+}
+
 pub fn installed(choice: Choice) -> bool {
     client(choice).is_ok()
 }
 
-pub fn connected() -> Vec<Choice> {
+pub fn connected(stop: &AtomicBool) -> Vec<Choice> {
     [Choice::Astra, Choice::Neon]
         .into_iter()
-        .filter(|m| check(*m, &AtomicBool::new(false)).is_ok())
+        .filter(|m| check(*m, stop).is_ok())
         .collect()
 }
 

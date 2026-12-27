@@ -259,11 +259,11 @@ impl Overlay {
         frame.line("");
         let end = frame.prose(&self.body, &mut self.offset, frame.height - 5);
         frame.footer(if end && self.offset == 0 {
-            "> Cancel    Esc Back"
+            "> Close     Esc Back"
         } else if end {
-            "> Cancel    Up Scroll    Esc Back"
+            "> Close     Up Scroll    Esc Back"
         } else {
-            "> Cancel    Down More    Esc Back"
+            "> Close     Down More    Esc Back"
         });
     }
 }
@@ -294,6 +294,8 @@ impl Confirm {
         match key {
             Escape => return Some(false),
             Enter => return Some(self.selected && self.at_end),
+            Down if self.at_end => self.selected = true,
+            Up if self.selected => self.selected = false,
             Tab | BackTab | Left | Right if self.at_end => self.selected = !self.selected,
             _ => scroll(key, &mut self.offset, height - 6),
         }

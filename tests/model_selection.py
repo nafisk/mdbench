@@ -24,6 +24,8 @@ def fake_client():
     fault = (home / "fault").read_text()
     if args in (["login", "status"], ["models"]):
         assert not sys.stdin.read()
+        if fault == "pause-check":
+            time.sleep(25)
         with (home / "checks").open("a") as log:
             print(args[0], file=log)
         if fault == ("metered-astra" if codex else "metered-neon"):
@@ -186,6 +188,57 @@ def call(*args, status=0, env=None):
     )
     assert p.returncode == status, (args, p.returncode, p.stderr[:180])
     return json.loads(p.stdout)
+
+
+def preflight(fd, proc, root, env):
+    def press(key, marker):
+        os.write(fd, key)
+        receive(fd, proc, marker)
+
+    # A missing client must not invite the user to share a skill.
+    press(b"m", b"Choose a model")
+    press(b"c", b"No client checks passed")
+    press(b"\r", b"M  Astra + Neon XHigh")
+    press(b"\r", b"Install the codex CLI")
+    press(b"\x1b", b"S Settings")
+    install(root)
+    press(b"\x1b[A", b">  M  Astra + Neon")
+    press(b"\r", b"Model for this test set")
+    (root / "fault").write_text("pause-check")
+    press(b"c", b"Checking CLIs")
+    press(b"\x1b", b"C Check CLIs")
+    press(b"\r", b"S Settings")
+    press(b"\x1b[B", b">  Create tests")
+    press(b"m", b"Model for this test set")
+    press(b"\x1b[B", b">  Astra ")
+    press(b"\r", b"This time")
+    press(b"\r", b"Share skill and create tests?")
+    press(b"\x1b[B", b">  Included usage only")
+    press(b"\x1b[A", b">  Cancel")
+    press(b"\x1b[B", b">  Included usage only")
+    press(b"\r", b"Checking accounts")
+    press(b"\x1b", b"Stopped drafting")
+    press(b"\x1b", b"This time")
+    (root / "fault").write_text("signedout")
+    press(b"\r", b"Share skill and create tests?")
+    press(b"\t", b">  Included usage only")
+    press(b"\r", b"Check codex login status")
+    press(b"\x1b", b"This time")
+    assert not (root / "calls").read_text()
+    assert call("settings", env=env)["data"]["default"] == "both"
+
+
+def first_enter(fd, proc, root, env):
+    install(root)
+    for key, marker in [
+        (b"\r", b"Choose a model"),
+        (b"\r", b"Share skill and create tests?"),
+        (b"\r", b"M  Astra + Neon XHigh"),
+    ]:
+        os.write(fd, key)
+        receive(fd, proc, marker)
+    assert not (root / "checks").read_text()
+    assert not (root / "calls").read_text()
 
 
 def keyboard(fd, proc, root, env):
@@ -361,7 +414,8 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
     print(
         "Synthetic clients verified account checks, private prompts, cancellation, errors and role routing."
     )
-    exercise([binary, skill], b"q", b"Choose model", workflow=keyboard)
+    for workflow in [keyboard, preflight, first_enter]:
+        exercise([binary, skill], b"q", b"Choose model", workflow=workflow)
     print(
         "First choice, account check, one-time override, cancellation and Settings verified."
     )

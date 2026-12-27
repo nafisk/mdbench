@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 mod choice;
 mod provider;
 pub use choice::{Choice, Plan};
-pub use provider::{connected, installed};
+pub use provider::{connected, installed, require_clients};
 mod model;
 pub use model::ENABLED;
 

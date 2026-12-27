@@ -33,6 +33,12 @@ impl Panel {
                 f.line("");
                 if stop.load(Ordering::Acquire) {
                     f.line("Stopping…")
+                } else if n == usize::MAX {
+                    f.line(if choice.external() {
+                        "Checking accounts…"
+                    } else {
+                        "Preparing…"
+                    })
                 } else if n < 3 {
                     f.line(&format!("Reviewing the skill   {}/3", n + 1))
                 } else if n < discovery::REVIEW_LIMIT {
@@ -102,6 +108,10 @@ impl Screen {
         after: Option<ActivityId>,
         choice: Choice,
     ) {
+        if let Err(e) = discovery::require_clients(choice) {
+            self.error(e);
+            return;
+        }
         let plan = Plan::new(&skill, count, after, choice)
             .and_then(|plan| Ok((plan, plan.summary(&skill)?)));
         match plan {
@@ -145,8 +155,7 @@ impl Screen {
                     return;
                 }
                 let stop = Arc::new(AtomicBool::new(false));
-                let step = Arc::new(AtomicUsize::new(0));
-                self.setup.once = None;
+                let step = Arc::new(AtomicUsize::new(usize::MAX));
                 self.discovery = Some(Panel::Busy(
                     stop.clone(),
                     step.clone(),
@@ -160,6 +169,9 @@ impl Screen {
                     let history = History::load();
                     Ok(Box::new(move |s| {
                         s.history = history;
+                        if step.load(Ordering::Acquire) != usize::MAX {
+                            s.setup.once = None;
+                        }
                         s.discovery = None;
                         match result {
                             Ok(d) => {

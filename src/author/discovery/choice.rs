@@ -184,9 +184,10 @@ impl Plan {
             ""
         };
         Ok(format!(
-            "{} · {} tests\n{}\n\nShare this reviewed skill{}, proposals and test material with {}.\n{}, then up to {} generation requests. Quota may be used.\nApprove only if your plan covers this work and extra billing is disabled. No evaluation will start.",
+            "{} · {} {}\n{}\n\nShare this reviewed skill{}, proposals and test material with {}.\n{}, then up to {} generation requests. Quota may be used.\nApprove only if your plan covers this work and extra billing is disabled. No evaluation will start.",
             self.choice.label(),
             self.count,
+            if self.count == 1 { "test" } else { "tests" },
             self.choice.details(),
             prior,
             self.choice.identity(),

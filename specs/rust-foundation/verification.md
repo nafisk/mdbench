@@ -1372,3 +1372,17 @@ and preserves the partial flag. A follow-up skips drafted tests only.
 malformed output during reviews, writing or audit stops further calls.
 Inspection did not launch a client. The combined build passed 147 tests,
 strict Clippy and the pinned Codex loopback rehearsal.
+
+## T69 Terminal checks
+
+In a private terminal session, pressing Enter on Create tests opened the
+first model choice and continued to the disclosure after saving. No client
+ran on this path. The model row accepts arrows, Tab and Enter. A missing
+executable now blocks the sharing prompt. Esc stops the account check.
+Cancellation and a failed check both preserved the one-time model choice.
+
+- `python3 -B tests/model_selection.py target/debug/mdbench` passed with synthetic clients, including a stalled account check, retries, first use and switching defaults.
+- `cargo test --locked --offline --no-default-features` passed 257 tests with four operator-only rehearsals skipped. The combined build passed 129 library, 18 terminal and one discovery integration test. Formatting and strict Clippy passed.
+- `python3 -B tests/terminal.py` restored the terminal on exit, interrupts and a forced panic. `python3 -B tests/authoring.py` interrupted, continued and edited a recorded draft. `python3 -B tests/parity.py` matched the saved CLI and terminal simulations across 20 answers, 120 checks and two averages.
+- A disposable copy of the launcher at 40 by 16 required scrolling before approval, left Cancel selected and showed the full Main footer. At 39 by 15, Q exited and restored the terminal.
+- The pinned Codex client used five loopback requests for one synthetic draft and review. In a separate picker check, Codex reported signed in and Antigravity listed Neon XHigh. The sharing prompt was cancelled. No cloud generation or live evaluation ran.

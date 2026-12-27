@@ -25,6 +25,7 @@ enum Focus {
     Count,
     Source,
     Mode,
+    Model,
     Number,
 }
 
@@ -110,8 +111,18 @@ impl Setup {
             && self.dialog.is_none()
             && matches!(
                 self.focus,
-                Focus::Skill | Focus::Review | Focus::Source | Focus::Mode | Focus::Count
+                Focus::Skill
+                    | Focus::Review
+                    | Focus::Source
+                    | Focus::Mode
+                    | Focus::Model
+                    | Focus::Count
             )
+    }
+
+    pub fn opens_model(&self, key: KeyCode) -> bool {
+        self.fresh()
+            && (key == KeyCode::Char('m') || (key == KeyCode::Enter && self.focus == Focus::Model))
     }
 
     pub fn editing(&self) -> bool {
@@ -310,14 +321,30 @@ impl Setup {
                 }
                 Char('i') => self.inspect(),
                 Char('?') => {
-                    self.dialog = Some(Overlay::new(
-                        "Choose a skill",
-                        "Enter  Edit file or selection\nB  Paste instructions\nI  Inspect reviewed copy\nTab  Next control\nP  Change benchmark\nM  Model for this draft\nS  Default model\nC  Change comparison\n+/-  Test count\nEsc  Go back",
-                    ))
+                    let mut help = String::from(
+                        "Enter  Edit file or selection\nB  Paste instructions\nI  Inspect reviewed copy\nTab  Next control",
+                    );
+                    if self.parent.is_none() {
+                        help.push_str("\nP  Change benchmark\nS  Default model\nC  Change comparison\n+/-  Test count");
+                        if self.fresh() {
+                            help.push_str("\nM  Model for this draft");
+                        }
+                    }
+                    help.push_str("\nEsc  Go back");
+                    self.dialog = Some(Overlay::new("Choose a skill", help))
                 }
                 Tab | BackTab | Up | Down => {
                     let fields = if self.parent.is_some() {
                         &[Focus::Skill, Focus::Review][..]
+                    } else if self.fresh() {
+                        &[
+                            Focus::Skill,
+                            Focus::Source,
+                            Focus::Count,
+                            Focus::Mode,
+                            Focus::Model,
+                            Focus::Review,
+                        ][..]
                     } else {
                         &[
                             Focus::Skill,
@@ -448,7 +475,12 @@ impl Setup {
                 f.editor(&self.number.text, self.number.cursor, 1);
                 "Enter Apply    Esc Back"
             }
-            Focus::Skill | Focus::Review | Focus::Count | Focus::Source | Focus::Mode => {
+            Focus::Skill
+            | Focus::Review
+            | Focus::Count
+            | Focus::Source
+            | Focus::Mode
+            | Focus::Model => {
                 let path = match &self.snapshot {
                     Some(_) => self.selected_path.as_deref().unwrap_or("Pasted text"),
                     None => &self.path.text,
@@ -458,7 +490,11 @@ impl Setup {
                     &format!("Skill  {}", f.path(path, f.width - 11)),
                 );
                 if let Some(s) = &self.snapshot {
-                    f.line(&format!("   Reviewed   {}", label(s)));
+                    if label(s) == path {
+                        f.line("   Reviewed");
+                    } else {
+                        f.line(&format!("   Reviewed   {}", label(s)));
+                    }
                 }
                 if self.parent.is_none() {
                     let default_pack = if self.creates_skill_tests() {
@@ -483,14 +519,16 @@ impl Setup {
                     } else {
                         self.choice().label()
                     };
+                    let active = self.focus == Focus::Model;
+                    let mark = if active { ">" } else { " " };
                     f.pair(
-                        &format!("   M  {choice}"),
+                        &format!("{mark}  M  {choice}"),
                         if self.once.is_some() {
                             "This time"
                         } else {
                             "S Settings"
                         },
-                        false,
+                        active,
                     );
                 } else {
                     f.line("");

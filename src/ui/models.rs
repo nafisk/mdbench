@@ -6,10 +6,15 @@ use mdbench::{
     report::Problem,
 };
 use opentui::input::KeyCode;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Purpose {
     First,
+    Start,
     Settings,
     Once,
 }
@@ -18,6 +23,7 @@ pub(super) struct Picker {
     purpose: Purpose,
     selected: usize,
     checked: Option<Vec<Choice>>,
+    checking: Option<Arc<AtomicBool>>,
 }
 
 impl Picker {
@@ -30,11 +36,12 @@ impl Picker {
             purpose,
             selected,
             checked: None,
+            checking: None,
         }
     }
     pub fn draw(&self, frame: &mut Frame, saved: Option<Choice>) {
         frame.line(match self.purpose {
-            Purpose::First => "Choose a model for new tests",
+            Purpose::First | Purpose::Start => "Choose a model for new tests",
             Purpose::Settings => "Settings · Default model",
             Purpose::Once => "Model for this test set",
         });
@@ -54,18 +61,35 @@ impl Picker {
         let choice = Choice::ALL[self.selected];
         frame.prose(choice.details(), &mut 0, 2);
         frame.line("");
+        if let Some(stop) = &self.checking {
+            frame.line(if stop.load(Ordering::Acquire) {
+                "Stopping…"
+            } else {
+                "Checking CLIs…"
+            });
+            frame.footer("Esc Stop");
+            return;
+        }
         let checked = self.checked.as_deref().unwrap_or_default();
         let needs = |m| (choice == m || choice == Choice::Both) && !checked.contains(&m);
-        match (needs(Choice::Astra), needs(Choice::Neon)) {
-            (true, true) => frame.line("Sign in with codex login and agy"),
-            (true, false) => frame.line("Sign in separately with codex login"),
-            (false, true) => frame.line("Open agy to sign in. Check agy models."),
-            _ if saved.is_some() => frame.line("* Saved default"),
-            _ => {}
+        if self.checked.is_some() && checked.is_empty() {
+            frame.line("No client checks passed.");
+        } else {
+            match (needs(Choice::Astra), needs(Choice::Neon)) {
+                (true, true) => frame.line("Sign in with codex login and agy"),
+                (true, false) => frame.line("Sign in separately with codex login"),
+                (false, true) => frame.line("Open agy to sign in. Check agy models."),
+                _ => {}
+            }
+        }
+        if saved.is_some() {
+            frame.line("* Saved default");
         }
         frame.footer(match self.purpose {
             Purpose::Once => "Enter Once   C Check CLIs   Esc Back",
-            Purpose::First | Purpose::Settings => "Enter Save   C Check CLIs   Esc Back",
+            Purpose::First | Purpose::Start | Purpose::Settings => {
+                "Enter Save   C Check CLIs   Esc Back"
+            }
         });
     }
 }
@@ -82,6 +106,12 @@ impl Screen {
         let Some(picker) = self.models.as_mut() else {
             return;
         };
+        if let Some(stop) = &picker.checking {
+            if key == Escape {
+                stop.store(true, Ordering::Release);
+            }
+            return;
+        }
         let n = Choice::ALL.len();
         match key {
             Escape => self.models = None,
@@ -90,10 +120,18 @@ impl Screen {
             Home => picker.selected = 0,
             End => picker.selected = n - 1,
             Char('c') => {
-                let mut picker = self.models.take().unwrap();
+                let stop = Arc::new(AtomicBool::new(false));
+                picker.checking = Some(stop.clone());
                 self.defer(move || {
-                    picker.checked = Some(mdbench::author::discovery::connected());
-                    Ok(Box::new(move |s| s.models = Some(picker)))
+                    let checked = mdbench::author::discovery::connected(&stop);
+                    Ok(Box::new(move |s| {
+                        if let Some(picker) = s.models.as_mut() {
+                            picker.checking = None;
+                            if !stop.load(Ordering::Acquire) {
+                                picker.checked = Some(checked);
+                            }
+                        }
+                    }))
                 });
             }
             Enter => {
@@ -105,13 +143,19 @@ impl Screen {
                 let purpose = picker.purpose;
                 self.models = None;
                 if purpose == Purpose::Once {
-                    self.setup.once = Some(choice);
+                    self.setup.once = (self.setup.saved != Some(choice)).then_some(choice);
                 } else {
                     self.defer(move || {
                         cli::history()?.set_authoring_model(choice)?;
                         Ok(Box::new(move |s| {
                             s.setup.saved = Some(choice);
                             s.setup.once = None;
+                            if purpose == Purpose::Start
+                                && s.setup.creates_skill_tests()
+                                && let Some(skill) = s.setup.snapshot.clone()
+                            {
+                                s.propose_discovery(skill, s.setup.config.count, None, choice);
+                            }
                         }))
                     });
                 }
