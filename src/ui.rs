@@ -92,6 +92,9 @@ impl Screen {
         let mut f = Frame::new(app);
         if !f.fits() {
             f.line("Resize to 40 x 16");
+            if self.job.is_none() && self.active.is_none() {
+                f.line("Q Quit");
+            }
         } else if let Some(dialog) = &mut self.overlay {
             dialog.draw(&mut f);
         } else if let Some(picker) = &self.models {
@@ -195,6 +198,12 @@ impl Screen {
     fn key(&mut self, app: &App, key: KeyCode) {
         let (cols, rows) = app.size();
         if cols < 40 || rows < 16 {
+            if self.job.is_none()
+                && self.active.is_none()
+                && matches!(key, KeyCode::Char('q') | KeyCode::Escape)
+            {
+                app.quit();
+            }
             return;
         }
         if let Some(dialog) = &mut self.overlay {
@@ -263,7 +272,7 @@ impl Screen {
                     self.select_model(models::Purpose::Settings, saved);
                     return;
                 }
-                if key == KeyCode::Char('m') && picker.fresh() {
+                if picker.opens_model(key) {
                     let purpose = if picker.saved.is_none() {
                         models::Purpose::First
                     } else {
@@ -292,7 +301,7 @@ impl Screen {
                 {
                     let count = picker.config.count;
                     if picker.saved.is_none() && picker.once.is_none() {
-                        self.select_model(models::Purpose::First, None);
+                        self.select_model(models::Purpose::Start, None);
                         return;
                     }
                     let choice = picker.choice();
@@ -454,7 +463,10 @@ fn attach(app: &App, state: Screen, mono: bool) {
     app.on_key(move |cx, key| {
         if key.kind == opentui::input::KeyEventKind::Press && key.matches("ctrl+c") {
             let mut state = screen.borrow_mut();
-            if matches!(state.discovery, Some(discovery::Panel::Busy(..))) {
+            if state.models.is_some() && state.job.is_some() {
+                state.model_key(KeyCode::Escape);
+                state.draw(cx, &widget, mono);
+            } else if matches!(state.discovery, Some(discovery::Panel::Busy(..))) {
                 state.discovery_key(KeyCode::Escape, cx.size().1.into());
                 state.draw(cx, &widget, mono);
             } else if state.active.is_some() {
@@ -488,7 +500,7 @@ fn attach(app: &App, state: Screen, mono: bool) {
             other => other,
         };
         state.key(cx, code);
-        if state.job.is_none() {
+        if state.job.is_none() || state.models.is_some() {
             state.draw(cx, &widget, mono);
         }
     });
@@ -516,8 +528,20 @@ mod tests {
         assert!(frame.row(15).contains("B Paste"));
         app.press("escape");
         assert!(app.text().contains("mdBench"));
+        assert!(app.text().contains("S Settings  Q Quit"));
         app.press("q");
         assert!(app.is_quitting());
+    }
+
+    #[test]
+    fn idle_resize_screen_allows_exit() {
+        for key in ["q", "escape"] {
+            let app = TestApp::with_options(39, 15, options());
+            attach(&app, Screen::default(), true);
+            assert!(app.text().contains("Q Quit"));
+            app.press(key);
+            assert!(app.is_quitting());
+        }
     }
 
     #[test]

@@ -119,6 +119,6 @@ impl History {
                 );
             }
         }
-        f.footer("Enter Open   N New   S Settings   Q Quit");
+        f.footer("Enter Open  N New  S Settings  Q Quit");
     }
 }

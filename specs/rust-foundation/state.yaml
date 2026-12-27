@@ -519,4 +519,10 @@ history:
     status: verified
     scope: [malformed_output, saved_notes, partial_inspection, follow_up_scope]
     evidence: "verification.md#t69-recovery-and-follow-ups"
+  - phase: implementation_review
+    task: T69
+    date: 2026-12-27
+    status: verified
+    scope: [keyboard, check_progress, preflight]
+    evidence: "verification.md#t69-terminal-checks"
 updated: 2026-12-27

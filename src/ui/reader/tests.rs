@@ -140,7 +140,7 @@ fn unscored_case_layers_back_to_the_exact_test_scroll_without_private_sources() 
     let scrolled = press(Down);
     let file = press(Char('3'));
     assert!(
-        file.contains("Source 3") && file.contains("> Cancel"),
+        file.contains("Source 3") && file.contains("> Close"),
         "{file}"
     );
     assert_ne!(file, press(End));

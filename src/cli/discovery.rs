@@ -12,7 +12,8 @@ pub(super) fn settings(args: &[&str]) -> Result<Report> {
         db.set_authoring_model(choice)?;
     }
     let default = db.authoring_model()?;
-    let checked = (args == ["--check"]).then(discovery::connected);
+    let checked = (args == ["--check"])
+        .then(|| discovery::connected(&std::sync::atomic::AtomicBool::new(false)));
     let name = default.map_or("Choose a model", Choice::label);
     let mut text = format!("Default for new tests   {name}\n");
     for m in Choice::ALL {

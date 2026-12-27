@@ -289,8 +289,11 @@ remain historical. A successful simulation demonstrates the workflow only.
 ## Create tests from a skill
 
 On a new **Skill only** evaluation, choose a file, folder or pasted skill.
-Press **M** to choose your first default. Later, **M** changes just the next
-draft. Press **S** on Main or in setup to change the saved default. These
+Select **Create tests** to choose your first default. You can also reach
+the model row with the arrow keys and Enter, or press **M**. Once you have
+a default, **M** changes just the next draft. If an account check fails,
+that choice stays in place for a retry in the same setup.
+Press **S** on Main or in setup to change the saved default. These
 choices apply to new tests in the same private history. They leave previous
 drafts, active work, comparisons and scored runs intact. Use **P** to
 select an existing pack directly.
@@ -305,16 +308,18 @@ select an existing pack directly.
 
 Astra and Neon use [your existing CLI sign-ins](authoring-connection.md).
 Press **C** inside the picker to check Codex sign-in and whether Antigravity
-lists Neon. Keep credentials in those clients. The picker lets you save
-a preference before signing in. Both clients must pass their checks to
-use the combined mode.
+lists Neon. Press **Esc** to stop a slow check. Credentials stay with the
+clients. You can save a preference before signing in. Both clients must
+pass their checks to use the combined mode.
 The [Apple build](build.md#on-device-skill-review) works locally. A terminal
 build with no model support configured keeps the recorded first-run shortcut.
 
-Choosing a model never sends a skill. Select **Create tests**, inspect who
-receives the data and the maximum request count, then use Tab and Enter to
-approve included usage only. Esc cancels. In combined mode both providers can receive the skill
-and prior titles. Neon also receives the draft and private rubric to check it.
+Choosing a model never sends a skill. For external models, **Create tests**
+first checks for the required CLIs. Review the recipients and request limit
+before approving. Scroll to the end, then use Tab or Down and Enter to
+approve included usage only. **Cancel** is selected by default. Esc cancels.
+In combined mode both providers can receive the skill and prior titles.
+Neon also receives the draft and private rubric to check it.
 
 Three separate sessions are instructed to use no tools and read the
 same captured Markdown. They consider core work, boundaries and regressions.
