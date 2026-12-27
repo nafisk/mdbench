@@ -44,6 +44,8 @@ def fake_client():
                     "missing": "gemini-4-neon-high\tGemini Neon (High)",
                     "preview": neon + "-preview",
                     "notice": "Cannot find " + neon,
+                    "blocked": neon + "\n  status: unavailable",
+                    "deprecated": neon + "/deprecated",
                     "denied": neon + "   access denied",
                     "bad-label": neon + "\tGemini Neon (XHigh) disabled",
                     "diagnostic": "Error: model " + neon + " not found",
@@ -107,6 +109,11 @@ def fake_client():
         )
     with (home / "calls").open("a") as log:
         print(stage, model, Path.cwd(), file=log)
+    if fault == "bad-" + stage or (
+        fault == "second" and len((home / "calls").read_text().splitlines()) == 2
+    ):
+        sys.stdout.buffer.write(bytes([255, 254, 10]))
+        return
     if fault == "pause":
         time.sleep(25)
     if fault == "model":
@@ -252,6 +259,8 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
         "missing",
         "preview",
         "notice",
+        "blocked",
+        "deprecated",
         "locked",
         "denied",
         "bad-label",
@@ -317,6 +326,37 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
         else:
             assert all(m == (astra if name == "astra" else neon) for _, m in seen)
     assert len(call("discover", "list")["data"]["drafts"]) == 3
+    for failure, expected in [
+        ("bad-review", 1),
+        ("second", 2),
+        ("bad-draft", 4),
+        ("bad-audit", 5),
+    ]:
+        calls.write_text("")
+        fault.write_text(failure)
+        call(*args, "--approve", approval, status=4)
+        assert len(calls.read_text().splitlines()) == expected
+        if failure == "bad-review":
+            continue
+        latest = call("discover", "list")["data"]["drafts"][0]
+        view = call("discover", "show", latest)
+        assert view["data"]["partial"] and view["warnings"]
+        human = subprocess.check_output(
+            [binary, "discover", "show", latest],
+            cwd=base,
+            env=config,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+        assert b"Restore order" in human
+        if failure == "bad-draft":
+            assert b"Pending" in human
+        if failure == "bad-audit":
+            assert (
+                view["data"]["completed"] == 1
+                and view["data"]["tests"][0].get("audit") is None
+            )
+        assert len(calls.read_text().splitlines()) == expected
     call("settings", "--model", "neon", status=2, env=dict(config, CI="true"))
     print(
         "Synthetic clients verified account checks, private prompts, cancellation, errors and role routing."

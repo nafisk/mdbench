@@ -496,3 +496,76 @@ fn title_ties_keep_the_same_order_when_spacing_differs() {
         assert_eq!(rows[0].idea.title, "Now here");
     }
 }
+
+#[test]
+fn follow_up_excludes_only_completed_tests() {
+    let (_home, db) = fixture();
+    let skill = Snapshot::paste(b"Keep order".as_slice()).unwrap();
+    let stop = AtomicBool::new(false);
+    let interrupted = db.draft_tests(
+        &skill,
+        3,
+        None,
+        &stop,
+        |step| {
+            if step == REVIEW_LIMIT + 2 {
+                stop.store(true, Ordering::Release)
+            }
+        },
+        fake,
+    );
+    assert_eq!(interrupted.err().unwrap().code, "cancelled");
+    let id = db.discoveries().unwrap()[0];
+    let earlier = db.discovery(id).unwrap();
+    let next = db
+        .draft_tests(
+            &skill,
+            3,
+            Some(id),
+            &AtomicBool::new(false),
+            |_| {},
+            |policy, prompt, stage, flag| {
+                if stage == Stage::Review {
+                    assert!(prompt.contains("Previous titles\n[\"Ordering\"]"));
+                }
+                fake(policy, prompt, stage, flag)
+            },
+        )
+        .unwrap();
+    assert_eq!(next.completed(), 3);
+    assert!(next.ranked.iter().all(|r| r.idea.title != "Ordering"));
+    assert!(
+        next.ranked
+            .iter()
+            .any(|r| r.idea.title == earlier.selected()[1].idea.title)
+    );
+    assert_eq!(db.discovery(id).unwrap().completed(), 1);
+}
+
+#[test]
+fn an_oversized_review_uses_a_remaining_reviewer_slot() {
+    let (_home, db) = fixture();
+    let skill = Snapshot::paste(b"Keep order".as_slice()).unwrap();
+    let draft = db
+        .draft_tests(
+            &skill,
+            1,
+            None,
+            &AtomicBool::new(false),
+            |_| {},
+            |p, s, k, stop| {
+                if k == Stage::Review && s.contains(ROLES[1].1) {
+                    return Ok(serde_json::to_vec(&Review {
+                        ideas: vec![idea("Too many", 5, 5); 6],
+                    })
+                    .unwrap());
+                }
+                fake(p, s, k, stop)
+            },
+        )
+        .unwrap();
+    assert_eq!(draft.reviews.len(), 3);
+    assert!(!draft.reviews.contains_key(ROLES[1].0));
+    assert!(draft.reviews.contains_key("Gaps"));
+    assert_eq!(draft.completed(), 1);
+}

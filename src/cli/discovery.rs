@@ -47,9 +47,10 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
             return Ok(Report::complete(json!({}), json!({"drafts":ids}), text));
         }
         ["show", id] => {
-            return Ok(report(
-                history()?.discovery(id.parse().map_err(|_| usage())?)?,
-            ));
+            let draft = history()?.discovery(id.parse().map_err(|_| usage())?)?;
+            let mut view = report(draft);
+            view.status = crate::report::Status::Complete;
+            return Ok(view);
         }
         _ => {}
     }
@@ -130,6 +131,15 @@ fn report(d: Discovery) -> Report {
         d.requested
     );
     let mut warnings = Vec::new();
+    if d.ranked.is_empty() {
+        write!(text, "\nSaved reviews   {}", d.reviews.len()).unwrap();
+        for (role, ideas) in &d.reviews {
+            write!(text, "\n{}", inert(role)).unwrap();
+            for idea in ideas {
+                write!(text, "\n    {} · line {}", inert(&idea.title), idea.line).unwrap();
+            }
+        }
+    }
     for (i, row) in d.selected().iter().enumerate() {
         write!(
             text,
@@ -161,27 +171,33 @@ fn report(d: Discovery) -> Report {
             } else {
                 warnings.push(format!("Test {:02} has no independent review.", i + 1));
             }
-        } else if let Some(issue) = &row.issue {
-            writeln!(text, "   {}", inert(issue)).unwrap();
+        } else {
+            write!(
+                text,
+                "   {}",
+                inert(row.issue.as_deref().unwrap_or("Pending"))
+            )
+            .unwrap();
         }
     }
+    let short = d.completed() < d.requested;
+    let partial = short
+        || d.selected()
+            .iter()
+            .any(|r| r.test.is_some() && r.audit.is_none() && r.issue.is_some());
     let mut response = Report::complete(
         json!({"discovery":d.id}),
-        json!({"draft":d,"tests":d.selected(),"completed":d.completed(),"validated":false,"trials":0}),
+        json!({"draft":d,"tests":d.selected(),"completed":d.completed(),"partial":partial,"validated":false,"trials":0}),
         text,
     );
     response.warnings.extend(warnings);
-    if d.selected()
-        .iter()
-        .any(|r| r.test.is_some() && r.audit.is_none() && r.issue.is_some())
-    {
+    if partial {
         response.status = crate::report::Status::Partial;
     }
-    if d.completed() < d.requested {
-        response.status = crate::report::Status::Partial;
+    if short {
         response.warnings.push(
             "Fewer complete drafts than requested. Inspect overlaps and unfinished work.".into(),
-        )
+        );
     }
     response
 }

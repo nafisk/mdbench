@@ -1358,3 +1358,17 @@ same result. Existing drafts remain as they were when generated.
 - `cargo test --locked --offline --features tui,on-device --lib --bin mdbench --test discovery` passed 145 tests. The operator-only isolation check and terminal panic fixture are separate. Formatting and strict Clippy passed.
 - `python3 -B tests/model_selection.py target/debug/mdbench` and the pinned Codex authoring loopback passed. A separate fixture generated ten drafts from 23 synthetic requests and ten distinct follow-up drafts from 24. Both sets kept priority order, all twenty reviews and identical JSON on reopen.
 - `discover --skill Release.md --tests 1 --on-device --json` using an isolated sample produced a draft with a revision request. The CLI and terminal reopened it. The reviewer's reasoning about conflicting dates was questionable. A review remains advice. No cloud generation or scoring ran.
+
+## T69 Recovery and follow-ups
+
+Invalid client bytes now stop the session immediately. An oversized set
+of proposals uses the existing bounded gap-review path. Inspection of
+a partial draft succeeds, exposes saved review notes or pending rows
+and preserves the partial flag. A follow-up skips drafted tests only.
+
+`cargo test --locked --offline --no-default-features --lib discovery` passed
+19 tests, including interrupted authoring and an oversized review.
+`python3 -B tests/model_selection.py target/debug/mdbench` verified that
+malformed output during reviews, writing or audit stops further calls.
+Inspection did not launch a client. The combined build passed 147 tests,
+strict Clippy and the pinned Codex loopback rehearsal.
