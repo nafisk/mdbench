@@ -147,10 +147,12 @@ impl Screen {
                         Ok(Box::new(move |s| {
                             s.setup.saved = Some(choice);
                             s.setup.once = None;
-                            if purpose == Purpose::Start
-                                && s.setup.creates_skill_tests()
-                                && let Some(skill) = s.setup.snapshot.clone()
-                            {
+                            if purpose != Purpose::Start {
+                                return;
+                            }
+                            if choice == Choice::Recorded {
+                                s.open_review();
+                            } else if let Some(skill) = s.setup.snapshot.clone() {
                                 s.propose_discovery(skill, s.setup.config.count, choice);
                             }
                         }))

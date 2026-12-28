@@ -289,7 +289,8 @@ remain historical. A successful simulation demonstrates the workflow only.
 ## Create tests from a skill
 
 On a new **Skill only** evaluation, choose a file, folder or pasted skill.
-Select **Create tests** to choose your first default. You can also reach
+Select **Create tests** to choose your first default. If you choose
+**Recorded tests**, the test list opens immediately. You can also reach
 the model row with the arrow keys and Enter, or press **M**. Once you have
 a default, **M** changes just the next draft. If an account check fails,
 that choice stays in place for a retry in the same setup.
@@ -454,7 +455,15 @@ Extension takes a new total. Repair restores that slot’s recorded assignment. 
 
 Find saved draft IDs with `mdbench draft list`. After interruption inspect `mdbench request show KEY`. If the original coordinator is gone and slots remain claimed, preview `mdbench plan --reconcile-draft "$DRAFT"`. Approve the local receipt check with `mdbench run "$CHECK" --approve "$CHECK" --request inspect-1`. It cannot issue work. Then `mdbench plan --continue-draft "$DRAFT"` proposes only missing slots or pending checks.
 
-In the terminal, select the CLI maintenance pack, open its list and press **G** for recorded authoring. Use **E** to edit a test and **P** to propose or review checks. **V** validates pending tests. **R** opens the evaluation review once all rows are ready. **Ctrl+C** during a stage saves progress. Open the draft on Main and press **K** to continue, or **Z** to check an interrupted worker. **?** shows the remaining actions.
+In the terminal, select the CLI maintenance pack, open its list and press
+**G** for recorded authoring. Use **E** to edit a test and **P** to propose
+or review checks. **V** validates pending tests. **R** opens the evaluation
+review once all rows are ready.
+
+**Ctrl+C** during a stage saves progress. When a draft is your only saved
+work, reopening mdBench without a skill path selects it on Main. Press
+**Enter** to open it, then **K** to continue or **Z** to check an interrupted
+worker. **?** shows the remaining actions.
 
 ## Export a saved result
 

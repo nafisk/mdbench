@@ -143,6 +143,23 @@ impl Screen {
         self.version.as_mut().unwrap_or(&mut self.setup)
     }
 
+    fn open_review(&mut self) {
+        let mut setup = std::mem::take(self.chooser());
+        self.defer(move || {
+            let review = draft::Review::open(&setup);
+            if review.is_ok() {
+                setup.once = None;
+            }
+            Ok(Box::new(move |s| {
+                *s.chooser() = setup;
+                match review {
+                    Ok(r) => s.review = Some(r),
+                    Err(e) => s.error(e),
+                }
+            }))
+        });
+    }
+
     fn version(&mut self) {
         let Some(Reader {
             card: Card::Run(view, _),
@@ -308,20 +325,7 @@ impl Screen {
                     self.propose_discovery(skill, count, choice);
                     return;
                 }
-                let mut setup = std::mem::take(picker);
-                self.defer(move || {
-                    let review = draft::Review::open(&setup);
-                    if review.is_ok() {
-                        setup.once = None;
-                    }
-                    Ok(Box::new(move |s| {
-                        *s.chooser() = setup;
-                        match review {
-                            Ok(r) => s.review = Some(r),
-                            Err(e) => s.error(e),
-                        }
-                    }))
-                });
+                self.open_review();
             }
             return;
         }
