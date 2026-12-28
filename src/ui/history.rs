@@ -36,13 +36,15 @@ impl History {
                         format!("Draft {}   {checked}/{count} ready", &short[..6]),
                     )
                 })
-                .collect();
+                .collect::<Vec<_>>();
             Ok((rows, drafts, db.discoveries()?, db.authoring_model()?))
         }) {
             Ok((rows, drafts, discoveries, model)) => Self {
                 model,
+                selected: usize::from(
+                    !rows.is_empty() || !drafts.is_empty() || !discoveries.is_empty(),
+                ),
                 drafts,
-                selected: usize::from(!rows.is_empty() || !discoveries.is_empty()),
                 discoveries,
                 rows,
                 error: false,
@@ -115,7 +117,7 @@ impl History {
             if (start..start + f.height - 6).contains(&i) {
                 f.choice(
                     self.selected == i + 1,
-                    &format!("Skill tests {}   Unverified", &id.to_string()[..6]),
+                    &format!("Skill tests {}", &id.to_string()[..6]),
                 );
             }
         }

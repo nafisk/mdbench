@@ -248,6 +248,21 @@ def first_enter(fd, proc, root, env):
     assert not (root / "calls").read_text()
 
 
+def first_recorded(fd, proc, root, env):
+    install(root)
+    for key, marker in [
+        (b"\r", b"Choose a model"),
+        (b"\x1b[A", b">  Recorded tests"),
+        (b"\r", b"Simulation"),
+        (b"\x1b", b"M  Recorded tests"),
+    ]:
+        os.write(fd, key)
+        receive(fd, proc, marker)
+    assert call("settings", env=env)["data"]["default"] == "recorded"
+    assert not (root / "checks").read_text()
+    assert not (root / "calls").read_text()
+
+
 def keyboard(fd, proc, root, env):
     install(root)
     for key, marker in [
@@ -513,7 +528,7 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
     print(
         "Synthetic clients verified account checks, private prompts, cancellation, errors and role routing."
     )
-    for workflow in [keyboard, preflight, first_enter]:
+    for workflow in [keyboard, preflight, first_enter, first_recorded]:
         exercise([binary, skill], b"q", b"Choose model", workflow=workflow)
     print(
         "First choice, account check, one-time override, cancellation and Settings verified."

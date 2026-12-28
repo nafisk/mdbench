@@ -163,7 +163,7 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
 
 fn report(d: Discovery) -> Report {
     let mut text = format!(
-        "Unverified skill draft {} · {} · {} of {} tests · no evaluation",
+        "Original skill draft {} · {} · {} of {} tests",
         d.id,
         inert(&d.model),
         d.completed(),

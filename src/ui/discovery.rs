@@ -280,7 +280,7 @@ impl Screen {
                         } else {
                             let roles = r.reviewers.iter().cloned().collect::<Vec<_>>().join(", ");
                             format!(
-                                "From line {} · {roles}\n{}\n\n{}\n\n{}\n\nPriority {}\nImpact {} × 5 + frequency {} + 2 per additional reviewer.\n\nUnverified draft. No evaluation has started.",
+                                "From line {} · {roles}\n{}\n\n{}\n\n{}\n\nPriority {}\nImpact {} × 5 + frequency {} + 2 per additional reviewer.",
                                 idea.line,
                                 idea.quote,
                                 idea.failure,

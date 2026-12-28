@@ -9,6 +9,13 @@ binary = Path("target/debug/mdbench").resolve()
 frame = b"\x1b[?2026h"
 
 
+def reopen(master, process, root, env):
+    os.write(master, b"\r")
+    receive(master, process, b"K Continue")
+    os.write(master, b"\x1b")
+    receive(master, process, b">  Draft ")
+
+
 def author(master, process, root, env):
     def press(key, until=frame):
         os.write(master, key)
@@ -35,6 +42,7 @@ def author(master, process, root, env):
     assert query("SELECT count(*) FROM runs") == 0
     assert 0 < query("SELECT count(*) FROM author_slots WHERE item IS NULL") < 10
     press(b"\x1b", b"New evaluation")
+    exercise([binary], b"q", b">  Draft ", history=env["MDBENCH_HOME"], workflow=reopen)
     press(b"\r", b"K Continue")
     press(b"k", b"Continue draft?")
     approve(b"Continue", b"V Validate")

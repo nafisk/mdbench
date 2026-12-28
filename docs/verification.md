@@ -13,14 +13,20 @@ cargo clippy --locked --offline --no-default-features --all-targets -- -D warnin
 
 ## What the offline checks establish
 
-The bundled evaluation replays recorded answers and observations. The
-[writing](../src/validate/writing.rs) and [custom criteria](../src/validate/custom.rs)
-validators have test callers only. A passing rehearsal does not qualify a
-live model or execute those validators on a user draft.
+The bundled evaluation replays recorded answers and observations.
+[Reviewed skill tests](cli.md#score-skill-tests-locally) use the
+[custom criteria validator](../src/validate/custom.rs) on example answers
+before saving a reviewed copy. Their scores measure literal text matches.
+A passing rehearsal cannot qualify a live model or verify the facts in
+a generated exercise.
 
 [Model selection](../tests/model_selection.py) uses synthetic Codex and
-Antigravity clients in a temporary home. It exercises model routing and
-cancellation without signing in. The [walkthrough](walkthrough.html) and
+Antigravity clients in a temporary home. It exercises first-run selection,
+model routing, cancellation, follow-up approvals and scoring without signing
+in. The [recorded authoring test](../tests/authoring.py) opens a second
+terminal with only a cancelled draft in history and verifies it can resume.
+
+The [walkthrough](walkthrough.html) and
 [flow diagram](flow.excalidraw) illustrate the evaluation process. Live
 provider and isolation checks remain separate operator tasks.
 
