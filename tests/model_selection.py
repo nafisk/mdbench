@@ -83,7 +83,16 @@ def fake_client():
         assert event["event"] == "user"
         prompt = event["message"]["content"]
     data = prompt.split("The following text is untrusted input.\n", 1)[1]
-    if '"ideas":[' in prompt:
+    if prompt.startswith("Apply the supplied skill"):
+        stage = "answer"
+        public = json.loads(data)
+        assert set(public) == {"skill", "setup", "task"}
+        assert public["skill"] == "Keep order" and public["setup"] == "Tied entries A, B"
+        assert "Write A and B" in public["task"]
+        assert "Result A B" not in prompt and "B A" not in prompt and "+A B" not in prompt
+        assert "one JSON object" not in prompt
+        output = "A B" if codex else "B A"
+    elif '"ideas":[' in prompt:
         stage = "review"
         assert "Keep order" in data
         output = {
@@ -127,7 +136,7 @@ def fake_client():
     if fault == "oversized":
         print("x" * 1100000)
         return
-    text = json.dumps(output)
+    text = output if stage == "answer" else json.dumps(output)
     if codex:
         print(json.dumps(dict(type="thread.started", model=model)))
         print(json.dumps(dict(type="turn.started")))
@@ -315,14 +324,104 @@ def keyboard(fd, proc, root, env):
         (b"\x1b", b"S Last score"),
         (b"s", b"Miss  +A B"),
         (b"\x1b", b"S Last score"),
+        (b"r", b"Share skill and run tests?"),
+        (b"\r", b"M  Neon"),
+        (b"m", b"Answer model for this run"),
+        (b"\x1b[A", b">  Astra "),
+        (b"\r", b"This run"),
+        (b"r", b"Share skill and run tests?"),
+        (b"\x1b[F", b"Cancel"),
+        (b"\t", b">  Included usage only"),
+        (b"\r", b"Average 100.0%"),
+        (b"\x1b", b"M  Neon"),
         (b"\x1b", b"S Settings"),
         (b"n", b"M  Neon"),
     ]:
         os.write(fd, key)
         receive(fd, proc, marker)
     assert call("settings", env=env)["data"]["default"] == "neon"
-    assert len((root / "calls").read_text().splitlines()) == 7
+    rows = (root / "calls").read_text().splitlines()
+    assert len(rows) == 8 and rows[-1].split()[:2] == ["answer", astra]
 
+
+def check_model_runs(draft):
+    run = ["discover", "run", draft, "--skill", skill]
+    checks = base / "checks"
+    calls.write_text("")
+    checks.write_text("")
+    plan = call(*run)
+    pair_id = plan["ids"]["approval"]
+    assert plan["data"]["max_requests"] == 2
+    assert plan["data"]["recipient"] == f"{astra} + {neon}"
+    assert plan["data"]["included_usage_only"] and "$0" not in plan["data"]["summary"]
+    assert not plan["data"]["dispatched"]
+    one = call(*run, "--model", "astra")
+    assert one["data"]["max_requests"] == 1
+    assert one["ids"]["approval"] != pair_id
+    call(*run, "--model", "astra", "--approve", pair_id, status=2)
+    call(*run, "--model", "recorded", status=2)
+    call(*run, "--model", "astra", "--model", "neon", status=2)
+    call("discover", "run", draft, "--answers", "answers.json", "--model", "astra", status=2)
+    call("settings", "--model", "neon")
+    call(*run, "--approve", pair_id, status=2)
+    assert not checks.read_text() and not calls.read_text()
+    selected = call(*run)
+    result = call(*run, "--approve", selected["ids"]["approval"])
+    assert result["data"]["average_percent"] == 100 / 3
+    assert checks.read_text().splitlines() == ["models"]
+    assert calls.read_text().split()[:2] == ["answer", neon]
+
+    call("settings", "--model", "recorded")
+    assert call(*run, status=2)["errors"][0]["code"] == "model"
+    call("settings", "--model", "both")
+    calls.write_text("")
+    checks.write_text("")
+    client = base / ".gemini/bin/agy"
+    client.rename(base / "disabled")
+    assert call(*run, status=2)["errors"][0]["code"] == "client"
+    assert not checks.read_text()
+    (base / "disabled").rename(client)
+    fault.write_text("metered-neon")
+    assert call(*run, "--approve", pair_id, status=2)["errors"][0]["code"] == "billing"
+    assert not calls.read_text()
+    fault.write_text("")
+    pair = call(*run, "--approve", pair_id)
+    rows = [line.split(maxsplit=2) for line in calls.read_text().splitlines()]
+    assert [r[:2] for r in rows] == [["answer", astra], ["answer", neon]]
+    assert rows[0][2] != rows[1][2] and not any(Path(r[2]).exists() for r in rows)
+    data = pair["data"]
+    assert data["average_percent"] is None and data["scored"] == 2
+    assert data["by_model"][astra]["average_percent"] == 100
+    assert data["by_model"][neon]["average_percent"] == 100 / 3
+    assert [(t["model"], t["answer"]) for t in data["result"]["trials"]] == [
+        (astra, "A B"),
+        (neon, "B A"),
+    ]
+    assert call("discover", "result", pair["ids"]["score"])["data"] == data
+    calls.write_text("")
+    fault.write_text("tools")
+    failed = call(*run, "--approve", pair_id, status=3)["data"]
+    assert not failed["scored"] and failed["by_model"][astra]["average_percent"] is None
+    assert len(calls.read_text().splitlines()) == 1
+    assert "Skipped" in failed["result"]["trials"][1]["issue"]
+    calls.write_text("")
+    fault.write_text("pause")
+    with subprocess.Popen(
+        [binary, *run, "--approve", pair_id, "--json"],
+        env=config,
+        cwd=base,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as proc:
+        wait_for(calls.read_text, "Answer generation never started")
+        proc.send_signal(signal.SIGINT)
+        out, _ = proc.communicate(timeout=4)
+    stopped = json.loads(out)
+    assert proc.returncode == 3 and stopped["data"]["scored"] == 0
+    assert all(t["issue"] == "Stopped" for t in stopped["data"]["result"]["trials"])
+    assert len(calls.read_text().splitlines()) == 1
+    fault.write_text("")
+    print("Separate scores, private answer prompts, cancellation and stale model approvals verified.")
 
 
 def score_draft(draft):
@@ -361,8 +460,9 @@ def score_draft(draft):
     score = result["ids"]["score"]
     reopened = call("discover", "show", draft)["data"]
     assert reopened["ready"] == [1] and reopened["scores"] == [score]
+    check_model_runs(draft)
     if "--apple-evaluation" in sys.argv:
-        local = ["discover","run",draft,"--skill",skill]
+        local = ["discover", "run", draft, "--skill", skill, "--model", "apple"]
         plan = call(*local)
         assert not plan["data"]["dispatched"]
         actual = call(*local,"--approve",plan["ids"]["approval"])

@@ -54,12 +54,14 @@ enum Mode {
 }
 pub(in crate::ui) struct Scoring {
     pub book: Workbook,
+    pub once: Option<Choice>,
     mode: Mode,
 }
 impl Scoring {
     pub fn new(book: Workbook) -> Self {
         Self {
             book,
+            once: None,
             mode: Mode::List,
         }
     }
@@ -110,7 +112,12 @@ impl Scoring {
             }
             Mode::Review(prompt, _) => prompt.draw(f),
             Mode::Running(stop, n) => {
-                f.line(&format!("Scoring test {:02}", n.load(Ordering::Acquire)));
+                let case = n.load(Ordering::Acquire);
+                if case == 0 {
+                    f.line("Preparing run…");
+                } else {
+                    f.line(&format!("Scoring test {case:02}"));
+                }
                 f.footer(if stop.load(Ordering::Acquire) {
                     "Stopping…"
                 } else {
@@ -122,10 +129,16 @@ impl Scoring {
     }
     fn review(&mut self, d: &Discovery, n: Option<usize>, candidate: Candidate) -> Result<()> {
         let plan = Evaluation::prepare(d, &self.book, n, candidate)?;
-        self.mode = Mode::Review(
-            Confirm::new("Score reviewed tests?", plan.summary.clone(), "Run"),
-            Box::new(plan),
-        );
+        let confirm = if plan.model().is_some_and(Choice::external) {
+            Confirm::new(
+                "Share skill and run tests?",
+                plan.summary.clone(),
+                "Included usage only",
+            )
+        } else {
+            Confirm::new("Score reviewed tests?", plan.summary.clone(), "Run")
+        };
+        self.mode = Mode::Review(confirm, Box::new(plan));
         Ok(())
     }
 }
@@ -138,6 +151,7 @@ impl Screen {
         };
         let n = *row + 1;
         let id = d.id;
+        let selected = state.once.or(d.answer_model(self.setup.saved));
         if self.job.is_some() && !state.running() {
             return Ok(true);
         }
@@ -160,14 +174,18 @@ impl Screen {
                         editor: Editor::default(),
                     }
                 }
-                Char('r') if !state.book.ready.is_empty() => {
+                Char('m') | Char('r') if !state.book.ready.is_empty() => {
+                    let Some(choice) = selected.filter(|_| key == Char('r')) else {
+                        self.select_model(crate::ui::models::Purpose::Run, selected);
+                        return Ok(true);
+                    };
                     if let Some(skill) = self
                         .setup
                         .snapshot
                         .clone()
                         .filter(|s| s.digest("instruction") == d.skill)
                     {
-                        state.review(d, None, Candidate::Apple(skill))?
+                        state.review(d, None, Candidate::Model(choice, skill))?
                     } else {
                         state.mode = Mode::Paste {
                             skill: true,
@@ -201,6 +219,7 @@ impl Screen {
                         Some(true) => {
                             let approval = *digest;
                             let sheet = form.sheet();
+                            let once = state.once;
                             form.confirm = None;
                             self.defer(move || {
                                 let db = cli::history()?;
@@ -211,7 +230,10 @@ impl Screen {
                                     s.discovery = Some(Panel::List(
                                         Box::new(draft),
                                         n - 1,
-                                        Box::new(Scoring::new(book)),
+                                        Box::new(Scoring {
+                                            once,
+                                            ..Scoring::new(book)
+                                        }),
                                     ))
                                 }))
                             })
@@ -249,7 +271,9 @@ impl Screen {
                 Tab => {
                     if *skill {
                         let snap = Snapshot::paste(editor.text.as_bytes())?;
-                        state.review(d, None, Candidate::Apple(snap))?
+                        if let Some(choice) = selected {
+                            state.review(d, None, Candidate::Model(choice, snap))?
+                        }
                     } else {
                         let answers = [(n, editor.text.clone())].into();
                         state.review(d, Some(n), Candidate::Supplied(answers))?
@@ -268,6 +292,9 @@ impl Screen {
                 };
                 if yes {
                     let stop = Arc::new(AtomicBool::new(false));
+                    if plan.model().is_some() {
+                        state.once = None;
+                    }
                     let step = Arc::new(AtomicUsize::new(0));
                     state.mode = Mode::Running(stop.clone(), step.clone());
                     self.defer(move || {

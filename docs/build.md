@@ -48,9 +48,9 @@ Run `target/debug/mdbench` in a terminal. Use `NO_COLOR=1` for monochrome. Scrip
 
 ## Create tests with a signed-in CLI
 
-The default build supports Astra and Neon through [existing Codex and
-Antigravity sign-ins](authoring-connection.md). Enable `tui` for the model
-picker. Only the optional Apple adapter needs `on-device`.
+The default build supports drafting and answering with Astra and Neon
+through [existing Codex and Antigravity sign-ins](authoring-connection.md).
+Enable `tui` for the model picker. Only the optional Apple adapter needs `on-device`.
 
 ## On-device skill review
 

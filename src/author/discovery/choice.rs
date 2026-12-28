@@ -13,6 +13,7 @@ pub enum Choice {
 }
 
 impl Choice {
+    pub const RUNNERS: [Self; 4] = [Self::Both, Self::Astra, Self::Neon, Self::Apple];
     pub const ALL: [Self; 5] = [
         Self::Both,
         Self::Astra,
@@ -72,9 +73,9 @@ impl Choice {
     }
     pub fn details(self) -> &'static str {
         match self {
-            Self::Astra => "Astra writes and reviews in fresh sessions.",
-            Self::Neon => "Neon writes and reviews in fresh sessions.",
-            Self::Both => "Both review the skill. Astra writes. Neon checks.",
+            Self::Astra => "Codex runs Astra in fresh sessions.",
+            Self::Neon => "Antigravity runs Neon in fresh sessions.",
+            Self::Both => "Astra drafts. Neon reviews. Both answer separately.",
             Self::Apple if ENABLED => "Local sessions on this Mac.",
             Self::Apple => "Requires the Apple on-device build.",
             Self::Recorded => "Practice with saved cases. No model calls.",
@@ -109,6 +110,14 @@ impl Choice {
             .map(|m| m.identity())
             .collect::<Vec<_>>()
             .join(" + ")
+    }
+}
+
+impl Discovery {
+    pub fn answer_model(&self, saved: Option<Choice>) -> Option<Choice> {
+        saved
+            .or_else(|| Choice::ALL.into_iter().find(|m| m.identity() == self.model))
+            .filter(|m| *m != Choice::Recorded)
     }
 }
 
