@@ -107,9 +107,11 @@ def fake_client():
         output = dict(
             setup="Tied entries A, B",
             task="Order the entries",
-            expected="Keep A then B",
-            checks=["A first", "B second", "No omissions"],
-            counterexample="Swapping A and B breaks a tie.",
+            expected="A B",
+            alternative="Active A B",
+            checks=["+A B", "+B", "-C"],
+            counterexample="B A",
+            second_mistake="A C",
         )
     with (home / "calls").open("a") as log:
         print(stage, model, Path.cwd(), file=log)
@@ -311,6 +313,12 @@ def keyboard(fd, proc, root, env):
 def score_draft(draft):
     edit = ["discover", "edit", draft, "--case", "1"]
     sheet = call(*edit)["data"]["sheet"]
+    assert sheet["accepted"] == ["A B", "Active A B"]
+    assert sheet["rejected"] == ["B A", "A C"]
+    path = base / "review.json"
+    path.write_text(json.dumps(sheet))
+    save = [*edit, "--file", path.name]
+    assert call(*save, status=2)["errors"][0]["code"] == "revision"
     run = ["discover", "run", draft, "--answers", "answers.json"]
     answers = base / "answers.json"
     answers.write_text('{"1":"A B"}')
@@ -318,8 +326,6 @@ def score_draft(draft):
     sheet.update(task="Write A and B in the input order separated by one space. An optional result label is allowed.",
                  checks=["+A", "+A B", "-B A"],
                  accepted=["A B", "Result A B"], rejected=["B A", "B"])
-    path = base / "review.json"
-    save = [*edit, "--file", path.name]
     path.write_text(json.dumps(dict(sheet, rejected=["B A","B A again"])))
     call(*save, status=2)
     path.write_text(json.dumps(sheet))
@@ -338,6 +344,8 @@ def score_draft(draft):
     assert result["data"]["average_percent"] == 100
     assert result["data"]["result"]["trials"][0]["findings"] == [True]*3
     score = result["ids"]["score"]
+    reopened = call("discover", "show", draft)["data"]
+    assert reopened["ready"] == [1] and reopened["scores"] == [score]
     if "--apple-evaluation" in sys.argv:
         local = ["discover","run",draft,"--skill",skill]
         plan = call(*local)

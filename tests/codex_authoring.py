@@ -43,9 +43,11 @@ class Response(loop.Mock):
             reply = dict(
                 setup="A followed by B",
                 task="Keep the order",
-                expected="A then B",
-                checks=["Includes A", "Includes B", "A first"],
-                counterexample="B first.",
+                expected="A B",
+                alternative="Items A B",
+                checks=["+A B", "+B", "-C"],
+                counterexample="B A",
+                second_mistake="A C",
             )
         else:
             reply = dict(needs_revision=False, reason="Both inputs present")

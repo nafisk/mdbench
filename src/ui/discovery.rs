@@ -109,10 +109,11 @@ impl Panel {
                     let mark = if index == *row { ">" } else { " " };
                     let label = if ready.contains_key(&(index + 1)) {
                         "Ready".into()
-                    } else if r.test.is_some() {
+                    } else if let Some(test) = &r.test {
                         let note = match &r.audit {
                             Some(a) if a.needs_revision => "Edit · ",
                             None => "Unchecked · ",
+                            _ if test.control_issue().is_some() => "Edit · ",
                             _ => "",
                         };
                         format!("{note}P {}", r.priority)
@@ -263,7 +264,7 @@ impl Screen {
                         let body = if key == Enter
                             && let Some(t) = &r.test
                         {
-                            format!(
+                            let mut detail = format!(
                                 "{}\n\n{}\n\nSkill rule · line {}\n{}\n\nExpected\n{}\n\nChecks\n• {}\n\nCounterexample\n{}",
                                 t.task,
                                 t.setup,
@@ -272,7 +273,17 @@ impl Screen {
                                 t.expected,
                                 t.checks.join("\n• "),
                                 t.counterexample
-                            )
+                            );
+                            if !t.alternative.is_empty() || !t.second_mistake.is_empty() {
+                                detail.push_str(&format!(
+                                    "\n\nOther valid answer\n{}\n\nOther mistake\n{}",
+                                    t.alternative, t.second_mistake
+                                ));
+                            }
+                            if let Some(issue) = t.control_issue() {
+                                detail = format!("Checks need work\n{issue}\n\n{detail}");
+                            }
+                            detail
                         } else {
                             let roles = r.reviewers.iter().cloned().collect::<Vec<_>>().join(", ");
                             format!(

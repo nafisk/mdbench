@@ -28,8 +28,8 @@ impl Sheet {
             setup: t.setup.clone(),
             task: t.task.clone(),
             checks: t.checks.clone(),
-            accepted: [t.expected.clone(), String::new()],
-            rejected: [t.counterexample.clone(), String::new()],
+            accepted: [t.expected.clone(), t.alternative.clone()],
+            rejected: [t.counterexample.clone(), t.second_mistake.clone()],
         }
     }
 
@@ -139,6 +139,12 @@ impl Sheet {
     }
 }
 
+impl Test {
+    pub fn control_issue(&self) -> Option<String> {
+        Sheet::from_test(self).validate().err().map(|e| e.message)
+    }
+}
+
 fn source(d: &Discovery, n: usize) -> Result<Digest> {
     let row = d
         .selected()
@@ -177,6 +183,18 @@ impl Workbook {
             source: source(d, n)?,
             sheet: sheet.clone(),
         };
+        let row = &d.selected()[n - 1];
+        if row.audit.as_ref().is_some_and(|audit| audit.needs_revision)
+            && row
+                .test
+                .as_ref()
+                .is_some_and(|t| &Sheet::from_test(t) == sheet)
+        {
+            return Err(Problem::invalid(
+                "revision",
+                "Address the independent review in the test or controls before saving.",
+            ));
+        }
         Ok(store::digest(&(POLICY, &new, self.ready.get(&n)))?)
     }
 }

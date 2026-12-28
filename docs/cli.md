@@ -339,10 +339,10 @@ still slip through. Inspect the reasoning with
 performance score.
 
 Fresh sessions turn the highest priorities into private drafts. Each has a
-setup, assignment, expected result, three suggested checks and a plausible
-counterexample. **Unverified** means a person still needs to check whether
-the inputs support the answer. A note flags numerical values used in a check
-or expected result that do not appear in the task or setup. They might be
+setup, assignment, two proposed correct outputs, two contrasting mistakes
+and three proposed literal checks. **Unverified** means a person still needs to check whether
+the inputs support the answer. A note flags numerical values used in a required check
+or proposed correct output that do not appear in the task or setup. They might be
 derived values or invented facts. These drafts stay unverified. [Prepare a reviewed copy](#score-skill-tests-locally) to score text answers. The original suggestions and past scores never change.
 
 Each completed draft is saved first. A fresh session receives only that
@@ -408,8 +408,10 @@ An interrupted set can contain just the saved reviewer notes. Restricted
 CI cannot dispatch.
 
 Edit [review instructions](../policies/skill-review.md),
-[drafting instructions](../policies/test-drafting.md),
-[independent review instructions](../policies/test-review.md) or
+[external drafting instructions](../policies/test-drafting.md),
+[Apple drafting instructions](../policies/local-drafting.md),
+[external review instructions](../policies/test-review.md),
+[Apple review instructions](../policies/local-review.md) or
 [follow-up instructions](../policies/next-review.md) and rebuild to revise
 the prompts. These files are separate from the skill being measured.
 
@@ -553,12 +555,21 @@ prevent comparison. The report cannot launch a run.
 
 ### Score skill tests locally
 
-Open **Skill tests** on Main. Press **E** on a completed draft to prepare a
-reviewed copy. Use Tab and Shift+Tab to move through the fields. Correct the
-setup and task using the original review. Enter three case-sensitive checks
-and four actual example outputs. **F5** validates the examples. Read the
-summary and explicitly save the copy. The original stays available with
-`discover show`.
+On Main, open **Skill tests** and press **E** on a completed draft. Tab and
+Shift+Tab move between fields. Review the setup, task, checks and four example
+outputs. Older drafts may have two blank fields. Correct any errors the
+independent review identified. When it requests a change, you must edit the
+proposal before approving it. Press **F5** to validate, read the summary and
+save a reviewed copy. The original stays available with `discover show`.
+
+Apple exercises use three source records and two decisions. The two correct
+reports differ in row order. Each bad report changes one decision. The
+local reviewer sees the source records and proposed result without the
+deliberate mistakes. The app tests the checks against all four outputs.
+Verify the calculations and units yourself before approving them.
+If the local writer fails, it can retry once within the original request
+limit. A refusal never triggers a retry. A failed optional gap review leaves
+the three successful initial reviews available for drafting.
 
 Use `+text` to require a literal substring or `-text` to forbid one. At least
 one check must require text. Both good answers must satisfy all three.
