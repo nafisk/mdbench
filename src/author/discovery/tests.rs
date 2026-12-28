@@ -571,6 +571,20 @@ fn follow_up_excludes_only_completed_tests() {
             .any(|r| r.idea.title == earlier.selected()[1].idea.title)
     );
     assert_eq!(db.discovery(id).unwrap().completed(), 1);
+
+    let approved = Plan::new(&skill, 3, Some(&earlier), Choice::Both).unwrap();
+    let mut changed = earlier;
+    changed.ranked[1].test = changed.ranked[0].test.take();
+    db.save_discovery(&changed).unwrap();
+    let result = db.produce(
+        &skill,
+        approved,
+        &AtomicBool::new(false),
+        |_| panic!("stale plan started"),
+        |_, _| panic!("stale plan checked accounts"),
+        |_, _, _, _, _| panic!("stale plan sent a request"),
+    );
+    assert_eq!(result.err().unwrap().code, "approval");
 }
 
 #[test]

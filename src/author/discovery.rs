@@ -453,12 +453,6 @@ impl Store {
                 "Use a trusted local session.",
             ));
         }
-        if Plan::new(skill, plan.count, plan.previous, plan.choice)?.id != plan.id {
-            return Err(Problem::invalid(
-                "approval",
-                "The authoring request changed. Review it again.",
-            ));
-        }
         self.produce(
             skill,
             plan,
@@ -481,7 +475,12 @@ impl Store {
     ) -> Result<Discovery> {
         self.produce(
             skill,
-            Plan::new(skill, count, previous, Choice::Apple)?,
+            Plan::new(
+                skill,
+                count,
+                previous.map(|id| self.discovery(id)).transpose()?.as_ref(),
+                Choice::Apple,
+            )?,
             stop,
             progress,
             |_, _| Ok(()),
@@ -508,13 +507,11 @@ impl Store {
             return Err(store::Error::ReadOnly.into());
         }
         let earlier = previous.map(|id| self.discovery(id)).transpose()?;
-        if earlier
-            .as_ref()
-            .is_some_and(|d| d.skill != skill.digest("instruction"))
-        {
+        // Use the same snapshot for approval and for the titles sent to reviewers.
+        if Plan::new(skill, count, earlier.as_ref(), choice)?.id != plan.id {
             return Err(Problem::invalid(
-                "skill",
-                "A follow-up needs the exact skill used by the earlier draft.",
+                "approval",
+                "The authoring request changed. Review it again.",
             ));
         }
         preflight(choice, stop)?;

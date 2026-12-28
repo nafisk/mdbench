@@ -362,8 +362,10 @@ List installations or save a default with `settings`. Use `settings --check`
 to ask the clients about account or model availability. Use `--model` to
 override it once. The preview does not send prompts. Review the returned
 model, input and scope before reissuing the command with `--approve` and the
-full `ids.approval`. Changes to the skill, prior ID, count, instructions or
-model invalidate approval. Approve only when extra billing is disabled
+full `ids.approval`. Missing clients, an unavailable Apple build and restricted
+CI sessions get a preview and warning without an approval ID. Changes to the
+skill, prior ID, completed proposals, count, instructions or model invalidate
+approval. Approve only when extra billing is disabled
 and your plan covers the work. This operation cannot authorize a scored run.
 With no saved preference, the CLI previews the combined model choice.
 
@@ -388,7 +390,8 @@ mdbench discover show "$ID" --json
 mdbench discover --skill SKILL.md --after "$ID" --on-device --json
 ```
 
-Use `ids.discovery` as `ID`. A follow-up reads the same skill and takes
+Use `ids.discovery` as `ID`. The preview rejects a missing draft or a changed
+skill before any account checks. A follow-up reads the same skill and takes
 only the titles of previously drafted tests into account. Pending and failed
 proposals remain eligible. A follow-up creates a separate draft and keeps the
 original intact. A changed skill needs a fresh discovery. Use **V** on an
