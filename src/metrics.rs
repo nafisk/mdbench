@@ -217,28 +217,11 @@ mod tests {
                 coverage: None,
             },
         ];
-        let policy = Policy::Native(records.iter().map(|x| x.measure.clone()).collect());
-        let Policy::Native(defs) = policy else {
-            unreachable!()
-        };
-        let observations = records
-            .iter()
-            .map(|x| (x.observation.clone(), x.sample_count, x.coverage));
-        let restored: Vec<_> = defs
-            .into_iter()
-            .zip(observations)
-            .map(
-                |(measure, (observation, sample_count, coverage))| Measurement {
-                    measure,
-                    observation,
-                    sample_count,
-                    coverage,
-                },
-            )
-            .collect();
+        let bytes = serde_json::to_vec(&records).unwrap();
+        let restored: Vec<Measurement> = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(restored, records);
         assert_eq!(restored[1].sample_count, Some(40));
-        assert_eq!(restored[1].coverage.unwrap().planned(), 3);
+        assert_eq!(restored[1].coverage, Coverage::new(2, 3));
         assert_eq!(
             restored[1].observation,
             Observation::Value(Fraction::new(8, 10).unwrap())
@@ -265,7 +248,7 @@ mod tests {
     fn values_have_no_implicit_preference() {
         let change = Fraction::new(9, 100)
             .unwrap()
-            .compare_value(Fraction::new(12, 100).unwrap());
+            .compare_value(Fraction::new(1, 10).unwrap());
         assert_eq!(change, Less);
         assert_eq!(Direction::Lower.preference(change), Some(Greater));
         assert_eq!(Direction::Higher.preference(change), Some(Less));

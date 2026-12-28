@@ -205,6 +205,11 @@ fn all_recordings_have_declared_assertions_and_pinned_inputs() {
         assert_eq!(values.answer, Digest::bytes(body.as_bytes()));
         let grade = assess(&pack, &case.id, &values).unwrap();
         assert!(grade.simulated && grade.score <= 10);
+        if case.id == "conflicting-rows" {
+            let order = grade.checks.iter().find(|c| c.check == "order").unwrap();
+            assert_eq!((order.matched, order.examined, order.points), (2, 3, 0));
+            assert_eq!(grade.score, 4);
+        }
         for path in &case.private {
             assert_ne!(pack.review_asset(path), Some(body.as_str()));
         }

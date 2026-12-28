@@ -66,6 +66,29 @@ impl Store {
         read(&body).map(Some)
     }
 
+    pub(crate) fn imported_set(
+        &self,
+        id: ActivityId,
+        set: Option<Digest>,
+    ) -> Result<Option<Inspection>> {
+        let saved = self.imported(id)?;
+        if saved.is_some() && set.is_some() {
+            return Err(Problem::invalid(
+                "grade_set",
+                "An imported report has only the disclosed grades.",
+            ));
+        }
+        Ok(saved)
+    }
+
+    pub fn inspect_report(&self, id: ActivityId, set: Option<Digest>) -> Result<Inspection> {
+        let _snapshot = self.read_snapshot()?;
+        match self.imported_set(id, set)? {
+            Some(saved) => Ok(saved),
+            None => reconcile(self.local_report(id, set)?),
+        }
+    }
+
     pub fn compare_reports(
         &self,
         id: ActivityId,
@@ -74,8 +97,8 @@ impl Store {
         other: Option<Digest>,
     ) -> Result<ReportComparison> {
         let _snapshot = self.db.unchecked_transaction()?;
-        let left = reconcile(self.public_report(id, set)?)?;
-        let right = reconcile(self.public_report(baseline, other)?)?;
+        let left = self.inspect_report(id, set)?;
+        let right = self.inspect_report(baseline, other)?;
         let mut reasons = left.reasons.clone();
         reasons.extend(right.reasons.iter().cloned());
         let (a, b) = (&left.document, &right.document);

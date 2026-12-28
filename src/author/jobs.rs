@@ -84,10 +84,6 @@ fn denied() -> Problem {
 fn parse<T: std::str::FromStr>(s: String) -> Result<T> {
     s.parse().map_err(|_| store::Error::Corrupt.into())
 }
-fn pin(item: &Custom) -> store::Result<Digest> {
-    Ok(Digest::document(store::encode(item)?.as_bytes()))
-}
-
 impl Store {
     pub fn author_plan(&self, id: Digest) -> store::Result<Option<AuthorPlan>> {
         if self.schema()? < 22 {
@@ -124,11 +120,7 @@ impl Store {
     }
 
     pub fn author_draft(&self, id: ActivityId) -> Result<AuthorDraft> {
-        let _view = self
-            .db
-            .is_autocommit()
-            .then(|| self.db.unchecked_transaction())
-            .transpose()?;
+        let _view = self.read_snapshot()?;
         let (original, revision): (String, i64) = self.db.query_row(
             "SELECT original,revision FROM author_drafts WHERE id=?1",
             [id.to_string()],
@@ -157,7 +149,7 @@ impl Store {
             };
             let item = text(4)?;
             if task.position as usize != slots.len() + 1
-                || item.as_ref().map(pin).transpose()? != task.content
+                || item.as_ref().map(store::digest).transpose()? != task.content
             {
                 return Err(store::Error::Corrupt.into());
             }
@@ -360,7 +352,7 @@ impl Store {
             return Ok(());
         }
         tx.execute("UPDATE author_slots SET item=?3,digest=?4,version=version+1,validation=NULL,proposal=NULL WHERE draft=?1 AND position=?2",
-            params![id.to_string(),position,store::encode(item)?,pin(item)?.to_string()])?;
+            params![id.to_string(),position,store::encode(item)?,store::digest(item)?.to_string()])?;
         self.bump_author(id)?;
         store::commit_authority(tx)?;
         Ok(())

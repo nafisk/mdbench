@@ -193,11 +193,7 @@ impl Store {
     }
     // Reconstruct from immutable execution grades. Later grade sets never replace a pilot.
     pub fn pilot_history(&self, run: ActivityId) -> Result<History> {
-        let _tx = self
-            .db
-            .is_autocommit()
-            .then(|| self.db.unchecked_transaction())
-            .transpose()?;
+        let _tx = self.read_snapshot()?;
         let current = self.inspect(run, None)?;
         let review = self.review(current.plan)?;
         let target = Target::for_policy(review.candidate.policy())

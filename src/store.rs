@@ -405,6 +405,10 @@ fn versions(db: &Connection) -> Result<(i32, i32)> {
     ))
 }
 
+pub(crate) fn digest(value: &impl Serialize) -> Result<Digest> {
+    Ok(Digest::document(encode(value)?.as_bytes()))
+}
+
 pub(crate) fn encode(value: &impl Serialize) -> Result<String> {
     pack::screened(value).map_err(|_| Error::UnsafeData)?;
     let text = serde_json::to_string(value).map_err(|_| Error::UnsafeData)?;
@@ -482,6 +486,13 @@ fn read_children<T: DeserializeOwned + Serialize>(
 }
 
 impl Store {
+    pub(crate) fn read_snapshot(&self) -> rusqlite::Result<Option<rusqlite::Transaction<'_>>> {
+        self.db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()
+    }
+
     pub fn save(&mut self, record: &Record) -> Result<i64> {
         let tx = self.admission()?;
         let number = Self::insert_record(&tx, record)?;
@@ -549,11 +560,7 @@ impl Store {
 
     pub fn get(&self, id: ActivityId) -> Result<Record> {
         let key = id.to_string();
-        let _snapshot = self
-            .db
-            .is_autocommit()
-            .then(|| self.db.unchecked_transaction())
-            .transpose()?;
+        let _snapshot = self.read_snapshot()?;
         let (version, text, digest): (i32, String, String) = self.db.query_row(
             "SELECT version,record,digest FROM runs WHERE id=?1",
             [&key],

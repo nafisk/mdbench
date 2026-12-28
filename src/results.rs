@@ -43,17 +43,20 @@ pub struct NativeResults {
     pub reported: Vec<Measurement>,
 }
 
+pub type Row<'a, G = Points> = CaseScore<&'a Case<G>>;
+pub type Scorecard<'a, G = Points> = Summary<&'a Case<G>>;
+
 #[derive(Debug)]
-pub struct Row<'a, G = Points> {
-    pub case: &'a Case<G>,
+pub struct CaseScore<C> {
+    pub case: C,
     pub trials: Coverage,
     pub average: Option<BigRational>,
     pub range: Option<(u8, u8)>,
 }
 
 #[derive(Debug)]
-pub struct Scorecard<'a, G = Points> {
-    pub rows: Vec<Row<'a, G>>,
+pub struct Summary<C> {
+    pub rows: Vec<CaseScore<C>>,
     pub tests: Coverage,
     pub trials: Coverage,
     pub average: Option<BigRational>,
@@ -63,44 +66,48 @@ fn mean(total: BigRational, count: usize) -> Option<BigRational> {
     (count != 0).then(|| total / BigRational::from_integer(count.into()))
 }
 
-impl<G> Case<G> {
-    fn row(&self, total: fn(&G) -> u8) -> Row<'_, G> {
-        let scores = self
-            .trials
-            .iter()
-            .filter_map(|trial| trial.grade.as_ref().ok().map(total));
-        let mut total = 0u128;
-        let mut count = 0;
-        let mut range: Option<(u8, u8)> = None;
-        for score in scores {
-            total += u128::from(score);
-            count += 1;
-            range = Some(match range {
-                None => (score, score),
-                Some((low, high)) => (low.min(score), high.max(score)),
-            });
-        }
-        Row {
-            case: self,
-            trials: Coverage::new(count, self.trials.len()).expect("subset of planned trials"),
-            average: mean(BigRational::from_integer(total.into()), count),
-            range,
-        }
-    }
-}
-
 pub fn scorecard(cases: &[Case<Points>]) -> Scorecard<'_> {
-    summarize(cases, Points::total)
+    summarize(cases.iter().map(|case| {
+        (
+            case,
+            case.trials
+                .iter()
+                .map(|trial| trial.grade.as_ref().ok().map(Points::total)),
+        )
+    }))
 }
 
-pub(crate) fn summarize<G>(cases: &[Case<G>], total: fn(&G) -> u8) -> Scorecard<'_, G> {
-    let rows: Vec<_> = cases.iter().map(|case| case.row(total)).collect();
+pub(crate) fn summarize<C, I: ExactSizeIterator<Item = Option<u8>>>(
+    cases: impl Iterator<Item = (C, I)>,
+) -> Summary<C> {
+    let rows: Vec<_> = cases
+        .map(|(case, scores)| {
+            let planned = scores.len();
+            let mut total = 0u128;
+            let mut count = 0;
+            let mut range: Option<(u8, u8)> = None;
+            for score in scores.flatten() {
+                total += u128::from(score);
+                count += 1;
+                range = Some(match range {
+                    None => (score, score),
+                    Some((low, high)) => (low.min(score), high.max(score)),
+                });
+            }
+            CaseScore {
+                case,
+                trials: Coverage::new(count, planned).expect("subset of planned trials"),
+                average: mean(BigRational::from_integer(total.into()), count),
+                range,
+            }
+        })
+        .collect();
     let scored = rows.iter().filter_map(|row| row.average.as_ref());
     let count = scored.clone().count();
     let average = mean(scored.sum(), count);
     let planned = rows.iter().map(|row| row.trials.planned()).sum();
     let observed = rows.iter().map(|row| row.trials.observed()).sum();
-    Scorecard {
+    Summary {
         tests: Coverage::new(count, rows.len()).expect("subset of planned tests"),
         trials: Coverage::new(observed, planned).expect("subset of planned trials"),
         rows,

@@ -7,7 +7,7 @@ use crate::{
     plan::review::Review,
     report::Result,
     results,
-    run::RunView,
+    run::{RunView, TestView},
     store::{self, Store},
 };
 use num_rational::BigRational;
@@ -20,10 +20,6 @@ use std::{
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(transparent)]
 pub struct Controls(BTreeMap<String, Option<Digest>>);
-
-fn digest(value: &impl Serialize) -> store::Result<Digest> {
-    Ok(Digest::document(store::encode(value)?.as_bytes()))
-}
 
 impl Controls {
     pub(crate) fn freeze(review: &Review, draft: &Draft) -> store::Result<Self> {
@@ -38,28 +34,31 @@ impl Controls {
         // The case revision includes the transitive inputs, supplied tools,
         // environment and checks. Sort by case ID, independent of display order.
         for (name, id) in [
-            ("cases and inputs", digest(&members)?),
+            ("cases and inputs", store::digest(&members)?),
             ("source revision", candidate.source().revision),
             ("selection", candidate.selection()),
-            ("runner", digest(&settings.execution)?),
+            ("runner", store::digest(&settings.execution)?),
             (
                 "permissions and tools",
-                digest(&(&review.capabilities, &settings.privileges))?,
+                store::digest(&(&review.capabilities, &settings.privileges))?,
             ),
             (
                 "limits",
-                digest(&(settings.budget, &settings.aggregate, draft.setup().workers))?,
+                store::digest(&(settings.budget, &settings.aggregate, draft.setup().workers))?,
             ),
-            ("repetitions", digest(&candidate.repetitions())?),
-            ("judge", digest(&(&settings.judge, &settings.projection))?),
+            ("repetitions", store::digest(&candidate.repetitions())?),
+            (
+                "judge",
+                store::digest(&(&settings.judge, &settings.projection))?,
+            ),
             ("grading policy", review.grading_policy()?),
-            ("metric", digest(candidate.policy())?),
+            ("metric", store::digest(candidate.policy())?),
             ("simulation", Digest::boolean(candidate.simulated())),
         ] {
             controls.insert(name.into(), Some(id));
         }
         if let Some(pilot) = &review.pilot {
-            controls.insert("pilot policy".into(), Some(digest(pilot)?));
+            controls.insert("pilot policy".into(), Some(store::digest(pilot)?));
         }
         let recorded = crate::runtime::supports(review);
         for (name, value) in [
@@ -104,7 +103,11 @@ impl Controls {
         field("source revision").map(|v| v.to_string()) == doc.source.revision
             && field("simulation") == doc.source.simulated.map(Digest::boolean)
             && field("grading policy") == doc.source.grading_policy
-            && field("repetitions") == doc.selection.repetitions.and_then(|n| digest(&n).ok())
+            && field("repetitions")
+                == doc
+                    .selection
+                    .repetitions
+                    .and_then(|n| store::digest(&n).ok())
             && field("selection").map(|v| v.to_string()).as_ref()
                 == doc.selection.filters.get("selection")
     }
@@ -126,7 +129,7 @@ impl Controls {
         if self.0.is_empty() || self.0.values().any(Option::is_none) {
             return Ok(None);
         }
-        digest(self).map(Some)
+        store::digest(self).map(Some)
     }
 }
 
@@ -204,25 +207,7 @@ pub struct Comparison {
     pub delta: Option<Change>,
 }
 
-pub(crate) fn cases(view: &RunView) -> Vec<results::Case<u8>> {
-    view.cases
-        .iter()
-        .map(|c| results::Case {
-            title: c.title.clone(),
-            trials: c
-                .trials
-                .iter()
-                .map(|t| results::Trial {
-                    answer: None,
-                    explanations: vec![],
-                    grade: t.score.ok_or(results::Unavailable::Pending),
-                })
-                .collect(),
-        })
-        .collect()
-}
-
-fn stats(row: &results::Row<'_, u8>) -> Stats {
+fn stats(row: &results::CaseScore<()>) -> Stats {
     Stats {
         average: row.average.as_ref().map(|v| results::display(Some(v))),
         within_case: row.range,
@@ -230,11 +215,7 @@ fn stats(row: &results::Row<'_, u8>) -> Stats {
     }
 }
 
-fn side(
-    view: &RunView,
-    card: &results::Scorecard<'_, u8>,
-    controls: Option<&Controls>,
-) -> Result<Side> {
+fn side(view: &RunView, card: &results::Summary<()>, controls: Option<&Controls>) -> Result<Side> {
     let means = card.rows.iter().filter_map(|row| row.average.as_ref());
     let range = means
         .clone()
@@ -273,10 +254,8 @@ fn compare(
     if a.policy != Policy::TenPoint || b.policy != Policy::TenPoint {
         reasons.push("Choose a compatible native metric".into());
     }
-    let a_cases = cases(a);
-    let b_cases = cases(b);
-    let x = results::summarize(&a_cases, |v| *v);
-    let y = results::summarize(&b_cases, |v| *v);
+    let x = TestView::scores(&a.cases);
+    let y = TestView::scores(&b.cases);
     if !x.trials.complete()
         || !y.trials.complete()
         || a.status != "complete"
@@ -391,11 +370,7 @@ impl Store {
         set: Option<Digest>,
         against_set: Option<Digest>,
     ) -> Result<Comparison> {
-        let _tx = self
-            .db
-            .is_autocommit()
-            .then(|| self.db.unchecked_transaction())
-            .transpose()?;
+        let _tx = self.read_snapshot()?;
         let a = self.inspect_set(run, None, set)?;
         let b = self.inspect_set(baseline, None, against_set)?;
         let mut result = compare(
