@@ -11,6 +11,19 @@ cargo test --locked --offline --no-default-features
 cargo clippy --locked --offline --no-default-features --all-targets -- -D warnings
 ```
 
+## What the offline checks establish
+
+The bundled evaluation replays recorded answers and observations. The
+[writing](../src/validate/writing.rs) and [custom criteria](../src/validate/custom.rs)
+validators have test callers only. A passing rehearsal does not qualify a
+live model or execute those validators on a user draft.
+
+[Model selection](../tests/model_selection.py) uses synthetic Codex and
+Antigravity clients in a temporary home. It exercises model routing and
+cancellation without signing in. The [walkthrough](walkthrough.html) and
+[flow diagram](flow.excalidraw) illustrate the evaluation process. Live
+provider and isolation checks remain separate operator tasks.
+
 [Journey](../tests/journey.rs) starts each command with a cleared environment
 and a fresh private history per test. The first test tries to start without a
 grant. It then creates ten tests (P1), validates them (P2) and freezes a
@@ -72,6 +85,7 @@ cp target/debug/mdbench "$MDBENCH_HEADLESS"
 export OPENTUI_LIB_DIR="$PWD/target/opentui-0.9.19-darwin-arm64"
 cargo build --locked --offline --features tui
 cargo test --locked --offline --features tui --bin mdbench --test cli --test journey --test offline
+python3 -B tests/terminal_test.py
 python3 -B tests/terminal.py
 python3 -B tests/review.py
 python3 -B tests/progress.py

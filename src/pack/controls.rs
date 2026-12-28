@@ -2,7 +2,6 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest as _, Sha256};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -64,7 +63,7 @@ impl Pack {
             .ok_or(Error::Dependency)?;
         let raw = self.review_asset(path).ok_or(Error::Dependency)?;
         let recording: Recording = serde_json::from_str(raw).map_err(|_| Error::Schema)?;
-        screened(&recording)?;
+        checked_value(&recording)?;
         recording.validate(self, case, path)?;
         Ok(recording)
     }
@@ -114,13 +113,7 @@ impl Recording {
         for pin in &self.files {
             require(files.remove(pin.path.as_str()))?;
             let content = pack.review_asset(&pin.path).ok_or(Error::Dependency)?;
-            require(
-                Sha256::digest(content.as_bytes())
-                    .iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect::<String>()
-                    == pin.sha256,
-            )?;
+            require(Digest::document(content.as_bytes()).to_string() == pin.sha256)?;
         }
         require(files.is_empty())?;
         self.check_examples(&required)?;
@@ -197,5 +190,68 @@ impl Recording {
             }
         }
         require(roles.is_empty() && paths.len() + 1 == case.private.len())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_case_requires_all_categories_and_at_least_nine_inputs() {
+        let pack = crate::cli::builtin().unwrap();
+        for case in &pack.manifest.cases {
+            let path = format!("{}/private/records.json", case.id);
+            let valid = |r: &Recording| r.validate(&pack, case, &path);
+            let mut short = pack.recording(&case.id).unwrap();
+            if case.id == "empty-input" {
+                // The ninth example is neither the only one of its kind nor a control target.
+                short.examples.truncate(9);
+                valid(&short).unwrap();
+            }
+            short.examples.truncate(8);
+            assert_eq!(valid(&short), Err(Error::InvalidCase), "{}", case.id);
+            for category in [
+                "defect",
+                "control",
+                "below",
+                "above",
+                "regression",
+                "unseen",
+            ] {
+                let mut r = pack.recording(&case.id).unwrap();
+                for ex in &mut r.examples {
+                    if ex.category == category {
+                        ex.category = if category == "control" {
+                            "regression"
+                        } else {
+                            "control"
+                        }
+                        .into();
+                    }
+                }
+                assert_eq!(valid(&r), Err(Error::InvalidCase), "{} {category}", case.id);
+            }
+        }
+    }
+
+    #[test]
+    fn removing_or_renaming_any_required_finding_blocks_its_case() {
+        let mut pack = crate::cli::builtin().unwrap();
+        for i in 0..pack.manifest.cases.len() {
+            let id = pack.manifest.cases[i].id.clone();
+            for j in 0..pack.manifest.cases[i].checks.len() {
+                if pack.manifest.cases[i].checks[j].improvement {
+                    continue;
+                }
+                let mut check = pack.manifest.cases[i].checks.remove(j);
+                assert!(pack.recording(&id).is_err(), "{id} {}", check.id);
+                let original = std::mem::replace(&mut check.id, "unknown-check".into());
+                pack.manifest.cases[i].checks.insert(j, check);
+                assert!(pack.recording(&id).is_err(), "{id} {original}");
+                pack.manifest.cases[i].checks[j].id = original;
+            }
+            pack.recording(&id).unwrap();
+        }
     }
 }

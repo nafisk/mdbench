@@ -114,7 +114,7 @@ impl Pack {
             return Err(Error::Schema);
         }
         // Screen decoded keys and values too, including Unicode escapes in the source.
-        screened(&manifest)?;
+        checked_value(&manifest)?;
         input::check_names(
             manifest
                 .assets
@@ -257,9 +257,13 @@ fn validate(case: &Case) -> Result<()> {
     Ok(())
 }
 
-/// Digest a typed object after decoding. The schema uses structs and ordered arrays only.
-/// Serde rejects duplicate struct keys and provides deterministic declaration order.
+/// Pack identities use the key order of a JSON Value. Stored typed documents
+/// use declaration order and hash their serialized bytes separately.
 pub(crate) fn screened(value: &impl serde::Serialize) -> Result<Digest> {
+    Ok(Digest::text(&checked_value(value)?.to_string()))
+}
+
+pub(crate) fn checked_value(value: &impl serde::Serialize) -> Result<serde_json::Value> {
     let data = serde_json::to_value(value).map_err(|_| Error::Schema)?;
     fn visit(v: &serde_json::Value) -> Result<()> {
         match v {
@@ -280,7 +284,7 @@ pub(crate) fn screened(value: &impl serde::Serialize) -> Result<Digest> {
         Ok(())
     }
     visit(&data)?;
-    Ok(Digest::text(&data.to_string()))
+    Ok(data)
 }
 
 fn case_digest(

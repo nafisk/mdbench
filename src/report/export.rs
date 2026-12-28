@@ -136,15 +136,36 @@ impl Store {
     pub(crate) fn local_report(&self, id: ActivityId, set: Option<Digest>) -> Result<Document> {
         let record = self.get(id)?;
         let run = record.run;
-        let mut doc=Document{
-            format:"mdbench_report".into(),schema:1,
-            source:Source{adapter:"mdbench/v1".into(),name:run.title,version:Some(run.version),
-              run:Some(id.to_string()),parent:run.parent.map(|v|v.to_string()),started:Some(run.started),
-              suite:Some(run.suite),skill:run.skill,simulated:Some(run.simulated),..Source::default()},
-            status:None,tests:None,trials:None,selection:Selection::default(),
-            controls:None,fingerprint:None,cases:vec![],reported:record.measurements,rounding:BTreeMap::new(),
-            omissions:vec!["Skill text, answers, private checks, grading quotes and execution files withheld.".into()],
-            limitations:vec!["A public report cannot rerun or regrade work. Comparisons need matching controls and reconciled coverage.".into()],
+        let mut doc = Document {
+            format: "mdbench_report".into(),
+            schema: 1,
+            source: Source {
+                adapter: "mdbench/v1".into(),
+                name: run.title,
+                version: Some(run.version),
+                run: Some(id.to_string()),
+                parent: run.parent.map(|v| v.to_string()),
+                started: Some(run.started),
+                suite: Some(run.suite),
+                skill: run.skill,
+                simulated: Some(run.simulated),
+                ..Source::default()
+            },
+            status: None,
+            tests: None,
+            trials: None,
+            selection: Selection::default(),
+            controls: None,
+            fingerprint: None,
+            cases: vec![],
+            reported: record.measurements,
+            rounding: BTreeMap::new(),
+            omissions: vec![
+                "Skill text, answers, private checks, grading quotes and execution files withheld.".into(),
+            ],
+            limitations: vec![
+                "A public report cannot rerun or regrade work. Comparisons need matching controls and reconciled coverage.".into(),
+            ],
         };
         if run.simulated {
             doc.limitations.push(

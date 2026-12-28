@@ -191,7 +191,7 @@ mod tests {
     use crate::{identity::Digest, policy::Settings};
     #[test]
     fn fixed_seed_preserves_dispatch_across_occupancy_and_reverse_completions() {
-        let simulate = |workers| {
+        let simulate = |workers, jobs| {
             let order = permutation(Digest::text("fixed"), 3);
             let settings = Settings::default();
             let caps = Limits {
@@ -204,7 +204,7 @@ mod tests {
                 available_budget: 0,
             };
             let mut queue = Scheduler::for_plan(true);
-            for position in 0..30 {
+            for position in 0..jobs {
                 assert!(queue.enqueue(Job {
                     position,
                     case: format!("case-{}", position / 3),
@@ -226,6 +226,10 @@ mod tests {
                         active.push(i);
                     }
                     Next::Completion => {
+                        // Hold the first batch open until all available slots are occupied.
+                        if started.len() == active.len() {
+                            assert_eq!(queue.running(), workers);
+                        }
                         queue.finish(active.pop().unwrap()).unwrap();
                     }
                     Next::Done => return started,
@@ -233,8 +237,13 @@ mod tests {
                 }
             }
         };
-        let single = simulate(1);
-        assert_eq!(single, simulate(4));
+        let single = simulate(1, 30);
+        assert_eq!(
+            single[..3].iter().map(|(_, c)| *c).collect::<Vec<_>>(),
+            [2, 0, 1]
+        );
+        assert_eq!(single, simulate(4, 30));
+        assert_eq!(single[..8], simulate(2, 8));
         for group in single.as_chunks::<3>().0 {
             assert_eq!(
                 group.iter().map(|(_, c)| *c).collect::<BTreeSet<_>>().len(),

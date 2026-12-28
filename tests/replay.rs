@@ -1,10 +1,9 @@
+#[path = "support/grant_file.rs"]
+mod grant_file;
 mod support;
 use mdbench::{pack::registry::Action, store::Store};
 use serde_json::{Value, json};
-use std::{
-    fs,
-    os::unix::fs::{DirBuilderExt, PermissionsExt},
-};
+use std::fs;
 use support::Home;
 
 const FILE: &str = "---\nname: original\n---\nPreserve hidden-marker.\n";
@@ -42,34 +41,14 @@ fn fixture() -> (Home, Value) {
             "1",
         ],
     );
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .create(h.0.join("history/operator"))
-        .unwrap();
-    fs::create_dir(h.0.join("work")).unwrap();
     (h, p)
 }
 
-fn grant(h: &Home, plan: &Value) -> Value {
+fn grant(h: &Home, plan: &Value) -> String {
     let id = plan["ids"]["plan"].as_str().unwrap();
-    let mut policy = h.json(&["grant", "template", id], "", 0)["data"]["policy"].clone();
-    policy["expires"] = json!(4102444800_i64);
-    let file = h.0.join("history/operator/replay.json");
-    fs::write(&file, policy.to_string()).unwrap();
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
-    let output = h
-        .command()
-        .current_dir(h.0.join("work"))
-        .args(["grant", "apply", "--file", file.to_str().unwrap(), "--json"])
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    serde_json::from_slice(&output.stdout).unwrap()
+    grant_file::apply(h, grant_file::policy(h, id), "replay.json", "work")
 }
+
 fn launch(h: &Home, plan: &Value, key: &str) -> Value {
     let id = plan["ids"]["plan"].as_str().unwrap();
     let grant = grant(h, plan);
@@ -78,7 +57,7 @@ fn launch(h: &Home, plan: &Value, key: &str) -> Value {
             "run",
             id,
             "--grant",
-            grant["ids"]["grant"].as_str().unwrap(),
+            &grant,
             "--approve",
             id,
             "--request",
@@ -184,7 +163,7 @@ fn paste_requires_name_acknowledgment_and_quarantine_preserves_prior_results() {
             "run",
             id,
             "--grant",
-            g["ids"]["grant"].as_str().unwrap(),
+            &g,
             "--approve",
             id,
             "--request",

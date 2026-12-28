@@ -170,21 +170,29 @@ fn a_whole_split_cannot_be_trimmed_or_filled_from_another_source() {
 fn eligible_behavior_coverage_and_seed_determine_auto_selection() {
     let a = fixture("a", 13, false);
     let b = fixture("b", 13, false);
-    let mut setup = Setup {
-        seed: Some(9),
-        ..Setup::default()
-    };
+    let mut setup = Setup::default();
     setup.behaviors.insert("b-11".into());
-    let choose = |packs: &[&Pack]| {
-        Draft::select(packs, setup.clone(), |_, case| case.id != "row-2").unwrap()
+    let choose = |packs: &[&Pack], seed| {
+        Draft::select(
+            packs,
+            Setup {
+                seed: Some(seed),
+                ..setup.clone()
+            },
+            |_, case| case.id != "row-2",
+        )
+        .unwrap()
     };
-    let d = choose(&[&a, &b]);
-    assert_eq!(d, choose(&[&b, &a]));
+    let d = choose(&[&a, &b], 9);
+    assert_eq!(d, choose(&[&b, &a], 9));
     assert_eq!(d.source().name, "b");
-    assert_eq!(d.rows()[0].id, "row-11");
-    assert!(d.rows().iter().all(|r| r.id != "row-2"));
-    setup.seed = Some(10);
-    assert_ne!(d.rows(), select(&b, setup).rows());
+    for (draft, order) in [
+        (d, [11, 10, 12, 1, 7, 8, 3, 6, 9, 4]),
+        (choose(&[&a, &b], 10), [11, 12, 4, 3, 0, 1, 10, 5, 7, 6]),
+    ] {
+        let ids: Vec<_> = draft.rows().iter().map(|r| &r.id).collect();
+        assert_eq!(ids, order.map(|i| format!("row-{i}")).each_ref());
+    }
 }
 
 #[test]

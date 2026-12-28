@@ -1,10 +1,9 @@
+#[path = "support/grant_file.rs"]
+mod grant_file;
 mod support;
 use mdbench::policy::Settings;
 use serde_json::{Value, json};
-use std::{
-    fs,
-    os::unix::fs::{DirBuilderExt, PermissionsExt},
-};
+use std::fs;
 use support::Home;
 
 struct Run {
@@ -45,33 +44,12 @@ impl Run {
         let result = home.json(&args, "hidden-marker", 0);
         let plan = result["ids"]["plan"].as_str().unwrap().to_owned();
         let draft = result["ids"]["draft"].as_str().unwrap().to_owned();
-        let mut policy = home.json(&["grant", "template", &plan], "", 0)["data"]["policy"].clone();
-        policy["expires"] = json!(4102444800_i64);
-        let directory = home.0.join("history/operator");
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .create(&directory)
-            .unwrap();
-        let path = directory.join("local.json");
-        fs::write(&path, policy.to_string()).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
-        let work = home.0.join("work");
-        fs::create_dir(&work).unwrap();
-        let result = home
-            .command()
-            .current_dir(&work)
-            .args(["grant", "apply", "--file", path.to_str().unwrap(), "--json"])
-            .output()
-            .unwrap();
-        assert!(
-            result.status.success(),
-            "{}",
-            String::from_utf8_lossy(&result.stderr)
+        let grant = grant_file::apply(
+            &home,
+            grant_file::policy(&home, &plan),
+            "local.json",
+            "work",
         );
-        let grant = serde_json::from_slice::<Value>(&result.stdout).unwrap()["ids"]["grant"]
-            .as_str()
-            .unwrap()
-            .to_owned();
         Self {
             home,
             plan,
@@ -331,7 +309,9 @@ fn worker_ceiling_and_peak_are_separate_from_review_order() {
     let receipt = &result["data"]["receipt"];
     let max = receipt["capacity"].as_u64().unwrap();
     let peak = receipt["peak"].as_u64().unwrap();
-    assert!(max <= 2 && peak >= 1 && peak <= max);
+    let host = std::thread::available_parallelism().map_or(1, usize::from);
+    assert_eq!(max, host.min(2) as u64);
+    assert!((1..=max).contains(&peak));
     let rows = result["data"]["results"][0]["cases"].as_array().unwrap();
     assert_eq!(rows.len(), 8);
     for (i, row) in rows.iter().enumerate() {

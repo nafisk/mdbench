@@ -26,6 +26,25 @@ impl Drop for Home {
     }
 }
 
+#[test]
+fn typed_documents_and_pack_values_retain_their_distinct_pins() {
+    #[derive(Serialize)]
+    struct Fields {
+        z: u8,
+        a: u8,
+    }
+    let fields = Fields { z: 1, a: 2 };
+    assert_eq!(encode(&fields).unwrap(), r#"{"z":1,"a":2}"#);
+    assert_eq!(
+        digest(&fields).unwrap().to_string(),
+        "c5c2b1fdd0d4a83cda3ff79c9c74f2c72e2a92920afda20bcafc90c1a72f86a9"
+    );
+    assert_eq!(
+        pack::screened(&fields).unwrap().to_string(),
+        "08d7a8f8c1da8cadbd874ea77f431144cbb186aeffe4d9f5f9a5f34b2c63a968"
+    );
+}
+
 fn record() -> Record {
     Record {
         run: Run {
