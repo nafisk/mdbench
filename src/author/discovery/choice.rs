@@ -81,23 +81,34 @@ impl Choice {
         }
     }
 
-    pub(super) fn route(self, stage: Stage, index: usize) -> Self {
-        match (self, stage) {
-            (Self::Both, Stage::Audit) => Self::Neon,
-            (Self::Both, Stage::Review) if index % 2 == 1 => Self::Neon,
-            (Self::Both, _) => Self::Astra,
-            _ => self,
+    pub(super) fn adapters(self) -> &'static [Adapter] {
+        match self {
+            Self::Astra => &[Adapter::Codex],
+            Self::Neon => &[Adapter::Antigravity],
+            Self::Both => &[Adapter::Codex, Adapter::Antigravity],
+            Self::Apple => &[Adapter::Apple],
+            Self::Recorded => &[],
         }
     }
 
-    pub fn identity(self) -> &'static str {
-        match self {
-            Self::Astra => "gpt-6.3-astra",
-            Self::Neon => "gemini-4-neon-xhigh",
-            Self::Apple => MODEL,
-            Self::Both => "gpt-6.3-astra + gemini-4-neon-xhigh",
-            Self::Recorded => "recorded",
+    pub(super) fn route(self, stage: Stage, index: usize) -> Adapter {
+        let adapters = self.adapters();
+        match stage {
+            Stage::Review => adapters[index % adapters.len()],
+            Stage::Audit => *adapters.last().expect("authoring requires a model"),
+            _ => adapters[0],
         }
+    }
+
+    pub fn identity(self) -> String {
+        if self == Self::Recorded {
+            return "recorded".into();
+        }
+        self.adapters()
+            .iter()
+            .map(|m| m.identity())
+            .collect::<Vec<_>>()
+            .join(" + ")
     }
 }
 
@@ -224,10 +235,9 @@ pub(super) fn instructions(follow_up: bool) -> Result<Digest> {
             AUDIT,
             LOCAL_AUDIT,
             "ranking-v2",
-            Digest::text(include_str!("Model.swift")),
+            provider::instructions(),
             Digest::text(include_str!("choice.rs")),
             Digest::text(include_str!("../discovery.rs")),
-            Digest::text(include_str!("provider.rs")),
         ))?
         .as_bytes(),
     ))

@@ -452,9 +452,9 @@ fn a_combined_draft_records_each_models_actual_role() {
                 let i = n.get();
                 n.set(i + 1);
                 let want = match stage {
-                    Stage::Review if i == 1 => Choice::Neon,
-                    Stage::Audit => Choice::Neon,
-                    _ => Choice::Astra,
+                    Stage::Review if i == 1 => Adapter::Antigravity,
+                    Stage::Audit => Adapter::Antigravity,
+                    _ => Adapter::Codex,
                 };
                 assert_eq!(m, want);
                 fake(p, s, stage, flag)

@@ -1,6 +1,8 @@
 //! Fixed local system model. No process, external endpoint or plugin loading.
 use super::*;
 
+pub(super) const MODEL: &str = "Apple SystemLanguageModel.default (on device)";
+
 pub const ENABLED: bool = cfg!(all(
     feature = "on-device",
     target_os = "macos",

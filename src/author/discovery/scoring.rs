@@ -394,7 +394,7 @@ impl Evaluation {
                     ));
                 }
                 (
-                    store::digest(&(MODEL, ANSWER, d.skill))?,
+                    store::digest(&(Adapter::Apple.identity(), ANSWER, d.skill))?,
                     format!(
                         "Apple on device · {} local requests\nSkill {}",
                         cases.len(),
@@ -458,7 +458,7 @@ impl Store {
             return Err(changed());
         }
         let (candidate, skill) = match &plan.candidate {
-            Candidate::Apple(_) => (MODEL, Some(draft.skill)),
+            Candidate::Apple(_) => (Adapter::Apple.identity(), Some(draft.skill)),
             Candidate::Supplied(_) => ("Supplied answers", None),
         };
         let mut scores = Scores {
@@ -490,7 +490,13 @@ impl Store {
                         let prompt = store::encode(
                             &serde_json::json!({"skill":skill.markdown(),"setup":trial.sheet.setup,"task":trial.sheet.task}),
                         )?;
-                        ask::<String>(model::generate, ANSWER, &prompt, Stage::Answer, stop)
+                        ask::<String>(
+                            |p, q, s, flag| Adapter::Apple.generate(p, q, s, flag),
+                            ANSWER,
+                            &prompt,
+                            Stage::Answer,
+                            stop,
+                        )
                     }
                 }
             };

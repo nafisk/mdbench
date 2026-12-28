@@ -13,9 +13,9 @@ mod choice;
 mod provider;
 pub mod scoring;
 pub use choice::{Choice, Plan};
+use provider::Adapter;
+pub use provider::ENABLED;
 pub use provider::{connected, installed, require_clients};
-mod model;
-pub use model::ENABLED;
 
 const REVIEW: &str = include_str!("../../policies/skill-review.md");
 const LOCAL_AUDIT: &str = include_str!("../../policies/local-review.md");
@@ -53,7 +53,6 @@ const ROLES: [(&str, &str); REVIEW_LIMIT] = [
         "Test competing constraints. Focus on concrete outcomes an easy solution misses.",
     ),
 ];
-const MODEL: &str = "Apple SystemLanguageModel.default (on device)";
 pub const MAX_TESTS: usize = 12;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -459,7 +458,7 @@ impl Store {
             stop,
             progress,
             provider::preflight,
-            provider::generate,
+            Adapter::generate,
         )
     }
 
@@ -495,7 +494,7 @@ impl Store {
         stop: &AtomicBool,
         progress: impl Fn(usize),
         preflight: impl FnOnce(Choice, &AtomicBool) -> Result<()>,
-        generate: impl Fn(Choice, &str, &str, Stage, &AtomicBool) -> Result<Vec<u8>>,
+        generate: impl Fn(Adapter, &str, &str, Stage, &AtomicBool) -> Result<Vec<u8>>,
     ) -> Result<Discovery> {
         let Plan {
             choice,
@@ -536,7 +535,7 @@ impl Store {
             skill: skill.digest("instruction"),
             previous,
             requested: count,
-            model: choice.identity().into(),
+            model: choice.identity(),
             models: BTreeMap::from([
                 (
                     "Test writer".into(),
