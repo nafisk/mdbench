@@ -55,8 +55,21 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
             return Ok(Report::complete(json!({}), json!({"drafts":ids}), text));
         }
         ["show", id] => {
-            let draft = history()?.discovery(id.parse().map_err(|_| usage())?)?;
+            let db = history()?;
+            let draft = db.discovery(id.parse().map_err(|_| usage())?)?;
+            let book = db.workbook(&draft)?;
             let mut view = report(draft);
+            view.data["ready"] = json!(book.ready.keys().collect::<Vec<_>>());
+            view.data["scores"] = json!(book.scores);
+            if !book.ready.is_empty() {
+                write!(
+                    view.text,
+                    "\nReviewed copies   {} ready · {} saved scores",
+                    book.ready.len(),
+                    book.scores.len()
+                )
+                .unwrap();
+            }
             view.status = crate::report::Status::Complete;
             return Ok(view);
         }
@@ -157,6 +170,9 @@ fn report(d: Discovery) -> Report {
         )
         .unwrap();
         if let Some(t) = &row.test {
+            if let Some(issue) = t.control_issue() {
+                warnings.push(format!("Test {:02}. {issue}", i + 1));
+            }
             if let Some(note) = t.review_note() {
                 warnings.push(format!("Test {:02}. {note}", i + 1));
             }
@@ -167,6 +183,15 @@ fn report(d: Discovery) -> Report {
                 inert(&t.expected), inert(&t.checks.join(" · ")), inert(&t.counterexample)
             )
             .unwrap();
+            if !t.alternative.is_empty() || !t.second_mistake.is_empty() {
+                write!(
+                    text,
+                    "\n    Other valid answer {}\n    Other mistake {}",
+                    inert(&t.alternative),
+                    inert(&t.second_mistake)
+                )
+                .unwrap();
+            }
             if let Some(a) = &row.audit {
                 let label = if a.needs_revision {
                     "Needs revision"

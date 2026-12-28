@@ -301,7 +301,7 @@ fn contract(stage: Stage) -> &'static str {
             r#"{"ideas":[{"quote":"string","title":"string","failure":"string","risk":"string","impact":1,"frequency":1}]}"#
         }
         Stage::Draft => {
-            r#"{"setup":"string","task":"string","expected":"string","checks":["string","string","string"],"counterexample":"string"}"#
+            r#"{"setup":"string","task":"string","expected":"string","alternative":"string","counterexample":"string","second_mistake":"string","checks":["+literal","+literal","-literal"]}"#
         }
         Stage::Audit => r#"{"needs_revision":true,"reason":"string"}"#,
     }

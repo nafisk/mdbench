@@ -18,8 +18,10 @@ mod model;
 pub use model::ENABLED;
 
 const REVIEW: &str = include_str!("../../policies/skill-review.md");
+const LOCAL_AUDIT: &str = include_str!("../../policies/local-review.md");
 const AUDIT: &str = include_str!("../../policies/test-review.md");
 const AUTHOR: &str = include_str!("../../policies/test-drafting.md");
+const LOCAL_AUTHOR: &str = include_str!("../../policies/local-drafting.md");
 const FOLLOW_UP: &str = include_str!("../../policies/next-review.md");
 const INITIAL: usize = 3;
 pub const REVIEW_LIMIT: usize = 5;
@@ -80,6 +82,10 @@ pub struct Test {
     pub expected: String,
     pub checks: [String; 3],
     pub counterexample: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub alternative: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub second_mistake: String,
 }
 
 impl Test {
@@ -92,7 +98,10 @@ impl Test {
         let supplied = numbers(&self.setup)
             .chain(numbers(&self.task))
             .collect::<BTreeSet<_>>();
-        self.checks.iter().chain([&self.expected])
+        self.checks
+            .iter()
+            .filter(|s| !s.starts_with('-'))
+            .chain([&self.expected, &self.alternative])
             .flat_map(|text| numbers(text))
             .any(|n| !supplied.contains(n))
             .then_some("Check the numbers. The proposed answer or checks use values absent from the task and setup.")
@@ -552,6 +561,7 @@ impl Store {
             }
         };
         let lines = skill.markdown().lines().collect::<Vec<_>>();
+        let mut reviews_attempted = 0;
         for (index, (name, lens)) in ROLES.iter().enumerate() {
             let mut request = format!("{prompt}\n{lens}");
             if index >= INITIAL {
@@ -566,9 +576,18 @@ impl Store {
             }
             request.push_str(&focus(&lines, index, &d.ranked, prior));
             progress(index);
+            reviews_attempted += 1;
             let review = match ask::<Review>(route(index), &policy, &request, Stage::Review, stop) {
                 Ok(review) if review.ideas.len() <= 5 => review,
                 Ok(_) => Review { ideas: vec![] },
+                Err(e)
+                    if choice == Choice::Apple
+                        && e.code == "generation"
+                        && index >= INITIAL
+                        && d.reviews.len() >= INITIAL =>
+                {
+                    continue;
+                }
                 Err(e) if e.code == "proposal" => Review { ideas: vec![] },
                 Err(e) => return Err(e),
             };
@@ -614,6 +633,8 @@ impl Store {
                 "No distinct decisions remained. Inspect the saved proposals.",
             ));
         }
+        // Only recycle unused calls inside the reviewed local request ceiling.
+        let mut spare = max_requests(count) - reviews_attempted - 2 * d.selected().len();
         for i in 0..d.selected().len() {
             progress(REVIEW_LIMIT + 2 * i);
             let idea = &d.ranked[i].idea;
@@ -625,9 +646,23 @@ impl Store {
                 idea.quote,
                 skill.markdown()
             );
-            let result =
-                ask(route(i), AUTHOR, &request, Stage::Draft, stop).and_then(|test: Test| {
-                    if ![
+            let writer = if choice == Choice::Apple {
+                LOCAL_AUTHOR
+            } else {
+                AUTHOR
+            };
+            let write = || ask::<Test>(route(i), writer, &request, Stage::Draft, stop);
+            let draft = match write() {
+                Err(e) if choice == Choice::Apple && spare > 0 && e.code == "generation" => {
+                    spare -= 1;
+                    write()
+                }
+                result => result,
+            };
+            let result = draft.and_then(|test| {
+                if test.alternative.len() > 8192
+                    || test.second_mistake.len() > 8192
+                    || ![
                         &test.task,
                         &test.setup,
                         &test.expected,
@@ -636,25 +671,25 @@ impl Store {
                     .into_iter()
                     .chain(&test.checks)
                     .all(|s| filled(s))
-                        || test
-                            .checks
-                            .iter()
-                            .map(|s| normalized(s))
-                            .collect::<BTreeSet<_>>()
-                            .len()
-                            != 3
-                        || d.selected()
-                            .iter()
-                            .filter_map(|r| r.test.as_ref())
-                            .any(|t| {
-                                normalized(&t.task) == normalized(&test.task)
-                                    && normalized(&t.setup) == normalized(&test.setup)
-                            })
-                    {
-                        return Err(invalid());
-                    }
-                    Ok(test)
-                });
+                    || test
+                        .checks
+                        .iter()
+                        .map(|s| normalized(s))
+                        .collect::<BTreeSet<_>>()
+                        .len()
+                        != 3
+                    || d.selected()
+                        .iter()
+                        .filter_map(|r| r.test.as_ref())
+                        .any(|t| {
+                            normalized(&t.task) == normalized(&test.task)
+                                && normalized(&t.setup) == normalized(&test.setup)
+                        })
+                {
+                    return Err(invalid());
+                }
+                Ok(test)
+            });
             match result {
                 Ok(test) => {
                     d.ranked[i].test = Some(test);
@@ -670,14 +705,28 @@ impl Store {
             }
             self.save_discovery(&d)?;
             let Some(test) = &d.ranked[i].test else {
+                spare += 1;
                 continue;
             };
             progress(REVIEW_LIMIT + 2 * i + 1);
-            let request = store::encode(&serde_json::json!({
-                "rule": d.ranked[i].idea.quote,
-                "test": test,
-            }))?;
-            let result: Result<Audit> = ask(route(i), AUDIT, &request, Stage::Audit, stop);
+            let rule = &d.ranked[i].idea.quote;
+            // The local writer derives both mistakes and the alternate row order
+            // from the same two values. Check those values without presenting decoys.
+            let (policy, request) = if choice == Choice::Apple {
+                (
+                    LOCAL_AUDIT,
+                    serde_json::json!({"rule":rule,"test":{"setup":test.setup,"task":test.task,"expected":test.expected}}),
+                )
+            } else {
+                (AUDIT, serde_json::json!({"rule":rule,"test":test}))
+            };
+            let result: Result<Audit> = ask(
+                route(i),
+                policy,
+                &store::encode(&request)?,
+                Stage::Audit,
+                stop,
+            );
             match result {
                 Ok(a) if filled(&a.reason) => {
                     d.ranked[i].audit = Some(a);

@@ -57,17 +57,25 @@ fn repeated_votes_and_renamed_duplicates_do_not_inflate_rank() {
 
 fn fake(policy: &str, prompt: &str, draft: Stage, _: &AtomicBool) -> Result<Vec<u8>> {
     if draft == Stage::Audit {
-        assert_eq!(policy, AUDIT);
+        assert!(policy == AUDIT || policy == LOCAL_AUDIT);
         let view: serde_json::Value = serde_json::from_str(prompt).unwrap();
         assert_eq!(view.as_object().unwrap().len(), 2);
         assert!(view["rule"].is_string());
-        assert!(view["test"]["checks"].is_array());
+        if policy == LOCAL_AUDIT {
+            assert_eq!(view["test"].as_object().unwrap().len(), 3);
+            assert!(
+                view["test"]["expected"].is_string()
+                    && view["test"].get("counterexample").is_none()
+            );
+        } else {
+            assert!(view["test"]["checks"].is_array());
+        }
         return Ok(
             br#"{"needs_revision":true,"reason":"Include a concrete order example."}"#.to_vec(),
         );
     }
     if draft == Stage::Draft {
-        assert_eq!(policy, AUTHOR);
+        assert!(policy == AUTHOR || policy == LOCAL_AUTHOR);
         let title = prompt
             .lines()
             .next()
@@ -316,6 +324,8 @@ fn flag_invented_test_values_without_rejecting_calculations() {
         setup: "Sensor 42 reports 12.5".into(),
         task: "Read sensor 42".into(),
         expected: "12.5".into(),
+        alternative: String::new(),
+        second_mistake: String::new(),
         checks: [
             "Return 12.5".into(),
             "Use sensor 42".into(),
@@ -324,6 +334,14 @@ fn flag_invented_test_values_without_rejecting_calculations() {
         counterexample: "Always return 0".into(),
     };
     assert!(t.review_note().is_none());
+    t.checks[0] = "-sensor 99".into();
+    assert!(
+        t.review_note().is_none(),
+        "a deliberate mistake is not a proposed fact"
+    );
+    t.alternative = "Sensor 2".into();
+    assert!(t.review_note().is_some());
+    t.alternative.clear();
     t.checks[0] = "Use sensor 2".into();
     assert!(t.review_note().is_some());
 }
@@ -626,4 +644,83 @@ fn reviewed_checks_score_only_approved_text_and_preserve_zeroes_and_gaps() {
     assert_eq!(db.skill_score(report.id).unwrap().totals(), (2, Some(50.0)));
     assert_eq!(db.workbook(&draft).unwrap().scores, [report.id]);
     assert!(db.history().unwrap().is_empty());
+}
+
+#[test]
+fn checks_must_distinguish_alternatives_and_different_mistakes() {
+    let mut test: Test = serde_json::from_value(json!({
+        "setup":"Payments are 120 EUR and 80 USD. Refund 50 EUR once.",
+        "task":"Show net amounts for each currency.",
+        "expected":"EUR 70, USD 80",
+        "alternative":"USD 80 and EUR 70",
+        "checks":["+EUR 70","+USD 80","-EUR 120"],
+        "counterexample":"EUR 120, USD 80",
+        "second_mistake":"EUR 70, USD 30"
+    }))
+    .unwrap();
+    assert!(test.control_issue().is_none());
+    test.checks[0] = "+EUR 120".into();
+    assert!(test.control_issue().unwrap().contains("Check 1"));
+    test.checks[0] = "+EUR 70".into();
+    test.second_mistake = "USD 80 and EUR 120".into();
+    assert!(test.control_issue().is_some());
+    test.alternative.clear();
+    test.second_mistake.clear();
+    let old = serde_json::to_value(&test).unwrap();
+    assert!(old.get("alternative").is_none() && old.get("second_mistake").is_none());
+    let legacy: Test = serde_json::from_value(old).unwrap();
+    assert_eq!(legacy.expected, "EUR 70, USD 80");
+    assert!(legacy.control_issue().is_some());
+}
+
+#[test]
+fn spare_local_requests_can_recover_a_writer_failure_but_never_retry_a_refusal() {
+    use std::cell::Cell;
+    let (_home, db) = fixture();
+    let skill = Snapshot::paste(b"Keep order".as_slice()).unwrap();
+    for (code, completed, calls) in [("generation", 1, 6), ("declined", 0, 4)] {
+        let sent = Cell::new(0);
+        let plan = Plan::new(&skill, 1, None, Choice::Apple).unwrap();
+        let d = db
+            .produce(
+                &skill,
+                plan,
+                &AtomicBool::new(false),
+                |_| {},
+                |_, _| Ok(()),
+                |_, policy, prompt, stage, stop| {
+                    sent.set(sent.get() + 1);
+                    if sent.get() == 4 {
+                        assert!(stage == Stage::Draft);
+                        return Err(Problem::invalid(code, "No result."));
+                    }
+                    fake(policy, prompt, stage, stop)
+                },
+            )
+            .unwrap();
+        assert_eq!((d.completed(), sent.get()), (completed, calls));
+    }
+}
+
+#[test]
+fn a_failed_optional_gap_review_preserves_the_three_completed_reviews() {
+    let (_home, db) = fixture();
+    let skill = Snapshot::paste("Keep order".as_bytes()).unwrap();
+    let d = db
+        .draft_tests(
+            &skill,
+            10,
+            None,
+            &AtomicBool::new(false),
+            |_| {},
+            |policy, prompt, stage, stop| {
+                if stage == Stage::Review && prompt.contains("Already covered") {
+                    return Err(Problem::invalid("generation", "No reply."));
+                }
+                fake(policy, prompt, stage, stop)
+            },
+        )
+        .unwrap();
+    assert_eq!(d.reviews.len(), 3);
+    assert_eq!(d.completed(), 4);
 }
