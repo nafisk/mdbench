@@ -1,8 +1,16 @@
 # Building mdBench
 
-## Headless CLI
+Use stable Rust with Cargo and a system SQLite development library. For a first build, get the source and fetch the locked dependencies.
 
-Use stable Rust with Cargo and a system SQLite development library. Prepare the locked crates once with `cargo fetch --locked` if they are missing from the cache. Neither build script downloads native code. Use offline mode for builds.
+```sh
+git clone https://github.com/nafisk/mdbench.git &&
+  cd mdbench &&
+  cargo fetch --locked
+```
+
+If you already have a checkout, run `cargo fetch --locked` from its root when dependencies are missing. Run the remaining commands there. Neither build script downloads native code.
+
+## Headless CLI
 
 ```sh
 cargo build --locked --offline --no-default-features
