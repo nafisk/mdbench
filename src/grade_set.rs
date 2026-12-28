@@ -21,10 +21,6 @@ pub struct Regrade {
     pub reverify: bool,
 }
 
-fn hash(data: &impl Serialize) -> store::Result<Digest> {
-    Ok(Digest::document(store::encode(data)?.as_bytes()))
-}
-
 impl Review {
     pub fn grading_policy(&self) -> store::Result<Digest> {
         // Recorded-v1 fixes the instructions, sampling (none), rating schema,
@@ -40,7 +36,7 @@ impl Review {
             .judge
             .as_ref()
             .map(|j| (&j.recipient, &j.agent, &j.model));
-        hash(&(
+        store::digest(&(
             "grading/v1",
             checks,
             &self.capabilities.verifier,
@@ -73,7 +69,7 @@ impl Store {
         )?;
         let expected = match review.grading_manifest {
             Some(id) => id,
-            None => hash(self.pinned_pack(source, None)?.manifest())?,
+            None => store::digest(self.pinned_pack(source, None)?.manifest())?,
         };
         if Digest::document(body.as_bytes()) != expected {
             return Err(store::Error::Corrupt);
@@ -169,7 +165,7 @@ impl Store {
                 slots.push(Slot {
                     case: row.id.clone(),
                     repetition: trial.repetition,
-                    evidence: hash(&findings)?,
+                    evidence: store::digest(&findings)?,
                     findings,
                 });
             }
@@ -184,11 +180,7 @@ impl Store {
         settings: Settings,
         reverify: bool,
     ) -> Result<Review> {
-        let _snapshot = self
-            .db
-            .is_autocommit()
-            .then(|| self.db.unchecked_transaction())
-            .transpose()?;
+        let _snapshot = self.read_snapshot()?;
         let view = self.inspect(run, None)?;
         let source = view.plan;
         let mut review = self.review(source)?;
@@ -292,7 +284,7 @@ impl Store {
             .ok()
             .flatten()
             .ok_or(store::Error::Corrupt)?;
-        if pin != hash(&findings)?.to_string() {
+        if pin != store::digest(&findings)?.to_string() {
             return Err(store::Error::Corrupt);
         }
         Ok(())
@@ -314,7 +306,7 @@ fn replay(
 }
 
 fn set_id(run: ActivityId, policy: Digest, slots: &[Slot]) -> store::Result<Digest> {
-    hash(&(
+    store::digest(&(
         "grade-set/v1",
         run,
         policy,
@@ -330,7 +322,7 @@ impl Store {
         control: Control<'_>,
         spec: &Regrade,
     ) -> Result<Receipt> {
-        let payload = hash(&("regrade/v1", launch))?.to_string();
+        let payload = store::digest(&("regrade/v1", launch))?.to_string();
         let _guard = recovery::grade_lock(&self.db, spec.id)?;
         let tx = self.admission()?;
         let existing: Option<String> = tx
@@ -473,7 +465,12 @@ impl Store {
                 );
                 tx.execute(
                     "INSERT INTO revised_grades VALUES(?1,?2,NULL,?3,?4)",
-                    params![id, job, store::encode(&out)?, hash(&out)?.to_string()],
+                    params![
+                        id,
+                        job,
+                        store::encode(&out)?,
+                        store::digest(&out)?.to_string()
+                    ],
                 )?;
             }
         }

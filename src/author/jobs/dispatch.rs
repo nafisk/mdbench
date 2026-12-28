@@ -133,7 +133,7 @@ impl Store {
             return Err(denied());
         }
         let proposal = b.plan.provenance.operation == Operation::ProposeChecks;
-        let digest = pin(item)?.to_string();
+        let digest = store::digest(item)?.to_string();
         let changed = tx.execute(
             "UPDATE author_slots SET version=version+1,claim=NULL,
             item=CASE WHEN ?5 THEN item ELSE ?6 END, digest=CASE WHEN ?5 THEN digest ELSE ?7 END,
@@ -197,7 +197,8 @@ impl Store {
                 }
                 let item = recorded::case(&pack, &task.case, &mut seen)?;
                 if let Some(preview) = &b.plan.validation {
-                    complete &= self.validate_slot(&b, task, &pack, pin(&item)?, preview.policy)?;
+                    complete &=
+                        self.validate_slot(&b, task, &pack, store::digest(&item)?, preview.policy)?;
                 } else {
                     self.publish_item(&b, task, &item)?;
                 }

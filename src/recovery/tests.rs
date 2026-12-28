@@ -301,15 +301,24 @@ fn legacy_recovery_can_check_receipts_but_never_dispatch_the_old_queue() {
     let view = db.reconcile(run).unwrap();
     assert!(view.pending.is_empty());
     assert_eq!(count(&db, "stage_grants WHERE revoked=0"), 0);
-    let launch = Launch {
-        key: "fresh",
-        plan: view.plan,
-        approval: view.approval().unwrap(),
-        grant: f.request.grant,
-    };
-    assert!(
-        db.continue_run(run, &launch, &AtomicBool::new(false))
-            .is_err()
-    );
+    let fresh = ActivityId::new().unwrap();
+    db.db.execute(
+        "INSERT INTO stage_grants SELECT ?1,plan,principal,expires,ceiling,execution,judging,0,?2
+         FROM stage_grants WHERE id=?3",
+        rusqlite::params![fresh.to_string(),db.partition().unwrap().to_string(),f.request.grant.to_string()],
+    ).unwrap();
+    assert_eq!(count(&db, "stage_grants WHERE revoked=0"), 1);
+    for (key, grant) in [("revoked", f.request.grant), ("fresh", fresh)] {
+        let launch = Launch {
+            key,
+            plan: view.plan,
+            approval: view.approval().unwrap(),
+            grant,
+        };
+        assert!(
+            db.continue_run(run, &launch, &AtomicBool::new(false))
+                .is_err()
+        );
+    }
     assert_eq!(count(&db, "stage_attempts"), 1);
 }

@@ -1,12 +1,12 @@
 //! The public wire format has no place for answer bodies, verifier inputs or grade quotes.
 use super::{Problem, Result, inert};
 use crate::{
-    compare::{self, Controls},
+    compare::Controls,
     draft::Label,
     evidence::{Audience, State},
     identity::{ActivityId, Digest},
     metrics::*,
-    results,
+    run::TestView,
     store::{self, Store},
 };
 use serde::{Deserialize, Serialize};
@@ -117,20 +117,23 @@ fn points(value: Option<Fraction>, coverage: Coverage, missing: &str) -> Measure
 
 impl Store {
     pub fn public_report(&self, id: ActivityId, set: Option<Digest>) -> Result<Document> {
-        let _snapshot = self
-            .db
-            .is_autocommit()
-            .then(|| self.db.unchecked_transaction())
-            .transpose()?;
-        if let Some(saved) = self.imported(id)? {
-            if set.is_some() {
-                return Err(Problem::invalid(
-                    "grade_set",
-                    "An imported report has only the disclosed grades.",
-                ));
-            }
-            return Ok(saved.document);
+        let _snapshot = self.read_snapshot()?;
+        match self.imported_set(id, set)? {
+            Some(saved) => Ok(saved.document),
+            None => self.local_report(id, set),
         }
+    }
+
+    pub fn has_trial_records(&self, id: ActivityId) -> Result<bool> {
+        Ok(self.schema()? >= 13
+            && self.db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM current_runs WHERE run_id=?1)",
+                [id.to_string()],
+                |r| r.get(0),
+            )?)
+    }
+
+    pub(crate) fn local_report(&self, id: ActivityId, set: Option<Digest>) -> Result<Document> {
         let record = self.get(id)?;
         let run = record.run;
         let mut doc=Document{
@@ -148,13 +151,7 @@ impl Store {
                 "Simulated results use local recordings. Model performance is unmeasured.".into(),
             );
         }
-        if self.schema()? < 13
-            || !self.db.query_row(
-                "SELECT EXISTS(SELECT 1 FROM current_runs WHERE run_id=?1)",
-                [id.to_string()],
-                |r| r.get::<_, bool>(0),
-            )?
-        {
+        if !self.has_trial_records(id)? {
             if set.is_some() {
                 return Err(Problem::invalid(
                     "grade_set",
@@ -210,8 +207,7 @@ impl Store {
         doc.trials = Some(view.trials);
         let rubric = view.policy == Policy::TenPoint;
         if rubric {
-            let rows = compare::cases(&view);
-            let mean = results::summarize(&rows, |v| *v).average;
+            let mean = TestView::scores(&view.cases).average;
             let exact = mean.as_ref().and_then(Fraction::compact);
             if mean.is_some() && exact.is_none() {
                 doc.omissions

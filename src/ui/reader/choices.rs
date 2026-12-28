@@ -153,7 +153,7 @@ fn comparisons(
     let mut p = Picker::new("Compare · saved baselines");
     for row in db.history()?.into_iter().flatten().filter(|s| s.id != id) {
         let mut label = format!("#{}  {}", row.number, row.title);
-        if native || row.imported {
+        if native || !db.has_trial_records(row.id)? {
             match public_pair(db, id, row.id, set) {
                 Ok(_) => p.add(label, Pick::Against(row.id, None)),
                 Err(e) => p.disabled(label, e.message),
@@ -259,7 +259,7 @@ impl Screen {
             let picker = match pick {
                 Pick::Compare => comparisons(&db, id, set, native, replayable)?,
                 Pick::Grades => grade_picker(&db, id)?,
-                Pick::Against(other, _) if native || db.is_import(other)? => {
+                Pick::Against(other, _) if native || !db.has_trial_records(other)? => {
                     let body = public_pair(&db, id, other, set)?;
                     return Ok(Box::new(move |s| {
                         s.overlay = Some(Overlay::new("Historical changes", body))

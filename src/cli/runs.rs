@@ -237,13 +237,8 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
     };
     let db = history()?;
     let id = db.resolve_run(name)?;
-    if let Some(saved) = db.imported(id)? {
-        if set.is_some() {
-            return Err(Problem::invalid(
-                "grade_set",
-                "Only the imported grades are available.",
-            ));
-        }
+    if !db.has_trial_records(id)? {
+        let saved = db.inspect_report(id, set)?;
         let selected = if let Some((n, r)) = focus {
             Some(
                 saved
@@ -256,7 +251,12 @@ pub(super) fn show(args: &[&str]) -> Result<Report> {
         } else {
             None
         };
-        let mut text = String::from("Imported · no replay or regrade\n");
+        let source = if db.is_import(id)? {
+            "Imported"
+        } else {
+            "Reported"
+        };
+        let mut text = format!("{source} · no replay or regrade\n");
         if let Some(trial) = selected {
             text.push_str(&serde_json::to_string_pretty(trial).map_err(|_| usage())?);
         } else {
@@ -487,10 +487,10 @@ pub(super) fn compare(args: &[&str]) -> Result<Report> {
     };
     let db = history()?;
     let run = db.resolve_run(name)?;
-    let imported = db.is_import(run)?;
+    let reported = !db.has_trial_records(run)?;
     let against =
         match options.get("--against") {
-            None if imported => {
+            None if reported => {
                 return Err(Problem::invalid(
                     "baseline",
                     "Select a local baseline with --against RUN.",
@@ -501,7 +501,7 @@ pub(super) fn compare(args: &[&str]) -> Result<Report> {
                 Problem::invalid("baseline", "Select a baseline with --against RUN.")
             })?,
         };
-    if imported || db.is_import(against)? {
+    if reported || !db.has_trial_records(against)? {
         let pair = db.compare_reports(
             run,
             against,

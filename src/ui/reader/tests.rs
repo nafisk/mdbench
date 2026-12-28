@@ -153,6 +153,38 @@ fn unscored_case_layers_back_to_the_exact_test_scroll_without_private_sources() 
 }
 
 #[test]
+fn measured_history_opens_without_a_pack_or_any_trial_rows() {
+    let Card::Run(view, _) = card() else {
+        unreachable!()
+    };
+    let run = view.run;
+    let id = run.id;
+    let path = std::env::temp_dir()
+        .canonicalize()
+        .unwrap()
+        .join(format!("mdbench-{id}"));
+    let mut db = Store::open(&path).unwrap();
+    let latency = Measurement {
+        measure: Measure {
+            name: "latency".into(),
+            unit: Some("ms".into()),
+            rule: None,
+        },
+        observation: Observation::Value(Fraction::new(71, 2).unwrap()),
+        sample_count: None,
+        coverage: Coverage::new(1, 3),
+    };
+    db.save(&mdbench::store::Record::new(run, vec![latency]))
+        .unwrap();
+    let loaded = Card::load(&db, id, None);
+    drop(db);
+    std::fs::remove_dir_all(path).unwrap();
+    let loaded = loaded.unwrap();
+    assert_eq!(loaded.count(), 1);
+    assert_eq!(loaded.label(0), ("latency", "71/2 ms".into()));
+}
+
+#[test]
 fn native_metrics_preserve_units_and_keep_controls_outside_supplied_text() {
     let measure = |name: &str, unit: &str, n, d| Measurement {
         measure: Measure {

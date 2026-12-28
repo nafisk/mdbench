@@ -162,7 +162,7 @@ impl Store {
             item.checks = proposed.checks;
             item.improvements = proposed.improvements;
         }
-        let digest = pin(&item)?.to_string();
+        let digest = store::digest(&item)?.to_string();
         if tx.execute(
             "UPDATE author_slots SET proposal=NULL,version=version+1,item=?1,digest=?2,
                 validation=CASE WHEN digest=?2 THEN validation END

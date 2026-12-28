@@ -274,6 +274,24 @@ fn ten_distinct_results_produce_an_average_and_full_coverage() {
     assert_eq!(report["tests"], json!({"observed":10,"planned":10}));
     assert_eq!(report["trials"], json!({"observed":10,"planned":10}));
     let cases = report["cases"].as_array().unwrap();
+    let expected = [
+        ("export-flags", 9),
+        ("conflicting-rows", 4),
+        ("retry-budget", 9),
+        ("partial-writes", 9),
+        ("unicode-labels", 6),
+        ("stream-resume", 9),
+        ("duplicate-events", 9),
+        ("empty-input", 9),
+        ("atomic-export", 9),
+        ("interrupted-import", 9),
+    ];
+    assert_eq!(cases.len(), expected.len());
+    for (row, (id, score)) in cases.iter().zip(expected) {
+        assert_eq!(row["id"], id);
+        assert_eq!(row["trials"][0]["score"], score, "{id}");
+    }
+    assert_eq!(report["average"], "8.2");
     let sum: u64 = cases
         .iter()
         .map(|row| row["trials"][0]["score"].as_u64().unwrap())
@@ -631,6 +649,19 @@ fn native_records_keep_separate_measures_without_manufacturing_trials() {
     db.save(&Record::new(run, metrics.clone())).unwrap();
     let data = &home.json(&["export", "1"], "", 0)["data"];
     assert_eq!(data["reported"], json!(metrics));
+    let latency = &data["reported"][0];
+    assert_eq!(latency["measure"]["unit"], "ms");
+    assert_eq!(
+        latency["observation"]["value"],
+        json!({"numerator":71,"denominator":2})
+    );
+    assert_eq!(latency["coverage"], json!({"observed":1,"planned":3}));
+    let shown = home.json(&["show", "1"], "", 0);
+    assert_eq!(shown["data"]["report"]["document"], *data);
+    assert_eq!(shown["data"]["comparable"], false);
+    let comparison = home.json(&["compare", "1", "--against", "1"], "", 0);
+    assert_eq!(comparison["data"]["differences"], json!([]));
+    assert!(!comparison["data"]["reasons"].as_array().unwrap().is_empty());
     assert_eq!(data["cases"], json!([]));
     assert!(data["fingerprint"].is_null());
     let md = String::from_utf8(
@@ -716,12 +747,21 @@ fn subset_round_trips_through_read_only_history() {
     h.json(&["import", "https://example.invalid/file"], "", 2);
     assert_eq!(h.json(&["list"], "", 0), list);
     let db = rusqlite::Connection::open(h.0.join("history/history.db")).unwrap();
+    let set = "1".repeat(64);
+    for flag in ["--grade-set", "--against-grade-set"] {
+        let rejected = h.json(&["compare", "2", "--against", "1", flag, &set], "", 2);
+        assert_eq!(rejected["errors"][0]["code"], "grade_set");
+    }
     db.execute("UPDATE report_snapshots SET body='{}' WHERE number=1", [])
         .unwrap();
     assert_eq!(
         h.json(&["list"], "", 0)["data"]["runs"][1]["unavailable"],
         true
     );
+    for (a, b) in [("1", "2"), ("2", "1")] {
+        let rejected = h.json(&["compare", a, "--against", b], "", 2);
+        assert_eq!(rejected["errors"][0]["code"], "damaged");
+    }
     assert_eq!(h.json(&["show", "2"], "", 0), show);
     for table in ["stage_attempts", "runs", "active_packs"] {
         let count: i64 = db

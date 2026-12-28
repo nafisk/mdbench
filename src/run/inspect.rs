@@ -4,7 +4,7 @@ use crate::{
     draft::Draft,
     evidence::{Audience, Scope, View},
     metrics::Coverage,
-    results::{self, Case, Trial, Unavailable},
+    results,
     runtime::Outcome,
 };
 use std::collections::BTreeMap;
@@ -40,6 +40,16 @@ pub struct TestView {
     pub average: Option<String>,
     pub trials: Vec<TrialView>,
 }
+impl TestView {
+    pub(crate) fn scores(cases: &[Self]) -> results::Summary<()> {
+        results::summarize(
+            cases
+                .iter()
+                .map(|case| ((), case.trials.iter().map(|trial| trial.score))),
+        )
+    }
+}
+
 #[derive(Serialize)]
 pub struct Provenance {
     pub schema_version: Option<i64>,
@@ -232,11 +242,7 @@ impl Store {
         focus: Option<(usize, usize)>,
         set: Option<Digest>,
     ) -> Result<RunView> {
-        let _snapshot = self
-            .db
-            .is_autocommit()
-            .then(|| self.db.unchecked_transaction())
-            .transpose()?;
+        let _snapshot = self.read_snapshot()?;
         if self.is_import(id)? {
             return Err(Problem::invalid(
                 "imported",
@@ -319,10 +325,8 @@ impl Store {
             );
         }
         let mut cases = vec![];
-        let mut metrics = vec![];
         for (i, item) in draft.rows().iter().enumerate() {
             let mut trials = vec![];
-            let mut values = vec![];
             for repetition in 1..=repetitions {
                 let trial = slots
                     .remove(&(item.id.clone(), repetition as i64))
@@ -370,16 +374,7 @@ impl Store {
                     score,
                     reason,
                 });
-                values.push(Trial {
-                    answer: None,
-                    explanations: vec![],
-                    grade: score.ok_or(Unavailable::Pending),
-                });
             }
-            metrics.push(Case {
-                title: item.title.clone(),
-                trials: values,
-            });
             cases.push(TestView {
                 id: item.id.clone(),
                 title: item.title.clone(),
@@ -390,7 +385,7 @@ impl Store {
         if !slots.is_empty() {
             return Err(store::Error::Corrupt.into());
         }
-        let card = results::summarize(&metrics, |s| *s);
+        let card = TestView::scores(&cases);
         for (case, row) in cases.iter_mut().zip(&card.rows) {
             case.average = row.average.as_ref().map(|x| results::display(Some(x)));
         }

@@ -345,9 +345,22 @@ fn an_integrity_failure_stops_writes_without_hiding_an_intact_record() {
 
 #[test]
 fn a_pinned_reader_bounds_log_growth_until_checkpoint() {
-    let home = Home::new();
-    let reader = home.open();
-    let mut db = home.open();
+    let mut f = crate::runtime::tests::Fixture::new();
+    let reader = Store::open(&f.dir).unwrap();
+    let db = &mut f.db;
+    let request = crate::run::request_id("pinned").unwrap();
+    db.db
+        .execute(
+            "INSERT INTO requests(id,principal,payload,plan,grant_id,owner,started,status)
+         SELECT ?1,principal,?2,plan,id,?3,0,'active' FROM stage_grants",
+            params![
+                request.to_string(),
+                Digest::text("payload").to_string(),
+                f.request.owner.to_string()
+            ],
+        )
+        .unwrap();
+    assert_eq!(db.lookup("pinned").unwrap().status, "active");
     reader
         .db
         .execute_batch("BEGIN; SELECT count(*) FROM history;")
@@ -366,16 +379,10 @@ fn a_pinned_reader_bounds_log_growth_until_checkpoint() {
     }
     assert!((1..50).contains(&wrote));
     assert_eq!(db.save(&record()), Err(Error::Busy));
-    // The same control transaction used by Stop still acquires a writer.
-    let tx = db.immediate().unwrap();
-    tx.execute(
-        "UPDATE requests SET status='cancelled' WHERE status='active'",
-        [],
-    )
-    .unwrap();
-    commit_authority(tx).unwrap();
-    assert!(fs::metadata(home.0.join("history.db-wal")).unwrap().len() < 10 * 1024 * 1024);
+    assert_eq!(db.stop("pinned").unwrap().status, "cancelled");
+    assert!(fs::metadata(f.dir.join("history.db-wal")).unwrap().len() < 10 * 1024 * 1024);
     reader.db.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(reader.lookup("pinned").unwrap().status, "cancelled");
     db.save(&record()).unwrap();
     assert_eq!(db.history().unwrap().len(), wrote + 1);
 }

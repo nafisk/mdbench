@@ -383,11 +383,7 @@ impl Store {
         now: i64,
         local: Option<&Root>,
     ) -> Result<Review> {
-        let _snapshot = self
-            .db
-            .is_autocommit()
-            .then(|| self.db.unchecked_transaction())
-            .transpose()?;
+        let _snapshot = self.read_snapshot()?;
         self.check_revision(requested, approved, scope, now, local, false)
     }
 
