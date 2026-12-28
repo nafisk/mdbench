@@ -25,6 +25,7 @@ def fake_client():
     if args in (["login", "status"], ["models"]):
         assert not sys.stdin.read()
         if fault == "pause-check":
+            (home / "checking").touch()
             time.sleep(25)
         with (home / "checks").open("a") as log:
             print(args[0], file=log)
@@ -41,42 +42,43 @@ def fake_client():
             )
         else:
             assert args == ["models"]
+            listed = neon + "\tGemini Neon (XHigh)"
             print(
                 {
                     "missing": "gemini-4-neon-high\tGemini Neon (High)",
                     "preview": neon + "-preview",
                     "notice": "Cannot find " + neon,
-                    "blocked": neon + "\n  status: unavailable",
+                    "blocked": listed + "\n  status: unavailable",
+                    "neon-signedout": listed + "\nNot logged in",
                     "deprecated": neon + "/deprecated",
-                    "denied": neon + "   access denied",
+                    "denied": listed + "\nAccess denied",
                     "bad-label": neon + "\tGemini Neon (XHigh) disabled",
                     "diagnostic": "Error: model " + neon + " not found",
                     "locked": neon + " unavailable",
-                }.get(fault, neon + "\tGemini Neon (XHigh)")
+                }.get(fault, listed)
             )
         return
+    pairs = set(zip(args, args[1:]))
+    assert args.count("--model") == 1
     model = args[args.index("--model") + 1]
     assert model == (astra if codex else neon)
     if codex:
         assert args[0] == "exec" and args[-1] == "-"
-        assert {
-            "--json",
-            "--ephemeral",
-            "--ignore-user-config",
-            "--no-subagents",
-            "read-only",
-            "--no-read-memories",
-            "shell_tool",
-            "hooks",
-        } <= set(args)
+        assert {"--json", "--ephemeral", "--ignore-user-config", "--no-subagents",
+                "--no-read-memories"} <= set(args)
+        assert {("--sandbox", "read-only"), ("--web-search", "disabled"),
+                ("--enable", "skip_host_skill_discovery"), ("-c", "project_doc_max_bytes=0")} <= pairs
+        for feature in ("shell_tool", "shell_snapshot", "unified_exec", "goals", "sleep_tool",
+                        "multi_agent_v2", "in_app_chat", "hooks", "apps", "plugins",
+                        "image_generation", "view_image"):
+            assert ("--disable", feature) in pairs
         prompt = sys.stdin.read()
     else:
         assert "--sandbox" in args and "--disable-slash-commands" in args
-        assert (
-            "command(*)"
-            in json.loads(args[args.index("--settings") + 1])["permissions"]["deny"]
-        )
-        assert args.count("stream-json") == 2
+        denied = json.loads(args[args.index("--settings") + 1])["permissions"]["deny"]
+        assert {"read_file(*)", "write_file(*)", "command(*)", "unsandboxed(*)",
+                "read_url(*)", "execute_url(*)", "mcp(*)", "mcp(*/*)"} <= set(denied)
+        assert {("--input-format", "stream-json"), ("--output-format", "stream-json")} <= pairs
         event = json.load(sys.stdin)
         assert event["event"] == "user"
         prompt = event["message"]["content"]
@@ -164,7 +166,7 @@ if Path(sys.argv[0]).name in ("codex", "agy"):
     fake_client()
     sys.exit()
 
-from terminal import exercise, receive
+from terminal import exercise, receive, wait_for
 
 binary = Path(sys.argv[1] if len(sys.argv) > 1 else "target/debug/mdbench").resolve()
 
@@ -206,6 +208,7 @@ def preflight(fd, proc, root, env):
     press(b"\r", b"Model for this test set")
     (root / "fault").write_text("pause-check")
     press(b"c", b"Checking CLIs")
+    wait_for((root / "checking").exists, "Account check never started")
     press(b"\x1b", b"C Check CLIs")
     press(b"\r", b"S Settings")
     press(b"\x1b[B", b">  Create tests")
@@ -216,7 +219,9 @@ def preflight(fd, proc, root, env):
     press(b"\x1b[B", b">  Included usage only")
     press(b"\x1b[A", b">  Cancel")
     press(b"\x1b[B", b">  Included usage only")
+    (root / "checking").unlink()
     press(b"\r", b"Checking accounts")
+    wait_for((root / "checking").exists, "Draft preflight never started")
     press(b"\x1b", b"Stopped drafting")
     press(b"\x1b", b"This time")
     (root / "fault").write_text("signedout")
@@ -301,6 +306,7 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
     assert call("settings", "--check")["data"]["checks_passed"] == ["astra", "neon"]
     assert plan["data"]["recipient"] == f"{astra} + {neon}"
     assert neon in plan["data"]["approval_summary"]
+    assert plan["data"]["max_requests"] == 7
     approval = plan["ids"]["approval"]
     call(*args, "--model", "astra", "--approve", approval, status=2)
     skill.write_text("Keep order changed")
@@ -313,6 +319,7 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
         "preview",
         "notice",
         "blocked",
+        "neon-signedout",
         "deprecated",
         "locked",
         "denied",
@@ -336,10 +343,7 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     ) as proc:
-        until = time.monotonic() + 5
-        while not calls.read_text() and time.monotonic() < until:
-            time.sleep(0.03)
-        assert calls.read_text()
+        wait_for(calls.read_text, "No generation started")
         proc.send_signal(signal.SIGINT)
         out, _ = proc.communicate(timeout=4)
         assert json.loads(out)["status"] == "cancelled"
@@ -378,7 +382,12 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
             ]
         else:
             assert all(m == (astra if name == "astra" else neon) for _, m in seen)
-    assert len(call("discover", "list")["data"]["drafts"]) == 3
+    drafts = call("discover", "list")["data"]["drafts"]
+    assert len(drafts) == 3
+    follow_up = call(*args, "--after", drafts[0])
+    assert follow_up["data"]["max_requests"] == 7
+    assert follow_up["ids"]["approval"] != approval
+    call(*args, "--after", drafts[0], "--approve", approval, status=2)
     for failure, expected in [
         ("bad-review", 1),
         ("second", 2),

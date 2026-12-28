@@ -18,6 +18,9 @@ import time
 # OpenTUI writes only changed cells. Retain the rows between synchronized frames
 # so a word whose middle letter did not change is still visible to assertions.
 screens = {}
+pending = {}
+frame_start = b"\x1b[?2026h"
+frame_end = b"\x1b[?2026l"
 
 
 def painted(fd, data):
@@ -30,21 +33,65 @@ def painted(fd, data):
     return "\n".join("".join(line) for line in rows).encode()
 
 
-def receive(fd, process, until):
-    buf = bytearray()
+def wait_for(condition, label):
     end = time.monotonic() + 8
-    while time.monotonic() < end:
-        if select.select([fd], [], [], 0.1)[0]:
-            buf.extend(os.read(fd, 65536))
-        elif process.poll() is not None:
+    while not condition():
+        assert time.monotonic() < end, label
+        time.sleep(0.01)
+
+
+def receive(fd, process, until):
+    buf = bytearray(pending.pop(fd, b""))
+    consumed = 0
+    # Running evaluations may spend several seconds on each group of trials.
+    evaluation = until == b"Average"
+    deadline = time.monotonic() + (60 if evaluation else 8)
+    stall = time.monotonic() + 15
+    last = painted(fd, b"")
+    while time.monotonic() < min(deadline, stall):
+        if not select.select([fd], [], [], 0.1)[0]:
+            if process.poll() is not None:
+                break
+            continue
+        chunk = os.read(fd, 65536)
+        if not chunk:
             break
-        if until and b"\x1b[?2026l" in buf:
-            complete = buf.rsplit(b"\x1b[?2026l", 1)[0]
-            screen = painted(fd, complete)
-            if until in complete or until in screen:
-                return buf
-    assert not until and process.poll() is not None, (until, bytes(buf[-500:]))
+        buf.extend(chunk)
+        end = buf.rfind(frame_end, consumed)
+        if not until or end == -1:
+            continue
+        end += len(frame_end)
+        complete = buf[consumed:end]
+        consumed = end
+        screen = painted(fd, complete)
+        if until in screen or (until == frame_start and frame_start in complete):
+            pending[fd] = buf[end:]
+            return buf[:end]
+        if screen != last:
+            stall = time.monotonic() + 15
+            last = screen
+    assert not until and process.poll() is not None, (until, last.decode(errors="replace"))
     return buf
+
+
+def mixed_pipes(binary):
+    master, slave = pty.openpty()
+    try:
+        for stdin, stdout in [(slave, subprocess.PIPE), (subprocess.DEVNULL, slave)]:
+            for args in [[], ["SKILL.md", "--json"]]:
+                result = subprocess.run([binary, *args], stdin=stdin, stdout=stdout,
+                                        stderr=subprocess.PIPE, env={}, timeout=5)
+                assert result.returncode == 2 and b"\x1b" not in result.stderr
+                output = result.stdout
+                if stdout == slave:
+                    output = os.read(master, 8192) if select.select([master], [], [], 0)[0] else b""
+                if args:
+                    assert json.loads(output)["errors"]
+                else:
+                    assert not output and b"needs a terminal" in result.stderr
+    finally:
+        os.close(slave)
+        os.close(master)
 
 
 def exercise(command, action, marker, history=None, workflow=None):
@@ -105,6 +152,7 @@ def exercise(command, action, marker, history=None, workflow=None):
                     if proc.poll() is None:
                         proc.kill()
     finally:
+        pending.pop(master, None)
         del screens[master]
         os.close(slave)
         os.close(master)
@@ -116,6 +164,7 @@ if __name__ == "__main__":
     if len(sys.argv) == 3:
         exercise([sys.argv[1]], b"q", b"mdBench", sys.argv[2])
         sys.exit(0)
+    mixed_pipes(binary)
     for action in (b"q", b"\x03", signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         exercise([binary], action, b"New evaluation")
     exercise([binary, "SKILL.md"], b"q", b"New evaluation")

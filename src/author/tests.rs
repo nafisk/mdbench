@@ -141,6 +141,16 @@ fn code_requires_a_starter_and_linked_evidence() {
     let reference = asset!("private/reference.patch");
     let mut seen = BTreeSet::new();
     a.check(&n, &[&reference], &mut seen).unwrap();
+    let work = a.work.clone();
+    a.work = Work::Code {
+        starter: "export.py".into(),
+        entry: "missing_symbol".into(),
+    };
+    assert_eq!(
+        a.check(&n, &[&reference], &mut BTreeSet::new()),
+        Err(Issue::Incomplete)
+    );
+    a.work = work;
     n.rules[1].citations.remove("contract");
     n.rules[2].citations.remove("contract");
     assert_eq!(
@@ -179,6 +189,11 @@ fn extension_repair_and_proposals_pin_the_same_instructions_independently_of_the
         p.capture(Operation::Repair, None).unwrap().policy,
         revised.policy
     );
+    p.instructions.push('\0');
+    assert!(matches!(
+        p.capture(Operation::Repair, None),
+        Err(store::Error::UnsafeData)
+    ));
 }
 
 #[test]
@@ -263,8 +278,10 @@ fn writing_uses_independent_sessions_and_accepts_two_derivations() {
     examples[1].derivation = examples[0].derivation.clone();
     assert_eq!(result(&examples), Some(Issue::Conflict));
     examples[1].derivation = original;
+    let original = examples[3].expected_misses.clone();
     examples[3].expected_misses = examples[2].expected_misses.clone();
     assert_eq!(result(&examples), Some(Issue::Conflict));
+    examples[3].expected_misses = original;
     examples[2].answer = examples[0].answer.clone();
     assert_eq!(result(&examples), Some(Issue::Conflict));
 }
@@ -305,6 +322,10 @@ fn custom_criteria_bind_reviewed_pairs_and_do_not_fill_the_scorecard() {
     );
     let review = preview(&item, &pairs, &Policy::Binary).unwrap();
     assert!(approve(&item, &pairs, &Policy::Binary, review).is_ok());
+    assert_eq!(
+        approve(&item, &pairs, &Policy::Exact, review),
+        Err(Issue::Review)
+    );
     pairs[0].counterexample = "No destination".into();
     assert_eq!(
         approve(&item, &pairs, &Policy::Binary, review),
@@ -316,6 +337,10 @@ fn custom_criteria_bind_reviewed_pairs_and_do_not_fill_the_scorecard() {
         Err(Issue::Conflict)
     );
     assert!(serde_json::from_str::<Check>(r#"{"script":"external"}"#).is_err());
-    assert_eq!(item.checks.len(), 2);
-    assert!(item.improvements.is_empty());
+    pairs[0].counterexample = "Send to West".into();
+    item.improvements.push("Keep it concise".into());
+    assert_eq!(
+        preview(&item, &pairs, &Policy::Binary),
+        Err(Issue::SeparateSuite)
+    );
 }

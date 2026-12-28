@@ -84,10 +84,10 @@ fn ambiguous_or_missing_output_cannot_be_a_failure_or_a_score() {
     use mdbench::verify::check_one;
     let records = builtin().recording("conflicting-rows").unwrap();
     let tie = records.examples.iter().find(|e| e.id == "tie").unwrap();
-    assert_eq!(
-        check_one(tie, |_| Some(br#"{"conflict":"A"}"#.to_vec())),
-        Some(true)
-    );
+    let mut valid = br#"{"conflict":"A"}"#.to_vec();
+    valid.resize(mdbench::input::FILE_LIMIT, b' ');
+    assert_eq!(check_one(tie, |_| Some(valid.clone())), Some(true));
+    valid.push(b' ');
     assert_eq!(
         check_one(tie, |_| Some(br#"{"score":10}"#.to_vec())),
         Some(false)
@@ -96,7 +96,7 @@ fn ambiguous_or_missing_output_cannot_be_a_failure_or_a_score() {
         None,
         Some(vec![255]),
         Some(br#"{"conflict":"B","conflict":"A"}"#.to_vec()),
-        Some(vec![b' '; mdbench::input::FILE_LIMIT + 1]),
+        Some(valid),
     ] {
         assert_eq!(check_one(tie, |_| response), None);
     }

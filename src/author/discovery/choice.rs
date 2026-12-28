@@ -162,7 +162,7 @@ impl Plan {
                 previous,
                 choice.identity(),
                 instructions(previous.is_some())?,
-                REVIEW_LIMIT + 2 * count,
+                max_requests(count),
             ))?
             .as_bytes(),
         );
@@ -196,7 +196,7 @@ impl Plan {
             } else {
                 "One account check"
             },
-            REVIEW_LIMIT + 2 * self.count
+            max_requests(self.count)
         ))
     }
 }

@@ -218,10 +218,32 @@ fn malformed_output_is_terminal_and_retry_proof_is_bounded() {
 #[test]
 fn judge_retries_bind_the_same_saved_answer() {
     let mut f = Fixture::new(true);
-    let (source, _, answer) = saved_answer(&mut f, "stored answer");
+    let (source, trial, answer) = saved_answer(&mut f, "stored answer");
     let first = f.send();
     f.apply(f.event(first, Disposition::Transient)).unwrap();
     f.advance();
+    let changed =
+        f.db.retain(&crate::evidence::Artifact::patch(
+            Scope { job: source, trial },
+            Some("different valid answer"),
+            8192,
+        ))
+        .unwrap();
+    let replace = |db: &Store, digest: Digest| {
+        assert_eq!(
+            db.db
+                .execute(
+                    "UPDATE trial_outputs SET answer=?1 WHERE job=?2",
+                    params![digest.to_string(), source.to_string()]
+                )
+                .unwrap(),
+            1
+        );
+    };
+    replace(&f.db, changed);
+    f.request.key = id();
+    assert_eq!(f.db.reserve(&f.request, None), Err(Error::MissingAnswer));
+    replace(&f.db, answer);
     let second = f.send();
     f.apply(f.event(second, Disposition::Accepted(Digest::text("grade"))))
         .unwrap();

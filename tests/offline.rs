@@ -267,6 +267,20 @@ fn a_racing_duplicate_creates_one_group() {
 }
 
 #[test]
+fn plans_and_regrades_report_the_same_invalid_settings() {
+    let h = Home::new();
+    fs::write(h.0.join("settings.json"), r#"{"budget":"invalid"}"#).unwrap();
+    for kind in [["--skill", "-"], ["--regrade", "1"]] {
+        let result = h.json(
+            &["plan", kind[0], kind[1], "--settings", "settings.json"],
+            "Use plain language",
+            2,
+        );
+        assert_eq!(result["errors"][0]["code"], "settings");
+    }
+}
+
+#[test]
 fn ten_distinct_results_produce_an_average_and_full_coverage() {
     let run = Run::new(false, 1048576, "10");
     let response = run.home.json(&run.args(), "", 0);
