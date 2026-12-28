@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 mod choice;
 mod provider;
+pub mod scoring;
 pub use choice::{Choice, Plan};
 pub use provider::{connected, installed, require_clients};
 mod model;
@@ -258,6 +259,7 @@ enum Stage {
     Review,
     Draft,
     Audit,
+    Answer,
 }
 
 #[cfg(test)]

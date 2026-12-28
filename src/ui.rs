@@ -362,10 +362,9 @@ impl Screen {
             KeyCode::Enter if self.history.current_discovery().is_some() => {
                 let id = self.history.current_discovery().unwrap();
                 self.defer(move || {
-                    let draft = mdbench::cli::history()?.discovery(id)?;
-                    Ok(Box::new(move |s| {
-                        s.discovery = Some(discovery::Panel::list(draft))
-                    }))
+                    let db = mdbench::cli::history()?;
+                    let panel = discovery::Panel::load(&db, db.discovery(id)?)?;
+                    Ok(Box::new(move |s| s.discovery = Some(panel)))
                 })
             }
             KeyCode::Enter if self.history.current_draft().is_some() => {
@@ -445,14 +444,17 @@ fn attach(app: &App, state: Screen, mono: bool) {
             && cx.size().1 >= 16
             && state.active.is_none()
             && state.job.is_none()
-            && state.discovery.is_none()
             && state.models.is_none()
             && state.confirm.is_none()
-            && (state.choosing || state.review.is_some())
+            && (state.discovery.is_some() || state.choosing || state.review.is_some())
             && state.overlay.is_none()
             && !cx.is_quitting()
         {
-            if let Some(review) = &mut state.review {
+            if let Some(panel) = &mut state.discovery {
+                if let Some(editor) = panel.editor() {
+                    editor.insert(content);
+                }
+            } else if let Some(review) = &mut state.review {
                 review.put(content);
             } else {
                 state.chooser().put(content);
@@ -466,7 +468,11 @@ fn attach(app: &App, state: Screen, mono: bool) {
             if state.models.is_some() && state.job.is_some() {
                 state.model_key(KeyCode::Escape);
                 state.draw(cx, &widget, mono);
-            } else if matches!(state.discovery, Some(discovery::Panel::Busy(..))) {
+            } else if state
+                .discovery
+                .as_ref()
+                .is_some_and(discovery::Panel::running)
+            {
                 state.discovery_key(KeyCode::Escape, cx.size().1.into());
                 state.draw(cx, &widget, mono);
             } else if state.active.is_some() {
@@ -490,7 +496,9 @@ fn attach(app: &App, state: Screen, mono: bool) {
             return;
         }
         let mut state = screen.borrow_mut();
-        let editing = if let Some(review) = &mut state.review {
+        let editing = if let Some(panel) = &mut state.discovery {
+            panel.editor().is_some()
+        } else if let Some(review) = &mut state.review {
             review.editing()
         } else {
             state.choosing && state.chooser().editing()

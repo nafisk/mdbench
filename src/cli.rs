@@ -33,6 +33,9 @@ mdbench settings [--check | --model astra|neon|both|apple|recorded]
 mdbench discover --skill FILE [--tests N] [--after ID] [--model MODEL] [--approve ID]
 mdbench discover --skill FILE [--tests N] [--after ID] --on-device
 mdbench discover list | show ID
+mdbench discover edit ID --case N [--file SHEET_JSON [--approve ID]]
+mdbench discover run ID [--case N] (--skill FILE | --answers JSON_FILE) [--approve ID]
+mdbench discover scores ID | result SCORE_ID
 mdbench plan --skill FILE --generate [--tests N] (recorded simulation)
 mdbench plan --extend DRAFT --tests TOTAL
 mdbench plan --repair DRAFT --case N | --propose-checks DRAFT --case N

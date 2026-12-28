@@ -39,7 +39,7 @@ skill and selected idea. The independent reviewer receives only the cited rule
 and one test, including the proposed answer. In combined mode Astra
 (`gpt-6.3-astra`) and Neon (`gemini-4-neon-xhigh`) alternate skill reviews.
 Astra writes each draft. Neon reviews it. Local history records the requested
-models, proposals and independent findings. These drafts cannot start trials.
+models, proposals and independent findings. [Review and score](cli.md#score-skill-tests-locally) a separate copy locally. Neither external client receives scoring requests.
 
 Each request starts a fresh CLI process in an empty private directory.
 Prompts travel over stdin. The child gets a minimal environment without

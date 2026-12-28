@@ -37,6 +37,10 @@ private struct Audit: Encodable {
 private func generate(_ instructions: String, _ prompt: String, _ stage: UInt8) async throws -> Data {
     let session = LanguageModelSession(model: SystemLanguageModel.default, tools: [], instructions: instructions)
     let options = GenerationOptions(temperature: 0.4, maximumResponseTokens: 1600)
+    if stage == 3 {
+        let answer = try await session.respond(to: prompt, options: options)
+        return try JSONEncoder().encode(answer.content)
+    }
     if stage == 2 {
         let answer = try await session.respond(to: prompt, generating: Audit.self, options: options)
         return try JSONEncoder().encode(answer.content)

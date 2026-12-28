@@ -1,4 +1,5 @@
 use super::*;
+use crate::author::discovery::scoring::{Candidate, Evaluation, Scores, Sheet};
 use crate::author::discovery::{self, Choice, Discovery, Plan};
 
 pub(super) fn settings(args: &[&str]) -> Result<Report> {
@@ -38,6 +39,12 @@ pub(super) fn settings(args: &[&str]) -> Result<Report> {
 
 pub(super) fn run(args: &[&str]) -> Result<Report> {
     match args {
+        ["result", id] => {
+            return Ok(scores(
+                history()?.skill_score(id.parse().map_err(|_| usage())?)?,
+            ));
+        }
+        [op @ ("edit" | "run" | "scores"), id, rest @ ..] => return scoring(op, id, rest),
         ["list"] => {
             let ids = history()?.discoveries()?;
             let text = ids
@@ -199,4 +206,119 @@ fn report(d: Discovery) -> Report {
         );
     }
     response
+}
+
+fn scores(s: Scores) -> Report {
+    let (count, average) = s.totals();
+    let mut report = Report::complete(
+        json!({"score":s.id,"discovery":s.discovery}),
+        json!({"result":s,"scored":count,"average_percent":average}),
+        s.summary(),
+    );
+    if count < s.trials.len() {
+        report.status = crate::report::Status::Partial
+    }
+    report
+}
+
+fn scoring(op: &str, id: &str, mut args: &[&str]) -> Result<Report> {
+    let db = history()?;
+    let d = db.discovery(id.parse().map_err(|_| usage())?)?;
+    let book = db.workbook(&d)?;
+    if op == "scores" && args.is_empty() {
+        let text = book
+            .scores
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Ok(Report::complete(
+            json!({"discovery":d.id}),
+            json!({"scores":book.scores,"ready":book.ready.keys().collect::<Vec<_>>()}),
+            text,
+        ));
+    }
+    let mut only = None;
+    if let ["--case", n, rest @ ..] = args {
+        only = Some(n.parse::<usize>().map_err(|_| usage())?);
+        args = rest;
+    }
+    let approval = if let [rest @ .., "--approve", id] = args {
+        args = rest;
+        Some(id.parse::<Digest>().map_err(|_| usage())?)
+    } else {
+        None
+    };
+    let file = |name: &str| -> Result<String> {
+        let text = read_file(name)?;
+        if !crate::evidence::structured::unique(&text) {
+            return Err(usage());
+        }
+        Ok(text)
+    };
+    if op == "edit" {
+        let n = only.ok_or_else(usage)?;
+        let row = d.selected().get(n.wrapping_sub(1)).ok_or_else(usage)?;
+        let t = row
+            .test
+            .as_ref()
+            .ok_or_else(|| Problem::invalid("case", "Choose a completed draft."))?;
+        if args.is_empty() && approval.is_none() {
+            let sheet = book
+                .ready
+                .get(&n)
+                .map_or_else(|| Sheet::from_test(t), |c| c.sheet.clone());
+            return Ok(Report::complete(
+                json!({"discovery":d.id}),
+                json!({"sheet":sheet,"audit":row.audit}),
+                serde_json::to_string_pretty(&sheet).map_err(|_| usage())?,
+            ));
+        }
+        let ["--file", path] = args else {
+            return Err(usage());
+        };
+        let sheet: Sheet = serde_json::from_str(&file(path)?)
+            .map_err(|_| Problem::invalid("sheet", "Use the JSON template from discover edit."))?;
+        let id = db.check_sheet(&d, n, &sheet, approval)?;
+        let text = if approval.is_some() {
+            format!("Test {n:02} ready. No evaluation started.")
+        } else {
+            format!(
+                "{}\n\n{}\n\nReview these controls, then repeat with --approve {id}",
+                row.audit
+                    .as_ref()
+                    .map_or("No independent review", |a| a.reason.as_str()),
+                sheet.summary()
+            )
+        };
+        return Ok(Report::complete(
+            json!({"discovery":d.id,"approval":id}),
+            json!({"sheet":sheet,"audit":row.audit,"validated":true,"saved":approval.is_some()}),
+            text,
+        ));
+    }
+    let candidate = match (op, args) {
+        ("run", ["--skill", path]) => Candidate::Apple(capture(path)?),
+        ("run", ["--answers", path]) => {
+            Candidate::Supplied(serde_json::from_str(&file(path)?).map_err(|_| {
+                Problem::invalid(
+                    "answers",
+                    "Use a JSON object with test numbers and text answers.",
+                )
+            })?)
+        }
+        _ => return Err(usage()),
+    };
+    let plan = Evaluation::prepare(&d, &book, only, candidate)?;
+    if let Some(id) = approval {
+        let signals =
+            Interrupts::listen().map_err(|_| Problem::failed("Cannot handle cancellation."))?;
+        return Ok(scores(db.evaluate(plan, id, &signals.flag, |_| {})?));
+    }
+    let id = plan.approval();
+    Ok(Report::complete(
+        json!({"approval":id,"discovery":d.id}),
+        json!({"summary":plan.summary,"dispatched":false}),
+        format!("{}\nRepeat with --approve {id}", plan.summary),
+    ))
 }

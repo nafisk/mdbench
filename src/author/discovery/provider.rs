@@ -296,6 +296,7 @@ pub(super) fn preflight(choice: Choice, stop: &AtomicBool) -> Result<()> {
 
 fn contract(stage: Stage) -> &'static str {
     match stage {
+        Stage::Answer => unreachable!("local answers never use an external client"),
         Stage::Review => {
             r#"{"ideas":[{"quote":"string","title":"string","failure":"string","risk":"string","impact":1,"frequency":1}]}"#
         }
