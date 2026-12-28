@@ -1,61 +1,32 @@
 use mdbench::{
     identity::{ActivityId, Digest},
-    input::Root,
     pack::{Pack, registry::Action},
     store::{Error, Store},
 };
-use serde_json::{Value, json};
-use std::{
-    fs,
-    os::unix::fs::DirBuilderExt,
-    path::{Path, PathBuf},
-};
-
-struct Fixture(PathBuf);
+use serde_json::json;
+use std::fs;
+#[path = "support/mini_pack.rs"]
+mod mini_pack;
+use mini_pack::Fixture;
 impl Fixture {
-    fn new() -> Self {
-        let dir = std::env::temp_dir()
-            .canonicalize()
-            .unwrap()
-            .join(format!("mdbench-{}", ActivityId::new().unwrap()));
-        fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
-        let base = Path::new("tests/fixtures/packs/mini");
-        for entry in fs::read_dir(base).unwrap() {
-            let e = entry.unwrap();
-            fs::copy(e.path(), dir.join(e.file_name())).unwrap();
-        }
-        Self(dir)
-    }
     fn store(&self) -> Store {
         Store::open(&self.0.join("store")).unwrap()
     }
-    fn root(&self) -> Root {
-        Root::open(&self.0).unwrap()
-    }
     fn pack(&self, source: &str, cache: bool, parent: Option<(Digest, bool)>) -> Pack {
-        let mut m: Value =
-            serde_json::from_str(include_str!("fixtures/packs/mini/pack.json")).unwrap();
+        let mut m = self.manifest();
         m["source"] = json!(source);
         m["terms"]["cache"] = json!(cache);
         if let Some((digest, replaces)) = parent {
             m["lineage"] = json!([{"case":"restore","parent":digest,"replaces":replaces,"changes":"Updated instructions"}]);
         }
         self.write("pack.json", &m.to_string());
-        Pack::load(&self.root(), None).unwrap()
-    }
-    fn write(&self, name: &str, text: &str) {
-        fs::write(self.0.join(name), text).unwrap();
+        Pack::load(&self.open(), None).unwrap()
     }
     fn assert_absent(&self, marker: &str) {
         for entry in fs::read_dir(self.0.join("store")).unwrap() {
             let data = fs::read(entry.unwrap().path()).unwrap();
             assert!(!data.windows(marker.len()).any(|b| b == marker.as_bytes()));
         }
-    }
-}
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
     }
 }
 fn id(p: &Pack) -> Digest {
@@ -103,15 +74,15 @@ fn restricted_data_and_unsafe_inputs_do_not_reach_storage() {
     let pin = restricted.revision();
     db.install_pack(&restricted).unwrap();
     assert!(matches!(db.pinned_pack(pin, None), Err(Error::Missing)));
-    assert!(db.pinned_pack(pin, Some(&f.root())).is_ok());
+    assert!(db.pinned_pack(pin, Some(&f.open())).is_ok());
     f.write("reference.txt", "changed");
     assert!(
-        db.pinned_file(pin, "reference.txt", Some(&f.root()))
+        db.pinned_file(pin, "reference.txt", Some(&f.open()))
             .is_err()
     );
-    assert!(db.pinned_file(pin, "starter.txt", Some(&f.root())).is_ok());
+    assert!(db.pinned_file(pin, "starter.txt", Some(&f.open())).is_ok());
     f.write("starter.txt", "API_KEY=synthetic-never-persist");
-    assert!(Pack::load(&f.root(), None).is_err());
+    assert!(Pack::load(&f.open(), None).is_err());
     assert_eq!(db.installed().unwrap()[0].revision, pin);
     f.assert_absent(marker);
     f.assert_absent("synthetic-never-persist");
@@ -219,7 +190,7 @@ fn a_changed_uncached_file_blocks_only_dependent_cases() {
     let mut db = f.store();
     let pack = f.pack("external", false, None);
     db.install_pack(&pack).unwrap();
-    let root = f.root();
+    let root = f.open();
     let pin = pack.revision();
     assert_eq!(
         db.pinned_file(pin, "reference.txt", Some(&root)),
@@ -305,12 +276,12 @@ fn admission_checks_only_the_files_of_the_selected_case() {
     f.write("terms.md", "replaced");
     f.write("pack.json", "new");
     assert!(
-        db.check_review_at(id, id, &scope, 10, Some(&f.root()))
+        db.check_review_at(id, id, &scope, 10, Some(&f.open()))
             .is_ok()
     );
     f.write("control.md", "replaced");
     assert!(
-        db.check_review_at(id, id, &scope, 10, Some(&f.root()))
+        db.check_review_at(id, id, &scope, 10, Some(&f.open()))
             .is_err()
     );
 }

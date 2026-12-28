@@ -5,8 +5,7 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import tempfile
-import time
-from terminal import exercise, receive
+from terminal import apply_grant, exercise, receive
 
 binary = Path("target/debug/mdbench").resolve()
 frame = b"\x1b[?2026h"
@@ -44,14 +43,7 @@ def review(master, process, root, env):
             output = subprocess.check_output([binary, *args, "--json"], env=env, cwd=work)
             return json.loads(output)
 
-        policy = cli("grant", "template", plan)["data"]["policy"]
-        policy["expires"] = int(time.time()) + 3600
-        directory = root / "history/operator"
-        directory.mkdir(mode=0o700)
-        file = directory / "grant.json"
-        file.write_text(json.dumps(policy))
-        file.chmod(0o600)
-        cli("grant", "apply", "--file", file)
+        apply_grant(cli, plan, root / "history/operator/grant.json")
         assert counts() == [1, 0, 0]
         press(b"r", b"Average")
     else:

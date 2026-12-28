@@ -5,8 +5,7 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import tempfile
-import time
-from terminal import exercise, receive
+from terminal import apply_grant, exercise, receive
 
 binary = Path("target/debug/mdbench").resolve()
 frame = b"\x1b[?2026h"
@@ -100,14 +99,7 @@ def seed(key):
     else:
         plan = cli("plan", "--skill", "-", "--pack", name, "--tests", "1",
                    text="Keep existing flags. " + key)["ids"]["plan"]
-    policy = cli("grant", "template", plan)["data"]["policy"]
-    policy["expires"] = int(time.time()) + 3600
-    folder = history / "operator"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    path = folder / "scope.json"
-    path.write_text(json.dumps(policy))
-    path.chmod(0o600)
-    grant = cli("grant", "apply", "--file", path)["ids"]["grant"]
+    grant = apply_grant(cli, plan, history / "operator/scope.json")
     if key == "first":
         db.execute("INSERT INTO sqlite_sequence(name,seq) VALUES('history',40)")
     cli("run", plan, "--approve", plan, "--grant", grant, "--request", key)

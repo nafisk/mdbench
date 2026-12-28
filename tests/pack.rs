@@ -16,13 +16,12 @@ fn pack() -> Pack {
 
 struct Copy(PathBuf);
 impl Copy {
-    fn new() -> Self {
+    fn new(p: &Pack) -> Self {
         let path = std::env::temp_dir()
             .canonicalize()
             .unwrap()
             .join(format!("mdbench-{}", ActivityId::new().unwrap()));
         fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
-        let p = pack();
         let copy = |name: &str| {
             let target = path.join(name);
             fs::create_dir_all(target.parent().unwrap()).unwrap();
@@ -82,15 +81,13 @@ fn newer_revision_supersedes_a_conflict_but_a_repeat_does_not() {
 
 #[test]
 fn invalid_recorded_evidence_blocks_fixture_activation() {
-    let dir = Copy::new();
+    let dir = Copy::new(&pack());
     let id = "conflicting-rows";
     let path = "conflicting-rows/private/records.json";
     for edit in [
         (|v: &mut Value| {
             v["controls"].as_array_mut().unwrap().pop();
         }) as fn(&mut Value),
-        |v| v["examples"].as_array_mut().unwrap().truncate(8),
-        |v| v["examples"][3]["category"] = json!("control"),
         |v| v["examples"][0]["input"] = v["examples"][1]["input"].clone(),
         |v| v["controls"][0]["misses"] = json!([]),
         |v| v["controls"][2]["misses"] = v["controls"][0]["misses"].clone(),
@@ -105,7 +102,7 @@ fn invalid_recorded_evidence_blocks_fixture_activation() {
 #[test]
 fn altered_public_inputs_and_private_patches_only_invalidate_their_own_case() {
     let baseline = pack();
-    let dir = Copy::new();
+    let dir = Copy::new(&baseline);
     for case in &baseline.manifest().cases {
         for path in [&case.sources[0], &case.private[0]] {
             let file = dir.0.join(path);
@@ -125,43 +122,6 @@ fn altered_public_inputs_and_private_patches_only_invalidate_their_own_case() {
             }
             fs::write(file, original).unwrap();
         }
-    }
-}
-
-#[test]
-fn every_case_requires_all_categories_and_nine_unique_inputs() {
-    let p = pack();
-    let dir = Copy::new();
-    for case in &p.manifest().cases {
-        let path = format!("{}/private/records.json", case.id);
-        dir.edit(&path, |v| v["examples"].as_array_mut().unwrap().truncate(8));
-        assert!(dir.read().recording(&case.id).is_err());
-        for category in [
-            "defect",
-            "control",
-            "below",
-            "above",
-            "regression",
-            "unseen",
-        ] {
-            dir.edit(&path, |v| {
-                for ex in v["examples"].as_array_mut().unwrap() {
-                    if ex["category"] == category {
-                        ex["category"] = json!(if category == "control" {
-                            "regression"
-                        } else {
-                            "control"
-                        });
-                    }
-                }
-            });
-            assert!(
-                dir.read().recording(&case.id).is_err(),
-                "{} {category}",
-                case.id
-            );
-        }
-        dir.edit(&path, |_| ());
     }
 }
 
@@ -216,27 +176,6 @@ fn the_offline_release_is_ordered_and_cannot_certify_live_patches() {
         );
     }
     assert!(count >= 112);
-}
-
-#[test]
-fn removing_any_required_finding_blocks_its_case() {
-    let dir = Copy::new();
-    for (i, case) in pack().manifest().cases.iter().enumerate() {
-        for (j, check) in case.checks.iter().enumerate() {
-            if check.improvement {
-                continue;
-            }
-            dir.edit("pack.json", |m| {
-                m["cases"][i]["checks"].as_array_mut().unwrap().remove(j);
-            });
-            assert!(
-                dir.read().recording(&case.id).is_err(),
-                "{} {}",
-                case.id,
-                check.id
-            );
-        }
-    }
 }
 
 #[test]

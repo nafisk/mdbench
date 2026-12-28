@@ -148,25 +148,18 @@ fn mid_read_replacement_or_truncation_is_not_a_snapshot() {
 }
 
 #[test]
-fn invalid_replacement_never_becomes_an_empty_skill_or_overwrites_a_draft() {
+fn blank_skill_and_sensitive_attachments_are_rejected_without_disclosure() {
     let dir = Fixture::new();
     dir.write("SKILL.md", "current");
     dir.write("empty.md", "  \n");
     dir.write("good", "guide");
     dir.write("bad", "API_KEY=synthetic-test-marker");
     let root = dir.root();
-    let mut draft = Skill::Reviewed(root.skill(".", &[]).unwrap());
-    let replace = |slot: &mut Skill| -> Result<()> {
-        *slot = Skill::Reviewed(root.skill(".", &["good", "bad"])?);
-        Ok(())
-    };
-    let error = replace(&mut draft).unwrap_err();
+    let saved = root.skill(".", &[]).unwrap();
+    let error = root.skill(".", &["good", "bad"]).err().unwrap();
     assert_eq!(error, Error::Sensitive);
     assert!(!format!("{error:?} {error}").contains("synthetic-test-marker"));
     assert!(matches!(root.skill("empty.md", &[]), Err(Error::Empty)));
-    let Skill::Reviewed(saved) = draft else {
-        panic!("lost draft")
-    };
     assert!(saved.files().is_empty());
     assert_eq!(saved.markdown(), "current");
     assert_eq!(saved.source(), Some("SKILL.md"));

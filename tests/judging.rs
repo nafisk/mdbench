@@ -1,33 +1,14 @@
+#[path = "support/grant_file.rs"]
+mod grant_file;
 mod support;
-use serde_json::{Value, json};
-use std::{
-    fs,
-    os::unix::fs::{DirBuilderExt, PermissionsExt},
-};
+use serde_json::json;
+use std::fs;
 use support::Home;
 
 fn grant(home: &Home, plan: &str, limit: u32) -> String {
-    let mut policy = home.json(&["grant", "template", plan], "", 0)["data"]["policy"].clone();
-    policy["expires"] = json!(4102444800_i64);
+    let mut policy = grant_file::policy(home, plan);
     policy["max_judgments"] = json!(limit);
-    let path = home.0.join("history/operator/judge.json");
-    fs::write(&path, policy.to_string()).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
-    let output = home
-        .command()
-        .current_dir(home.0.join("work"))
-        .args(["grant", "apply", "--file", path.to_str().unwrap(), "--json"])
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    serde_json::from_slice::<Value>(&output.stdout).unwrap()["ids"]["grant"]
-        .as_str()
-        .unwrap()
-        .to_owned()
+    grant_file::apply(home, policy, "judge.json", "work")
 }
 
 #[test]
@@ -48,11 +29,6 @@ fn judge_quota_resume_reuses_the_checkpoint_without_rerunning_any_checks() {
     );
     let plan = review["ids"]["plan"].as_str().unwrap();
     assert_eq!(review["data"]["review"]["estimate"]["judge_attempts"], 1);
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .create(home.0.join("history/operator"))
-        .unwrap();
-    fs::create_dir(home.0.join("work")).unwrap();
     let run = |id: &str, key: &str, limit, code| {
         home.json(
             &[
@@ -127,11 +103,6 @@ fn original(count: &str) -> (Home, rusqlite::Connection) {
         0,
     );
     let id = plan["ids"]["plan"].as_str().unwrap();
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .create(home.0.join("history/operator"))
-        .unwrap();
-    fs::create_dir(home.0.join("work")).unwrap();
     let g = grant(&home, id, 1);
     home.json(
         &[

@@ -139,7 +139,7 @@ impl store::Store {
 }
 
 #[test]
-fn composed_release_preserves_case_identity_and_inherits_notices() {
+fn composed_release_preserves_original_case_pins_and_adds_three_cases() {
     let base = crate::cli::builtin().unwrap();
     let ids = base
         .manifest()

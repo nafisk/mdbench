@@ -114,10 +114,18 @@ fn pilot_grant_is_distinct_and_one_retry_is_not_a_sample() {
         .filter_map(|slot| slot.requested_seed)
         .collect::<BTreeSet<_>>();
     assert_eq!(seeds.len(), 100);
-    for pair in schedule.planned.as_chunks::<2>().0 {
-        assert_eq!(pair[0].case, pair[1].case);
-        assert_eq!(pair[0].repetition, pair[1].repetition);
-        assert_ne!(pair[0].run, pair[1].run);
+    let mut pairs: Vec<_> = (0..50).collect();
+    let seed = Digest::list(&[schedule.seed, Digest::text("pairs")]);
+    pairs.sort_by_key(|&i| Digest::list(&[seed, Digest::integer(i as i128)]));
+    let mut leads = [0, 1];
+    leads.sort_by_key(|&i| Digest::list(&[schedule.seed, Digest::integer(i as i128)]));
+    for (pos, index) in pairs.into_iter().enumerate() {
+        for offset in 0..2 {
+            let slot = &schedule.planned[2 * pos + offset];
+            assert_eq!(slot.case, review.candidate.members()[index % 10].id);
+            assert_eq!(slot.repetition, index / 10 + 1);
+            assert_eq!(slot.run, receipt.runs[leads[(pos + offset) % 2]]);
+        }
     }
     for run in receipt.runs {
         let v = f.db.inspect(run, None).unwrap();

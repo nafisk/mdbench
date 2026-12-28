@@ -1,34 +1,13 @@
 use mdbench::{
-    identity::ActivityId,
-    input::{Error as InputError, Root},
+    input::Error as InputError,
     pack::{Error, Pack, Track},
 };
 use serde_json::{Value, json};
-use std::{fs, os::unix::fs::DirBuilderExt, path::PathBuf};
-
-struct Fixture(PathBuf);
+use std::fs;
+#[path = "support/mini_pack.rs"]
+mod mini_pack;
+use mini_pack::Fixture;
 impl Fixture {
-    fn new() -> Self {
-        let dir = std::env::temp_dir()
-            .canonicalize()
-            .unwrap()
-            .join(format!("mdbench-{}", ActivityId::new().unwrap()));
-        fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
-        for file in fs::read_dir("tests/fixtures/packs/mini").unwrap() {
-            let file = file.unwrap();
-            fs::copy(file.path(), dir.join(file.file_name())).unwrap();
-        }
-        Self(dir)
-    }
-    fn write(&self, file: &str, data: &str) {
-        fs::write(self.0.join(file), data).unwrap();
-    }
-    fn manifest(&self) -> Value {
-        serde_json::from_str(include_str!("fixtures/packs/mini/pack.json")).unwrap()
-    }
-    fn open(&self) -> Root {
-        Root::open(&self.0).unwrap()
-    }
     fn load(&self) -> Result<Pack, Error> {
         Pack::load(&self.open(), None)
     }
@@ -39,12 +18,6 @@ impl Fixture {
         self.load()
     }
 }
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
-    }
-}
-
 #[test]
 fn namespaced_pins_are_independent_of_display_tags() {
     let f = Fixture::new();

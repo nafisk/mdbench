@@ -8,9 +8,8 @@ import struct
 import subprocess
 import tempfile
 import termios
-import time
 
-from terminal import exercise, receive, painted, screens
+from terminal import apply_grant, exercise, receive, painted, screens
 
 ui = Path("target/debug/mdbench").resolve()
 headless = Path(os.environ["MDBENCH_HEADLESS"]).resolve()
@@ -83,14 +82,7 @@ if __name__ == "__main__":
         history = base / "history"
         other = dict(HOME=str(base), MDBENCH_HOME=str(history))
         plan = cli(other, "plan", "--skill", skill, "--compare-without-skill")["ids"]["plan"]
-        policy = cli(other, "grant", "template", plan)["data"]["policy"]
-        policy["expires"] = int(time.time()) + 3600
-        operator = history / "operator"
-        operator.mkdir(mode=0o700)
-        file = operator / "review.json"
-        file.write_text(json.dumps(policy))
-        file.chmod(0o600)
-        grant = cli(other, "grant", "apply", "--file", file)["ids"]["grant"]
+        grant = apply_grant(lambda *args: cli(other, *args), plan, history / "operator/review.json")
         cli(other, "run", plan, "--approve", plan, "--grant", grant, "--request", "cli-pair")
         exercise([ui, skill], b"q", b"New evaluation", workflow=keyboard)
         print("Both saved pairs agree across 20 answers, 120 checks and two averages.")

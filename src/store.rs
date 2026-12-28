@@ -410,7 +410,7 @@ pub(crate) fn digest(value: &impl Serialize) -> Result<Digest> {
 }
 
 pub(crate) fn encode(value: &impl Serialize) -> Result<String> {
-    pack::screened(value).map_err(|_| Error::UnsafeData)?;
+    pack::checked_value(value).map_err(|_| Error::UnsafeData)?;
     let text = serde_json::to_string(value).map_err(|_| Error::UnsafeData)?;
     if text.len() > FILE_LIMIT {
         return Err(Error::TooLarge);
@@ -424,7 +424,7 @@ pub(crate) fn decode<T: DeserializeOwned + Serialize>(text: &str) -> Result<T> {
         return Err(Error::TooLarge);
     }
     let data = serde_json::from_str(text).map_err(|_| Error::Corrupt)?;
-    pack::screened(&data).map_err(|_| Error::Corrupt)?;
+    pack::checked_value(&data).map_err(|_| Error::Corrupt)?;
     Ok(data)
 }
 

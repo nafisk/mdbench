@@ -33,6 +33,15 @@ def painted(fd, data):
     return "\n".join("".join(line) for line in rows).encode()
 
 
+def apply_grant(cli, plan, path):
+    policy = cli("grant", "template", plan)["data"]["policy"]
+    policy["expires"] = int(time.time()) + 3600
+    path.parent.mkdir(mode=0o700, exist_ok=True)
+    path.write_text(json.dumps(policy))
+    path.chmod(0o600)
+    return cli("grant", "apply", "--file", path)["ids"]["grant"]
+
+
 def wait_for(condition, label):
     end = time.monotonic() + 8
     while not condition():
