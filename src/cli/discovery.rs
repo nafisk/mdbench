@@ -113,11 +113,19 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
     } else {
         history()?.authoring_model()?.unwrap_or(Choice::Both)
     };
-    let plan = Plan::new(&skill, count, previous, choice)?;
+    let earlier = previous.map(|id| history()?.discovery(id)).transpose()?;
+    let plan = Plan::new(&skill, count, earlier.as_ref(), choice)?;
     if !local && approval.is_none() {
         let text = plan.summary(&skill)?;
-        return Ok(Report::complete(
-            json!({"approval":plan.id}),
+        let unavailable = if crate::policy::grant::untrusted_job() {
+            Some("Preview only. Use a trusted local session to approve.".to_owned())
+        } else if choice == Choice::Apple && !discovery::ENABLED {
+            Some(choice.details().to_owned())
+        } else {
+            discovery::require_clients(choice).err().map(|e| e.message)
+        };
+        let mut preview = Report::complete(
+            json!({}),
             json!({
                 "skill":skill.digest("instruction"),"requested":count,"previous":previous,
                 "model":choice,"recipient":choice.identity(),
@@ -126,8 +134,20 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
                 "max_requests":discovery::max_requests(count),"dispatched":false,
                 "on_device_build":discovery::ENABLED
             }),
-            format!("{text}\nUse --approve {} for this request.", plan.id),
-        ));
+            text,
+        );
+        if let Some(message) = unavailable {
+            preview.warnings.push(message);
+        } else {
+            preview.ids["approval"] = json!(plan.id);
+            write!(
+                preview.text,
+                "\nUse --approve {} for this request.",
+                plan.id
+            )
+            .unwrap();
+        }
+        return Ok(preview);
     }
     if !local && approval != Some(plan.id.to_string().as_str()) {
         return Err(Problem::invalid(

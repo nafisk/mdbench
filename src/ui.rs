@@ -305,7 +305,7 @@ impl Screen {
                         return;
                     }
                     let choice = picker.choice();
-                    self.propose_discovery(skill, count, None, choice);
+                    self.propose_discovery(skill, count, choice);
                     return;
                 }
                 let mut setup = std::mem::take(picker);

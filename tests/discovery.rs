@@ -32,6 +32,9 @@ fn preview_is_local_and_restricted_jobs_cannot_start_the_model() {
     let (exit, r) = invoke(&[]);
     assert_eq!(exit, 0);
     assert_eq!(r["data"]["dispatched"], false);
+    assert!(r["ids"].get("approval").is_none());
+    let (_, follow_up) = invoke(&["--after", "1234567890abcdef1234567890abcdef"]);
+    assert_eq!(follow_up["errors"][0]["code"], "restricted_job");
     assert_eq!(r["data"]["requested"], 10);
     assert_eq!(r["data"]["max_requests"], 25);
     assert_eq!(invoke(&["--tests", "3"]).1["data"]["max_requests"], 11);

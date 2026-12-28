@@ -373,11 +373,14 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
         GEMINI_API_KEY="dummy",
     )
     assert call("settings", "--check")["data"]["checks_passed"] == []
+    args = ["discover", "--skill", skill, "--tests", "1"]
+    unavailable = call(*args, "--model", "both")
+    assert "approval" not in unavailable["ids"] and not unavailable["data"]["dispatched"]
+    assert "Install the codex CLI" in unavailable["warnings"][0]
     install(base)
     calls = base / "calls"
     fault = base / "fault"
     assert call("settings", "--model", "both")["data"]["default"] == "both"
-    args = ["discover", "--skill", skill, "--tests", "1"]
     plan = call(*args)
     assert not (base / "checks").read_text() and plan["data"]["model"] == "both"
     assert call("settings", "--check")["data"]["checks_passed"] == ["astra", "neon"]
@@ -462,7 +465,16 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
     drafts = call("discover", "list")["data"]["drafts"]
     assert len(drafts) == 3
     score_draft(drafts[0])
+    checks = base / "checks"
+    before = checks.read_bytes(), calls.read_bytes()
+    missing = call(*args, "--after", "1234567890abcdef" * 2, status=2)
+    assert missing["errors"][0]["code"] == "missing" and "approval" not in missing["ids"]
+    skill.write_text("Keep order changed")
+    mismatch = call(*args, "--after", drafts[0], status=2)
+    assert mismatch["errors"][0]["code"] == "skill" and "approval" not in mismatch["ids"]
+    skill.write_text("Keep order")
     follow_up = call(*args, "--after", drafts[0])
+    assert (checks.read_bytes(), calls.read_bytes()) == before
     assert follow_up["data"]["max_requests"] == 7
     assert follow_up["ids"]["approval"] != approval
     call(*args, "--after", drafts[0], "--approve", approval, status=2)

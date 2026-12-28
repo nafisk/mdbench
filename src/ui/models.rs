@@ -151,7 +151,7 @@ impl Screen {
                                 && s.setup.creates_skill_tests()
                                 && let Some(skill) = s.setup.snapshot.clone()
                             {
-                                s.propose_discovery(skill, s.setup.config.count, None, choice);
+                                s.propose_discovery(skill, s.setup.config.count, choice);
                             }
                         }))
                     });

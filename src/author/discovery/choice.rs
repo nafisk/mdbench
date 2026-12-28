@@ -144,7 +144,7 @@ impl Plan {
     pub fn new(
         skill: &Snapshot,
         count: usize,
-        previous: Option<ActivityId>,
+        earlier: Option<&Discovery>,
         choice: Choice,
     ) -> Result<Self> {
         scope(skill, count)?;
@@ -154,18 +154,30 @@ impl Plan {
                 "Use plan for recorded tests or select a model for discovery.",
             ));
         }
-        let id = Digest::document(
-            store::encode(&(
-                "discovery/v2",
-                skill.digest("instruction"),
-                count,
-                previous,
-                choice.identity(),
-                instructions(previous.is_some())?,
-                max_requests(count),
-            ))?
-            .as_bytes(),
-        );
+        let fingerprint = skill.digest("instruction");
+        if earlier.is_some_and(|d| d.skill != fingerprint) {
+            return Err(Problem::invalid(
+                "skill",
+                "A follow-up needs the exact skill used by the earlier draft.",
+            ));
+        }
+        let previous = earlier.map(|d| d.id);
+        let covered = earlier
+            .into_iter()
+            .flat_map(Discovery::selected)
+            .filter(|row| row.test.is_some())
+            .map(|row| &row.idea)
+            .collect::<Vec<_>>();
+        let id = store::digest(&(
+            "discovery/v3",
+            fingerprint,
+            count,
+            previous,
+            covered,
+            choice.identity(),
+            instructions(previous.is_some())?,
+            max_requests(count),
+        ))?;
         Ok(Self {
             choice,
             count,

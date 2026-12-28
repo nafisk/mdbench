@@ -7,7 +7,6 @@ use super::{
 use mdbench::{
     author::discovery::{self, Choice, Discovery, Plan},
     cli,
-    identity::ActivityId,
     input::Snapshot,
 };
 use opentui::input::KeyCode;
@@ -143,18 +142,12 @@ impl Panel {
 }
 
 impl Screen {
-    pub fn propose_discovery(
-        &mut self,
-        skill: Snapshot,
-        count: usize,
-        after: Option<ActivityId>,
-        choice: Choice,
-    ) {
+    pub fn propose_discovery(&mut self, skill: Snapshot, count: usize, choice: Choice) {
         if let Err(e) = discovery::require_clients(choice) {
             self.error(e);
             return;
         }
-        let plan = Plan::new(&skill, count, after, choice)
+        let plan = Plan::new(&skill, count, None, choice)
             .and_then(|plan| Ok((plan, plan.summary(&skill)?)));
         match plan {
             Ok((plan, summary)) => {
@@ -346,7 +339,7 @@ mod tests {
             ..Screen::default()
         };
         let skill = Snapshot::paste("Keep the original flags".as_bytes()).unwrap();
-        state.propose_discovery(skill, 10, None, Choice::Apple);
+        state.propose_discovery(skill, 10, Choice::Apple);
         attach(&app, state, true);
         assert!(app.text().contains(">  Cancel"));
         assert!(app.text().contains("25 local requests"));
