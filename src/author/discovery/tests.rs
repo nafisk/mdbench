@@ -582,3 +582,48 @@ fn an_oversized_review_uses_a_remaining_reviewer_slot() {
     assert!(draft.reviews.contains_key("Gaps"));
     assert_eq!(draft.completed(), 1);
 }
+
+#[test]
+fn reviewed_checks_score_only_approved_text_and_preserve_zeroes_and_gaps() {
+    use scoring::{Candidate, Evaluation, Sheet};
+    let (home, db) = fixture();
+    let skill = Snapshot::paste("Keep order".as_bytes()).unwrap();
+    let stop = AtomicBool::new(false);
+    let draft = db
+        .draft_tests(&skill, 3, None, &stop, |_| {}, fake)
+        .unwrap();
+    let plan = |db: &Store| {
+        Evaluation::prepare(
+            &draft,
+            &db.workbook(&draft).unwrap(),
+            None,
+            Candidate::Supplied([(1, "A B".into()), (2, "C".into()), (3, "A B".into())].into()),
+        )
+    };
+    for n in 1..=3 {
+        let mut sheet = Sheet::from_test(draft.selected()[n - 1].test.as_ref().unwrap());
+        sheet.checks = ["+A".into(), "+B".into(), "-C".into()];
+        sheet.accepted = ["A B".into(), "Results A B".into()];
+        sheet.rejected = ["A C".into(), "B".into()];
+        assert!(plan(&db).is_err());
+        let approved = db.check_sheet(&draft, n, &sheet, None).unwrap();
+        db.check_sheet(&draft, n, &sheet, Some(approved)).unwrap();
+    }
+    let run = plan(&db).unwrap();
+    let id = run.approval();
+    let report = db
+        .evaluate(run, id, &stop, |n| {
+            if n == 2 {
+                stop.store(true, Ordering::Relaxed)
+            }
+        })
+        .unwrap();
+    assert_eq!(report.trials[1].findings, Some([false; 3]));
+    assert_eq!(report.trials[2].findings, None);
+    assert_eq!(report.totals(), (2, Some(50.0)));
+    drop(db);
+    let db = Store::open(&home.0).unwrap();
+    assert_eq!(db.skill_score(report.id).unwrap().totals(), (2, Some(50.0)));
+    assert_eq!(db.workbook(&draft).unwrap().scores, [report.id]);
+    assert!(db.history().unwrap().is_empty());
+}

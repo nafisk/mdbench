@@ -1,4 +1,5 @@
-//! Ranked tests stay separate from validated packs and run controls.
+//! Reviewed text checks are separate from executable packs.
+mod scoring;
 use super::{
     History, Screen,
     frame::{Confirm, Frame, Overlay, scroll},
@@ -10,6 +11,7 @@ use mdbench::{
     input::Snapshot,
 };
 use opentui::input::KeyCode;
+use scoring::Scoring;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -18,11 +20,29 @@ use std::sync::{
 pub(super) enum Panel {
     Consent(Confirm, Box<Snapshot>, Plan),
     Busy(Arc<AtomicBool>, Arc<AtomicUsize>, usize, Choice),
-    List(Box<Discovery>, usize),
+    List(Box<Discovery>, usize, Box<Scoring>),
 }
 impl Panel {
     pub fn list(data: Discovery) -> Self {
-        Self::List(Box::new(data), 0)
+        Self::List(
+            Box::new(data),
+            0,
+            Box::new(Scoring::new(Default::default())),
+        )
+    }
+    pub fn load(db: &mdbench::store::Store, d: Discovery) -> mdbench::report::Result<Self> {
+        let book = db.workbook(&d)?;
+        Ok(Self::List(Box::new(d), 0, Box::new(Scoring::new(book))))
+    }
+    pub fn editor(&mut self) -> Option<&mut super::editor::Editor> {
+        if let Self::List(_, _, state) = self {
+            state.editor()
+        } else {
+            None
+        }
+    }
+    pub fn running(&self) -> bool {
+        matches!(self, Self::Busy(..)) || matches!(self,Self::List(_,_,s) if s.running())
     }
     pub fn draw(&mut self, f: &mut Frame) {
         match self {
@@ -54,9 +74,22 @@ impl Panel {
                 }
                 f.footer("Esc Stop and keep saved work")
             }
-            Self::List(data, row) => {
+            Self::List(data, row, state) => {
+                if state.draw(f) {
+                    return;
+                }
                 let selected = data.selected();
-                f.pair("Skill tests", "Unverified", false);
+                let ready = &state.book.ready;
+                let label = format!("{} ready", ready.len());
+                f.pair(
+                    "Skill tests",
+                    if ready.is_empty() {
+                        "Unverified"
+                    } else {
+                        &label
+                    },
+                    false,
+                );
                 f.line(&data.model);
                 f.line(&format!(
                     "{} reviews   {} of {} drafted",
@@ -74,7 +107,9 @@ impl Panel {
                 let start = (*row + 1).saturating_sub(visible);
                 for (index, r) in selected.iter().enumerate().skip(start).take(visible) {
                     let mark = if index == *row { ">" } else { " " };
-                    let label = if r.test.is_some() {
+                    let label = if ready.contains_key(&(index + 1)) {
+                        "Ready".into()
+                    } else if r.test.is_some() {
                         let note = match &r.audit {
                             Some(a) if a.needs_revision => "Edit · ",
                             None => "Unchecked · ",
@@ -93,8 +128,14 @@ impl Panel {
                     )
                 }
                 f.line("");
-                f.line("Priority order · no scores yet");
-                f.footer("Enter Test   I Why   Esc Main");
+                f.line(if ready.is_empty() {
+                    "Priority order · no scores yet"
+                } else if state.book.scores.is_empty() {
+                    "R Run on Mac   A Supply answer"
+                } else {
+                    "R Run   A Answer   S Last score"
+                });
+                f.footer("Enter Test   I Why   E Edit   Esc Main");
             }
         }
     }
@@ -140,6 +181,14 @@ impl Screen {
     }
     pub fn discovery_key(&mut self, key: KeyCode, height: usize) {
         use KeyCode::*;
+        match self.score_key(key, height) {
+            Ok(true) => return,
+            Err(e) => {
+                self.error(e);
+                return;
+            }
+            _ => (),
+        }
         let Some(view) = self.discovery.as_mut() else {
             return;
         };
@@ -191,7 +240,7 @@ impl Screen {
                     stop.store(true, Ordering::Release)
                 }
             }
-            Panel::List(d, row) => {
+            Panel::List(d, row, _) => {
                 let rows = d.selected();
                 match key {
                     Escape => {

@@ -343,8 +343,7 @@ setup, assignment, expected result, three suggested checks and a plausible
 counterexample. **Unverified** means a person still needs to check whether
 the inputs support the answer. A note flags numerical values used in a check
 or expected result that do not appear in the task or setup. They might be
-derived values or invented facts. These drafts have no validated controls.
-They cannot start an evaluation, reach a grader or change a saved benchmark.
+derived values or invented facts. These drafts stay unverified. [Prepare a reviewed copy](#score-skill-tests-locally) to score text answers. The original suggestions and past scores never change.
 
 Each completed draft is saved first. A fresh session receives only that
 test and the cited rule. It checks whether the assignment is solvable and
@@ -551,3 +550,71 @@ never follows a URI or reads logs. A supplied subset shows its own coverage
 alongside the original totals. Retries belong to the job. They do not increase
 the number of trials. Missing IDs, missing controls and unknown metric rules
 prevent comparison. The report cannot launch a run.
+
+### Score skill tests locally
+
+Open **Skill tests** on Main. Press **E** on a completed draft to prepare a
+reviewed copy. Use Tab and Shift+Tab to move through the fields. Correct the
+setup and task using the original review. Enter three case-sensitive checks
+and four actual example outputs. **F5** validates the examples. Read the
+summary and explicitly save the copy. The original stays available with
+`discover show`.
+
+Use `+text` to require a literal substring or `-text` to forbid one. At least
+one check must require text. Both good answers must satisfy all three.
+Both mistakes must fail, for different combinations of checks. Every check
+must catch at least one mistake. Use this method only when those exact
+strings matter. A matching string cannot prove a program works or a piece of
+writing is accurate. No supplied code runs.
+
+**R** requests a fresh Apple on-device answer for each ready test. After
+restarting, paste the original skill if prompted. Only the skill, setup and
+task go to each fresh, tool-free session. **A** scores a pasted answer for the
+selected ready test on any build. Review the subset before confirming. Esc
+stops remaining work. **S** reopens the last score. The result lists the
+answers, checks, reasons for missing scores, average percentage and coverage.
+Each answer has three equally weighted checks. A genuine zero counts.
+Missing answers stay unscored. These private text scores are separate from
+ten-point pack runs, provider calls and public benchmark reports.
+
+For the CLI, use a private working directory within the input root. Save the
+editable template, revise it, then inspect the validation summary.
+
+```sh
+umask 077
+mdbench discover edit "$ID" --case 1 > checks.json
+mdbench discover edit "$ID" --case 1 --file checks.json
+mdbench discover edit "$ID" --case 1 --file checks.json --approve "$EDIT_APPROVAL"
+```
+
+For a task requiring the labels A and B in order, an example sheet is
+
+```json
+{
+  "setup": "A and B tied. They arrived in that order. C withdrew.",
+  "task": "List active labels in arrival order separated by a space. A prefix is optional.",
+  "checks": ["+A B", "+B", "-C"],
+  "accepted": ["A B", "Active labels A B"],
+  "rejected": ["B A", "A C"]
+}
+```
+
+Preview a run with the original skill or with a JSON file of supplied answers
+such as `{"1":"B A"}`. Repeat the same command with the approval from that
+preview. Omit `--case 1` to include every ready case. In that mode the answer
+file must contain exactly their numbered keys.
+
+```sh
+mdbench discover run "$ID" --case 1 --answers answers.json
+mdbench discover run "$ID" --case 1 --answers answers.json --approve "$RUN_APPROVAL"
+mdbench discover run "$ID" --skill SKILL.md
+mdbench discover run "$ID" --skill SKILL.md --approve "$APPLE_APPROVAL"
+mdbench discover scores "$ID"
+mdbench discover result "$SCORE_ID"
+```
+
+A changed input requires another preview. Each approved run creates a new
+score ID with a frozen copy of the reviewed checks. To repeat the synthetic
+provider and terminal test, run `python3 -B tests/model_selection.py target/debug/mdbench`
+on the combined build. Add `--apple-evaluation` only for an authorized local
+Apple model test with synthetic inputs.

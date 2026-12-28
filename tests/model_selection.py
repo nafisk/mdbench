@@ -186,7 +186,7 @@ def call(*args, status=0, env=None):
         cwd=base,
         env=env or config,
         capture_output=True,
-        timeout=12,
+        timeout=135 if "--apple-evaluation" in sys.argv else 12,
     )
     assert p.returncode == status, (args, p.returncode, p.stderr[:180])
     return json.loads(p.stdout)
@@ -276,6 +276,28 @@ def keyboard(fd, proc, root, env):
         (b"\r", b"Share skill and create tests?"),
         (b"\t", b"Included usage only"),
         (b"\r", b"1 of 10 drafted"),
+        (b"e", b"Setup"),
+        (b"\t", b"Task"),
+        (b"Write A and B with a space in order.\t", b"Check 1"),
+        (b"+A\t", b"Check 2"),
+        (b"+A B\t", b"Check 3"),
+        (b"-B A\t", b"Correct answer"),
+        (b"A B\t", b"Another correct answer"),
+        (b"Result A B\t", b"Mistake"),
+        (b"B A\t", b"Different mistake"),
+        (b"B\t", b"Save validated checks?"),
+        (b"\x1b[F", b"Cancel"),
+        (b"\t", b">  Save"),
+        (b"\r", b"1 ready"),
+        (b"a", b"Paste an answer"),
+        (b"\x1b[200~B A\x1b[201~", b"B A"),
+        (b"\t", b"Score reviewed tests?"),
+        (b"\x1b[F", b"Cancel"),
+        (b"\t", b">  Run"),
+        (b"\r", b"Average 33.3%"),
+        (b"\x1b", b"S Last score"),
+        (b"s", b"Miss  +A B"),
+        (b"\x1b", b"S Last score"),
         (b"\x1b", b"S Settings"),
         (b"n", b"M  Neon"),
     ]:
@@ -283,6 +305,53 @@ def keyboard(fd, proc, root, env):
         receive(fd, proc, marker)
     assert call("settings", env=env)["data"]["default"] == "neon"
     assert len((root / "calls").read_text().splitlines()) == 7
+
+
+
+def score_draft(draft):
+    edit = ["discover", "edit", draft, "--case", "1"]
+    sheet = call(*edit)["data"]["sheet"]
+    run = ["discover", "run", draft, "--answers", "answers.json"]
+    answers = base / "answers.json"
+    answers.write_text('{"1":"A B"}')
+    call(*run, status=2)
+    sheet.update(task="Write A and B in the input order separated by one space. An optional result label is allowed.",
+                 checks=["+A", "+A B", "-B A"],
+                 accepted=["A B", "Result A B"], rejected=["B A", "B"])
+    path = base / "review.json"
+    save = [*edit, "--file", path.name]
+    path.write_text(json.dumps(dict(sheet, rejected=["B A","B A again"])))
+    call(*save, status=2)
+    path.write_text(json.dumps(sheet))
+    receipt = call(*save)["ids"]["approval"]
+    path.write_text(json.dumps(dict(sheet, task="Changed assignment")))
+    call(*save, "--approve", receipt, status=2)
+    path.write_text(json.dumps(sheet))
+    assert call(*save, "--approve", receipt)["data"]["saved"]
+    assert call(*edit)["data"]["sheet"] == sheet
+    approval = call(*run)["ids"]["approval"]
+    answers.write_text('{"1":"B A"}')
+    call(*run, "--approve", approval, status=2)
+    assert call("discover","scores",draft)["data"]["scores"] == []
+    answers.write_text('{"1":"A B"}')
+    result = call(*run, "--approve", approval)
+    assert result["data"]["average_percent"] == 100
+    assert result["data"]["result"]["trials"][0]["findings"] == [True]*3
+    score = result["ids"]["score"]
+    if "--apple-evaluation" in sys.argv:
+        local = ["discover","run",draft,"--skill",skill]
+        plan = call(*local)
+        assert not plan["data"]["dispatched"]
+        actual = call(*local,"--approve",plan["ids"]["approval"])
+        trial = actual["data"]["result"]["trials"][0]
+        assert trial["answer"] and trial["findings"] == [
+            "A" in trial["answer"], "A B" in trial["answer"], "B A" not in trial["answer"]]
+        print("On-device answer scored", trial["findings"])
+    path.write_text(json.dumps(dict(sheet,task="Use the same order and keep the space.")))
+    call(*save, "--approve", call(*save)["ids"]["approval"])
+    call(*run, "--approve", approval, status=2)
+    assert call("discover","result",score)["data"] == result["data"]
+    print("Validated controls, stale approvals, scoring and immutable results verified.")
 
 
 with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
@@ -384,6 +453,7 @@ with tempfile.TemporaryDirectory(prefix="mb-", dir="/tmp") as tmp:
             assert all(m == (astra if name == "astra" else neon) for _, m in seen)
     drafts = call("discover", "list")["data"]["drafts"]
     assert len(drafts) == 3
+    score_draft(drafts[0])
     follow_up = call(*args, "--after", drafts[0])
     assert follow_up["data"]["max_requests"] == 7
     assert follow_up["ids"]["approval"] != approval
