@@ -34,12 +34,13 @@ fn home() -> Result<PathBuf> {
 fn client(choice: Choice) -> Result<PathBuf> {
     let home = home()?;
     let (name, preferred) = match choice {
-        Choice::Astra => ("codex", home.join(".local/bin/codex")),
-        Choice::Neon => ("agy", home.join(".gemini/bin/agy")),
+        Choice::Astra => ("codex", None),
+        Choice::Neon => ("agy", Some(home.join(".gemini/bin/agy"))),
         _ => return Err(invalid()),
     };
     let path = env::var_os("PATH").unwrap_or_default();
-    std::iter::once(preferred)
+    preferred
+        .into_iter()
         .chain(std::iter::once(home.join(".local/bin").join(name)))
         .chain(
             env::split_paths(PATH)

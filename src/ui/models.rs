@@ -96,10 +96,7 @@ impl Picker {
 
 impl Screen {
     pub fn select_model(&mut self, purpose: Purpose, current: Option<Choice>) {
-        self.defer(move || {
-            let picker = Picker::new(purpose, current);
-            Ok(Box::new(move |s| s.models = Some(picker)))
-        });
+        self.models = Some(Picker::new(purpose, current));
     }
     pub fn model_key(&mut self, key: KeyCode) {
         use KeyCode::*;

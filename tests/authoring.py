@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import sqlite3
 import tempfile
-from terminal import exercise, receive, painted
+from terminal import exercise, receive, painted, wait_for
 
 binary = Path("target/debug/mdbench").resolve()
 frame = b"\x1b[?2026h"
@@ -28,10 +28,12 @@ def author(master, process, root, env):
     press(b"g", b"Create recorded tests?")
     assert query("SELECT count(*) FROM requests") == 0
     approve(b"Create tests", b"Saving draft")
+    wait_for(lambda: query("SELECT count(*) FROM author_slots WHERE item IS NOT NULL"),
+             "No draft slot committed")
     press(b"\x03", b"K Continue")
     assert query("SELECT status FROM requests") == "cancelled"
     assert query("SELECT count(*) FROM runs") == 0
-    assert query("SELECT count(*) FROM author_slots WHERE item IS NULL") > 0
+    assert 0 < query("SELECT count(*) FROM author_slots WHERE item IS NULL") < 10
     press(b"\x1b", b"New evaluation")
     press(b"\r", b"K Continue")
     press(b"k", b"Continue draft?")

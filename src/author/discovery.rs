@@ -22,6 +22,12 @@ const AUTHOR: &str = include_str!("../../policies/test-drafting.md");
 const FOLLOW_UP: &str = include_str!("../../policies/next-review.md");
 const INITIAL: usize = 3;
 pub const REVIEW_LIMIT: usize = 5;
+
+pub fn max_requests(count: usize) -> usize {
+    // One draft and one independent review per test.
+    REVIEW_LIMIT + 2 * count
+}
+
 const ROLES: [(&str, &str); REVIEW_LIMIT] = [
     (
         "Core tasks",
@@ -387,7 +393,7 @@ pub fn preview(skill: &Snapshot, count: usize, previous: Option<ActivityId>) -> 
         .unwrap_or_default();
     Ok(format!(
         "Read the reviewed skill in three fresh Apple on-device sessions. Check gaps with up to two more. Rank, draft and independently review up to {count} tests.{prior}\n\nUp to {} local requests · $0\nNo tools, cloud or evaluation\nPrivate drafts need validation.",
-        REVIEW_LIMIT + 2 * count
+        max_requests(count)
     ))
 }
 

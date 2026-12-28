@@ -82,9 +82,7 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
             _ => return Err(usage()),
         }
     }
-    let Skill::Reviewed(skill) = capture(path.ok_or_else(usage)?)? else {
-        return Err(usage());
-    };
+    let skill = capture(path.ok_or_else(usage)?)?;
     let count = tests.unwrap_or(Setup::default().count);
     let choice = if local {
         Choice::Apple
@@ -105,7 +103,7 @@ pub(super) fn run(args: &[&str]) -> Result<Report> {
                 "model":choice,"recipient":choice.identity(),
                 "approval_summary":text,"included_usage_only":choice.external(),
                 "initial_reviewers":3,"max_reviewers":discovery::REVIEW_LIMIT,
-                "max_requests":discovery::REVIEW_LIMIT+2*count,"dispatched":false,
+                "max_requests":discovery::max_requests(count),"dispatched":false,
                 "on_device_build":discovery::ENABLED
             }),
             format!("{text}\nUse --approve {} for this request.", plan.id),

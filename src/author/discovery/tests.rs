@@ -176,13 +176,26 @@ fn interrupt_keeps_completed_work_and_blocks_the_next_call() {
                 stop.store(true, Ordering::Release)
             }
         },
-        fake,
+        |policy, prompt, stage, stop| {
+            assert!(!stop.load(Ordering::Acquire), "dispatch after cancellation");
+            fake(policy, prompt, stage, stop)
+        },
     );
     assert_eq!(r.err().unwrap().code, "cancelled");
     let id = db.discoveries().unwrap()[0];
     assert_eq!(db.discovery(id).unwrap().completed(), 1);
     db.db
-        .execute("UPDATE skill_reviews SET body='{}'", [])
+        .execute(
+            "UPDATE skill_reviews SET digest=?1",
+            [Digest::text("changed").to_string()],
+        )
+        .unwrap();
+    assert!(db.discovery(id).is_err());
+    db.db
+        .execute(
+            "UPDATE skill_reviews SET body='{}',digest=?1",
+            [Digest::document(b"{}").to_string()],
+        )
         .unwrap();
     assert!(db.discovery(id).is_err());
 }

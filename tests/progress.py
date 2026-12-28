@@ -4,7 +4,7 @@ import json
 import os
 import sqlite3
 import tempfile
-from terminal import exercise, receive
+from terminal import exercise, receive, wait_for
 
 binary = Path("target/debug/mdbench").resolve()
 frame = b"\x1b[?2026h"
@@ -30,6 +30,8 @@ def workflow(master, proc, root, env):
         key(b"\x1b[F", b"Approve and run")
         key(b"\t")
         key(b"\r", b"Esc Stop")
+        wait_for(lambda: db.execute("SELECT count(*) FROM trial_grades").fetchone()[0],
+                 "No trial grade committed")
         db.execute("BEGIN IMMEDIATE")
         try:
             # The UI and its WAL reader must still accept keyboard commands.

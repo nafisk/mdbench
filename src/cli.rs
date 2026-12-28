@@ -191,7 +191,7 @@ fn read_file(path: &str) -> Result<String> {
     let (root, name) = literal(path)?;
     Ok(root.read(&name, input::FILE_LIMIT)?)
 }
-fn capture(path: &str) -> Result<Skill> {
+fn capture(path: &str) -> Result<Snapshot> {
     let snapshot = if path == "-" {
         if io::stdin().is_terminal() {
             return Err(Problem::invalid(
@@ -204,7 +204,7 @@ fn capture(path: &str) -> Result<Skill> {
         let (root, name) = literal(path)?;
         root.skill(&name, &[])?
     };
-    Ok(Skill::Reviewed(snapshot))
+    Ok(snapshot)
 }
 
 pub(crate) fn builtin() -> Result<Pack> {
@@ -270,9 +270,7 @@ fn plan(args: &[&str]) -> Result<Report> {
             ("--new-version", [path, flags @ ..])
                 if matches!(flags, [] | ["--accept-name-change"]) =>
             {
-                let Skill::Reviewed(snapshot) = capture(path)? else {
-                    return Err(usage());
-                };
+                let snapshot = capture(path)?;
                 Replay::NewVersion {
                     snapshot,
                     accept_name_change: !flags.is_empty(),
@@ -350,7 +348,7 @@ fn plan(args: &[&str]) -> Result<Report> {
     let skill = match (skill, setup.conditions) {
         (None, Conditions::WithoutSkill) if setup.source.is_some() => Skill::NoSkill,
         (Some(_), Conditions::WithoutSkill) => return Err(usage()),
-        (Some(path), _) => capture(path)?,
+        (Some(path), _) => Skill::Reviewed(capture(path)?),
         _ => {
             return Err(Problem::invalid(
                 "skill",
@@ -374,7 +372,7 @@ fn plan(args: &[&str]) -> Result<Report> {
     };
     let mut skills = vec![skill];
     for path in additional {
-        skills.push(capture(path)?)
+        skills.push(Skill::Reviewed(capture(path)?))
     }
     let plan = db.save_conditions(id, &draft, &pack, &skills, &preview, settings)?;
     show_plan(&db, plan, false, local.as_ref())
@@ -710,9 +708,7 @@ pub fn run(args: &[OsString]) -> Result<Report> {
             if matches!(flags, [] | ["--reverify"]) =>
         {
             let db = history()?;
-            let settings = serde_json::from_str(&read_file(file)?).map_err(|_| {
-                Problem::invalid("settings", "Supply a valid stage settings JSON file.")
-            })?;
+            let settings = read_settings(file)?;
             let plan = db.plan_regrade(db.resolve_run(name)?, settings, !flags.is_empty())?;
             show_plan(&db, plan, false, None)
         }

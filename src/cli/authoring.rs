@@ -74,9 +74,7 @@ pub(super) fn plan(args: &[&str]) -> Result<Report> {
             if !generate {
                 return Err(usage());
             }
-            let Skill::Reviewed(skill) = capture(skill.ok_or_else(usage)?)? else {
-                return Err(usage());
-            };
+            let skill = capture(skill.ok_or_else(usage)?)?;
             let pack = db.authoring_pack()?;
             db.plan_author(&pack, &skill, tests.unwrap_or(Setup::default().count))?
         }
