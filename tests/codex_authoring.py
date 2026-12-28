@@ -49,19 +49,23 @@ class Response(loop.Mock):
                 counterexample="B A",
                 second_mistake="A C",
             )
-        else:
+        elif i == 5:
             reply = dict(needs_revision=False, reason="Both inputs present")
+        else:
+            assert b"Keep order" in raw and b"A followed by B" in raw
+            assert b"Items A B" not in raw and b"+A B" not in raw
+            reply = "A B"
         self.respond_ok(
             loop.completed(
                 model,
-                json.dumps(reply),
+                reply if isinstance(reply, str) else json.dumps(reply),
                 dict(input_tokens=12, output_tokens=7, total_tokens=19),
             )
         )
 
     def do_POST(self):
         if (
-            len(self.server.paths) >= 5
+            len(self.server.paths) >= 6
             or self.path != "/v1/responses"
             or self.headers.get_all("Authorization") != ["Bearer " + self.server.dummy]
         ):
@@ -135,35 +139,36 @@ os.execve(cmd[0], cmd, {env!r})
         try:
             skill = root / "Test.md"
             skill.write_text("Keep order")
-            cmd = [
-                binary,
-                "discover",
-                "--skill",
-                skill,
-                "--model",
-                "astra",
-                "--tests",
-                "1",
-                "--json",
-            ]
             kw = dict(
                 cwd=root,
                 env=dict(HOME=str(home), MDBENCH_HOME=str(root / "history")),
                 capture_output=True,
                 timeout=40,
             )
-            approval = json.loads(subprocess.run(cmd, **kw).stdout)["ids"]["approval"]
-            result = subprocess.run(cmd[:-1] + ["--approve", approval, "--json"], **kw)
-            assert result.returncode == 0, (len(server.paths), result.stderr[:200])
-            data = json.loads(result.stdout)["data"]
-            assert (
-                len(server.paths) == 5
-                and data["completed"] == 1
-                and data["tests"][0]["audit"]["reason"] == "Both inputs present"
-            )
-            print(
-                "Native Codex sandbox, synthetic sign-in and loopback only: 5 requests, 1 draft and independent review."
-            )
+
+            def discover(*args):
+                result = subprocess.run([binary, "discover", *args, "--json"], **kw)
+                assert result.returncode == 0, (len(server.paths), result.stderr[:200])
+                return json.loads(result.stdout)
+
+            def approved(*args):
+                approval = discover(*args)["ids"]["approval"]
+                return discover(*args, "--approve", approval)
+
+            draft = approved("--skill", skill, "--model", "astra", "--tests", "1")
+            data = draft["data"]
+            assert len(server.paths) == 5 and data["completed"] == 1
+            assert data["tests"][0]["audit"]["reason"] == "Both inputs present"
+            draft_id = draft["ids"]["discovery"]
+            edit = ["edit", draft_id, "--case", "1"]
+            sheet = discover(*edit)["data"]["sheet"]
+            (root / "checks.json").write_text(json.dumps(sheet))
+            approved(*edit, "--file", "checks.json")
+            score = approved("run", draft_id, "--skill", skill)["data"]
+            assert len(server.paths) == 6
+            assert score["by_model"][model]["average_percent"] == 100
+            assert score["result"]["trials"][0]["answer"] == "A B"
+            print("Native Codex sandbox verified six loopback requests, including a scored text answer.")
         finally:
             server.shutdown()
             t.join()

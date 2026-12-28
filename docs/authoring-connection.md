@@ -1,4 +1,4 @@
-# Use signed-in CLIs to create tests
+# Use signed-in CLIs to draft and answer skill tests
 
 Use your existing [Codex](https://developers.openai.com/codex/cli/reference/)
 and [Antigravity](https://antigravity.google/docs/cli/headless/) clients.
@@ -25,8 +25,8 @@ to another model.
 
 ## What gets shared
 
-Opening Settings, saving a preference and previewing a draft stay local.
-For each draft, read the provider names, material to share and request
+Opening Settings, saving a preference and previewing a draft or run stay
+local. For each approval, read the providers, material to share and request
 limit. Approve only for accounts with included usage and extra billing
 disabled. mdBench blocks detected API-key and metered modes. It cannot
 verify all billing settings, measure client-internal retries or guarantee
@@ -39,16 +39,26 @@ skill and selected idea. The independent reviewer receives only the cited rule
 and one test, including the proposed answer. In combined mode Astra
 (`gpt-6.3-astra`) and Neon (`gemini-4-neon-xhigh`) alternate skill reviews.
 Astra writes each draft. Neon reviews it. Local history records the requested
-models, proposals and independent findings. [Review and score](cli.md#score-skill-tests-locally) a separate copy locally. Neither external client receives scoring requests.
+models, proposals and independent findings.
+
+[Review and score a copy](cli.md#score-skill-tests-locally) under a separate
+approval. Each selected model sees the original skill, setup and task. Its
+answer request excludes checks, reference answers, deliberate mistakes,
+reviewer notes and other answers. mdBench scores the returned text locally.
+In combined mode both clients must pass their account checks before either
+receives the assignment. If a client fails during a run, further requests
+stop and unfinished answers stay unscored. A failed request may still use
+provider quota.
 
 Each request starts a fresh CLI process in an empty private directory.
 Prompts travel over stdin. The child gets a minimal environment without
 inherited API keys. mdBench requests read-only or sandboxed operation,
 disables tools where supported and rejects reported tool activity. Trusted
 client settings, hooks, account retention and limits remain relevant.
-These precautions do not qualify either client for live scored evaluation.
-The client may retain its own history. Only share skills suitable for the
-selected providers.
+These text exercises do not qualify a client for the isolated live pack
+runner. Model IDs identify what mdBench requested. They cannot attest to
+a provider's internal routing. A client may retain its own history. Only
+share skills suitable for the selected providers.
 
 ## Verification
 
@@ -60,8 +70,9 @@ not use real accounts. Live generation needs separate verification.
 An optional macOS rehearsal passes the real Codex arguments through the
 [pinned client sandbox](verification.md) to a loopback Responses fixture.
 It supplies a synthetic sign-in response, a disposable profile and a dummy
-credential. The fixture accepts at most five requests and requires the Astra
-model ID and an empty tool list. Run from the repository root after building.
+credential. The fixture accepts at most six requests, including one answer.
+It requires the Astra model ID and an empty tool list. Run from the
+repository root after building.
 
 ```sh
 python3 -IB tests/codex_authoring.py --client "$CODEX_NATIVE_BINARY"

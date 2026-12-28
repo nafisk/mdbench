@@ -17,6 +17,7 @@ pub(super) enum Purpose {
     Start,
     Settings,
     Once,
+    Run,
 }
 
 pub(super) struct Picker {
@@ -27,8 +28,16 @@ pub(super) struct Picker {
 }
 
 impl Picker {
+    fn choices(purpose: Purpose) -> &'static [Choice] {
+        if purpose == Purpose::Run {
+            &Choice::RUNNERS
+        } else {
+            &Choice::ALL
+        }
+    }
+
     pub fn new(purpose: Purpose, current: Option<Choice>) -> Self {
-        let selected = Choice::ALL
+        let selected = Self::choices(purpose)
             .iter()
             .position(|&m| Some(m) == current)
             .unwrap_or(0);
@@ -44,9 +53,11 @@ impl Picker {
             Purpose::First | Purpose::Start => "Choose a model for new tests",
             Purpose::Settings => "Settings · Default model",
             Purpose::Once => "Model for this test set",
+            Purpose::Run => "Answer model for this run",
         });
         frame.line("");
-        for (index, choice) in Choice::ALL.iter().enumerate() {
+        let choices = Self::choices(self.purpose);
+        for (index, choice) in choices.iter().enumerate() {
             let active = self.selected == index;
             let mark = if active { ">" } else { " " };
             let status = choice.status(self.checked.as_deref());
@@ -58,8 +69,17 @@ impl Picker {
             );
         }
         frame.line("");
-        let choice = Choice::ALL[self.selected];
-        frame.prose(choice.details(), &mut 0, 2);
+        let choice = choices[self.selected];
+        let details = match (self.purpose, choice) {
+            (Purpose::Run, Choice::Both) => {
+                "Both answer each test separately. Scores stay separate."
+            }
+            (Purpose::Run, Choice::Astra) => "Codex answers each test in a fresh session.",
+            (Purpose::Run, Choice::Neon) => "Antigravity answers each test in a fresh session.",
+            (Purpose::Settings, _) => "Applies to new drafts and reviewed test runs.",
+            _ => choice.details(),
+        };
+        frame.prose(details, &mut 0, 2);
         frame.line("");
         if let Some(stop) = &self.checking {
             frame.line(if stop.load(Ordering::Acquire) {
@@ -86,7 +106,7 @@ impl Picker {
             frame.line("* Saved default");
         }
         frame.footer(match self.purpose {
-            Purpose::Once => "Enter Once   C Check CLIs   Esc Back",
+            Purpose::Once | Purpose::Run => "Enter Once   C Check CLIs   Esc Back",
             Purpose::First | Purpose::Start | Purpose::Settings => {
                 "Enter Save   C Check CLIs   Esc Back"
             }
@@ -109,7 +129,8 @@ impl Screen {
             }
             return;
         }
-        let n = Choice::ALL.len();
+        let choices = Picker::choices(picker.purpose);
+        let n = choices.len();
         match key {
             Escape => self.models = None,
             Up | BackTab => picker.selected = (picker.selected + n - 1) % n,
@@ -132,14 +153,18 @@ impl Screen {
                 });
             }
             Enter => {
-                let choice = Choice::ALL[picker.selected];
+                let choice = choices[picker.selected];
                 if choice == Choice::Apple && !ENABLED {
                     self.error(Problem::invalid("model", choice.details()));
                     return;
                 }
                 let purpose = picker.purpose;
                 self.models = None;
-                if purpose == Purpose::Once {
+                if purpose == Purpose::Run {
+                    if let Some(panel) = self.discovery.as_mut() {
+                        panel.choose_runner(choice);
+                    }
+                } else if purpose == Purpose::Once {
                     self.setup.once = (self.setup.saved != Some(choice)).then_some(choice);
                 } else {
                     self.defer(move || {

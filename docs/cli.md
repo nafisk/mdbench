@@ -295,8 +295,9 @@ the model row with the arrow keys and Enter, or press **M**. Once you have
 a default, **M** changes just the next draft. If an account check fails,
 that choice stays in place for a retry in the same setup.
 Press **S** on Main or in setup to change the saved default. These
-choices apply to new tests in the same private history. They leave previous
-drafts, active work, comparisons and scored runs intact. Use **P** to
+choices apply to both drafting and answering in the same private history.
+You can override each stage independently. Changing the default leaves
+previous drafts, active work, comparisons and scores intact. Use **P** to
 select an existing pack directly.
 
 | Model | Who proposes cases | Writer | Independent review |
@@ -590,15 +591,37 @@ must catch at least one mistake. Use this method only when those exact
 strings matter. A matching string cannot prove a program works or a piece of
 writing is accurate. No supplied code runs.
 
-**R** requests a fresh Apple on-device answer for each ready test. After
-restarting, paste the original skill if prompted. Only the skill, setup and
-task go to each fresh, tool-free session. **A** scores a pasted answer for the
-selected ready test on any build. Review the subset before confirming. Esc
-stops remaining work. **S** reopens the last score. The result lists the
-answers, checks, reasons for missing scores, average percentage and coverage.
-Each answer has three equally weighted checks. A genuine zero counts.
-Missing answers stay unscored. These private text scores are separate from
-ten-point pack runs, provider calls and public benchmark reports.
+Once a test is ready, **M** selects the answer model for one run. **R**
+previews all ready tests. Paste the original skill if prompted. Check the
+recipients and request limit before approving. A draft approval cannot
+start a run. **A** scores a pasted answer for the selected case without
+a model. **Esc** stops remaining work. **S** opens the last score.
+
+| Selection | Who answers one ready test | How mdBench scores it |
+| --- | --- | --- |
+| `astra` | Codex runs Astra | Three local checks |
+| `neon` | Antigravity runs Neon XHigh | Three local checks |
+| `both` | Both clients answer separately | Same checks, separate averages |
+| `apple` | Apple on device, when available | Three local checks |
+
+Without an override, mdBench uses the saved default. With no saved default,
+it uses the draft's original model selection if recognized. A **Recorded
+tests** default requires you to select a model or supply answers. A missing
+client or failed account check cannot switch the selection.
+
+Each answer session receives only the skill, setup and assignment. mdBench
+keeps the reviewed controls out of these requests. Check [what is shared
+during drafting](authoring-connection.md#what-gets-shared) separately.
+For ten ready tests, `both` allows up to twenty answer requests after
+two account checks. The approval is specific to this run configuration.
+
+All three checks have equal weight. Zero counts. Missing answers are
+unscored. An external failure stops further requests and saves incomplete
+coverage. The result lists each model's answers, checks, average percentage
+and coverage. In JSON, `data.by_model` is keyed by the requested model ID.
+For two models, `data.average_percent` is null and `data.scored` counts
+scored answers across the two models. These private text scores remain
+separate from ten-point pack runs and public benchmark reports.
 
 For the CLI, use a private working directory within the input root. Save the
 editable template, revise it, then inspect the validation summary.
@@ -630,13 +653,17 @@ file must contain exactly their numbered keys.
 ```sh
 mdbench discover run "$ID" --case 1 --answers answers.json
 mdbench discover run "$ID" --case 1 --answers answers.json --approve "$RUN_APPROVAL"
+mdbench settings --model both
 mdbench discover run "$ID" --skill SKILL.md
-mdbench discover run "$ID" --skill SKILL.md --approve "$APPLE_APPROVAL"
+mdbench discover run "$ID" --skill SKILL.md --approve "$PAIR_APPROVAL"
+mdbench discover run "$ID" --skill SKILL.md --model neon
+mdbench discover run "$ID" --skill SKILL.md --model neon --approve "$NEON_APPROVAL"
 mdbench discover scores "$ID"
 mdbench discover result "$SCORE_ID"
 ```
 
-A changed input requires another preview. Each approved run creates a new
+Use the `ids.approval` from each matching preview. A changed input or
+model requires another preview. Each approved run creates a new
 score ID with a frozen copy of the reviewed checks. To repeat the synthetic
 provider and terminal test, run `python3 -B tests/model_selection.py target/debug/mdbench`
 on the combined build. Add `--apple-evaluation` only for an authorized local

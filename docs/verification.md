@@ -23,7 +23,10 @@ a generated exercise.
 [Model selection](../tests/model_selection.py) uses synthetic Codex and
 Antigravity clients in a temporary home. It exercises first-run selection,
 model routing, cancellation, follow-up approvals and scoring without signing
-in. The [recorded authoring test](../tests/authoring.py) opens a second
+in. The paired case uses two distinct answers, verifies that each request
+excludes the private controls and reopens the separate averages. The account
+tests block both requests when either selected client fails its check.
+The [recorded authoring test](../tests/authoring.py) opens a second
 terminal with only a cancelled draft in history and verifies it can resume.
 
 The [walkthrough](walkthrough.html) and

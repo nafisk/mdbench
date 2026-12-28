@@ -100,7 +100,7 @@ impl Screen {
         } else if let Some(picker) = &self.models {
             picker.draw(&mut f, self.setup.saved);
         } else if let Some(panel) = &mut self.discovery {
-            panel.draw(&mut f);
+            panel.draw(&mut f, self.setup.saved);
         } else if let Some((_, dialog)) = &mut self.confirm {
             dialog.draw(&mut f);
         } else if let Some(active) = &self.active {

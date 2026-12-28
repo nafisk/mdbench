@@ -1,5 +1,5 @@
 //! Reviewed, deterministic checks on inert text. Only the assignment and
-//! skill enter the local model session. No authored command is executed.
+//! skill enter a fresh model session. No authored command is executed.
 use super::*;
 use crate::{
     draft::Custom,
@@ -272,13 +272,15 @@ fn changed() -> Problem {
 }
 
 pub enum Candidate {
-    Apple(Snapshot),
+    Model(Choice, Snapshot),
     Supplied(BTreeMap<usize, String>),
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct Trial {
     pub case: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     pub sheet: Sheet,
     pub answer: Option<String>,
     pub findings: Option<[bool; 3]>,
@@ -297,40 +299,86 @@ pub struct Scores {
     pub trials: Vec<Trial>,
 }
 
+#[derive(Serialize)]
+pub struct ModelScore {
+    pub planned: usize,
+    pub scored: usize,
+    pub average_percent: Option<f64>,
+}
+
 impl Scores {
-    pub fn totals(&self) -> (usize, Option<f64>) {
-        let mut count = 0;
-        let mut met = 0;
-        for checks in self.trials.iter().filter_map(|t| t.findings) {
-            count += 1;
-            met += checks.iter().filter(|&&ok| ok).count();
+    pub fn by_model(&self) -> BTreeMap<&str, ModelScore> {
+        let mut counts = BTreeMap::new();
+        for trial in &self.trials {
+            let model = trial.model.as_deref().unwrap_or(&self.candidate);
+            let (planned, scored, met) = counts.entry(model).or_insert((0, 0, 0));
+            *planned += 1;
+            if let Some(findings) = trial.findings {
+                *scored += 1;
+                *met += findings.into_iter().filter(|v| *v).count();
+            }
         }
-        (
-            count,
-            (count > 0).then(|| 100.0 * met as f64 / (count * 3) as f64),
-        )
+        counts
+            .into_iter()
+            .map(|(model, (planned, scored, met))| {
+                let average_percent =
+                    (scored > 0).then(|| 100.0 * met as f64 / (scored * 3) as f64);
+                (
+                    model,
+                    ModelScore {
+                        planned,
+                        scored,
+                        average_percent,
+                    },
+                )
+            })
+            .collect()
     }
+
+    pub fn totals(&self) -> (usize, Option<f64>) {
+        let groups = self.by_model();
+        let count = groups.values().map(|s| s.scored).sum();
+        let average = if groups.len() == 1 {
+            groups.values().next().and_then(|s| s.average_percent)
+        } else {
+            None
+        };
+        (count, average)
+    }
+
     pub fn summary(&self) -> String {
-        let (count, avg) = self.totals();
-        let mean = avg.map_or_else(|| "No average".to_string(), |v| format!("Average {v:.1}%"));
-        let mut text = format!(
-            "{}\n{mean} · {count}/{} scored · {} requested\n",
-            self.candidate,
-            self.trials.len(),
-            self.requested
-        );
+        let mut text = String::new();
+        let groups = self.by_model();
+        let paired = groups.len() > 1;
+        for (model, score) in groups {
+            let mean = score
+                .average_percent
+                .map_or_else(|| "No average".to_string(), |v| format!("Average {v:.1}%"));
+            writeln!(
+                text,
+                "{model}\n{mean} · {}/{} scored · {} requested",
+                score.scored, score.planned, self.requested
+            )
+            .unwrap();
+        }
         for t in &self.trials {
             let label = t.findings.map_or_else(
                 || "Unscored".into(),
                 |a| format!("{}/3", a.iter().filter(|&&v| v).count()),
             );
             write!(text, "\n{:02}  {label}", t.case).unwrap();
+            if paired && let Some(model) = &t.model {
+                write!(text, "  {model}").unwrap();
+            }
         }
         for t in &self.trials {
+            write!(text, "\n\n{:02}  ", t.case).unwrap();
+            if paired && let Some(model) = &t.model {
+                writeln!(text, "{model}").unwrap();
+            }
             write!(
                 text,
-                "\n\n{:02}  {}\n{}\n\nAnswer\n{}",
-                t.case,
+                "{}\n{}\n\nAnswer\n{}",
                 t.sheet.task,
                 t.sheet.setup,
                 t.answer
@@ -353,7 +401,8 @@ pub struct Evaluation {
     approval: Digest,
     pub summary: String,
     cases: BTreeMap<usize, Reviewed>,
-    candidate: Candidate,
+    model: Option<Choice>,
+    inputs: BTreeMap<usize, String>,
     discovery: ActivityId,
     requested: usize,
 }
@@ -362,6 +411,15 @@ impl Evaluation {
     pub fn approval(&self) -> Digest {
         self.approval
     }
+    pub fn model(&self) -> Option<Choice> {
+        self.model
+    }
+
+    pub fn requests(&self) -> usize {
+        self.model()
+            .map_or(0, |m| m.adapters().len() * self.cases.len())
+    }
+
     pub fn prepare(
         d: &Discovery,
         book: &Workbook,
@@ -378,28 +436,74 @@ impl Evaluation {
                 "Edit and validate a completed test first.",
             ));
         }
-        let (input, mode) = match &candidate {
-            Candidate::Apple(skill) => {
-                scope(skill, 1)?;
+        let (model, inputs, scope_id, mode) = match candidate {
+            Candidate::Model(choice, skill) => {
+                scope(&skill, 1)?;
                 if skill.digest("instruction") != d.skill {
                     return Err(Problem::invalid(
                         "skill",
                         "Provide the original skill for this draft.",
                     ));
                 }
-                if !ENABLED {
+                if choice == Choice::Recorded {
                     return Err(Problem::invalid(
                         "model",
-                        "Use the Apple on-device build or supply answers.",
+                        "Select an answer model or supply answers.",
                     ));
                 }
-                (
-                    store::digest(&(Adapter::Apple.identity(), ANSWER, d.skill))?,
+                if choice == Choice::Apple && !ENABLED {
+                    return Err(Problem::invalid("model", choice.details()));
+                }
+                let mut inputs = BTreeMap::new();
+                for (&n, case) in &cases {
+                    let prompt = answer_prompt(&skill, &case.sheet)?;
+                    provider::check_answer_input(choice, ANSWER, &prompt)?;
+                    inputs.insert(n, prompt);
+                }
+                let models = choice.identity();
+                let destinations = choice.adapters().len();
+                let requests = destinations * cases.len();
+                // The saved result includes one sheet and answer per model. Allow for
+                // escaped answer bytes and the surrounding score metadata before sharing.
+                let size =
+                    store::encode(&cases)?.len() * destinations + requests * (2 * 8192 + 512);
+                if size > input::FILE_LIMIT {
+                    return Err(Problem::invalid(
+                        "size",
+                        "Run fewer tests at once with --case or shorten the examples.",
+                    ));
+                }
+                let mode = if choice.external() {
+                    let checks = if destinations == 1 {
+                        "One account check"
+                    } else {
+                        "Two account checks"
+                    };
                     format!(
-                        "Apple on device · {} local requests\nSkill {}",
-                        cases.len(),
+                        "{models}\nShare the skill, setup and task with each model. Checks and examples stay local.\n{checks} · request limit {requests} · no automatic retries. Quota may be used.\nApprove only with included usage and extra billing disabled.\nSkill {}",
                         d.skill
-                    ),
+                    )
+                } else {
+                    format!(
+                        "Apple on device · {requests} local requests · $0\nSkill {}",
+                        d.skill
+                    )
+                };
+                let prompts = inputs.values().map(|s| Digest::text(s)).collect::<Vec<_>>();
+                (
+                    Some(choice),
+                    inputs,
+                    store::digest(&(
+                        "answers/v2",
+                        prompts,
+                        choice,
+                        models,
+                        ANSWER,
+                        d.skill,
+                        requests,
+                        provider::instructions(),
+                    ))?,
+                    mode,
                 )
             }
             Candidate::Supplied(answers) => {
@@ -409,32 +513,78 @@ impl Evaluation {
                         "Supply one nonempty answer per selected test, keyed by test number.",
                     ));
                 }
+                let digest = store::digest(&answers)?;
                 (
-                    store::digest(answers)?,
+                    None,
+                    answers,
+                    digest,
                     "Supplied answers · no model calls".into(),
                 )
             }
         };
-        let approval = store::digest(&(POLICY, d.id, d.requested, &cases, input))?;
+        let approval = store::digest(&(POLICY, d.id, d.requested, &cases, scope_id))?;
         let mut summary = format!(
-            "{mode}\n{} of {} requested tests · $0\nOnly these tests will be scored. No code execution.\n",
+            "{mode}\n{} of {} requested tests · local text checks · no code execution.\n",
             cases.len(),
             d.requested
         );
         for (n, case) in &cases {
             write!(summary, "\n{n:02}  {}\n", case.sheet.summary()).unwrap();
-            if let Candidate::Supplied(a) = &candidate {
-                write!(summary, "\nAnswer\n{}\n", a[n]).unwrap()
+            if model.is_none() {
+                writeln!(summary, "\nAnswer\n{}", inputs[n]).unwrap()
             }
         }
         Ok(Self {
             approval,
             summary,
             cases,
-            candidate,
+            model,
+            inputs,
             discovery: d.id,
             requested: d.requested,
         })
+    }
+}
+
+fn answer_prompt(skill: &Snapshot, sheet: &Sheet) -> Result<String> {
+    Ok(store::encode(&serde_json::json!({
+        "skill":skill.markdown(), "setup":sheet.setup,"task":sheet.task,
+    }))?)
+}
+
+impl Trial {
+    fn grade(
+        case: usize,
+        sheet: &Sheet,
+        model: Option<Adapter>,
+        result: Result<String>,
+    ) -> Result<Self> {
+        let mut trial = Self {
+            case,
+            model: model.map(|m| m.identity().into()),
+            sheet: sheet.clone(),
+            answer: None,
+            findings: None,
+            issue: None,
+        };
+        match result {
+            Ok(answer) if filled(&answer) => {
+                let rules = sheet.rules()?;
+                trial.findings = Some(std::array::from_fn(|i| {
+                    rules[i].matches(&answer) == Some(true)
+                }));
+                trial.answer = Some(answer);
+            }
+            Ok(_) => trial.issue = Some("Empty or oversized answer".into()),
+            Err(e) => {
+                trial.issue = Some(if e.code == "cancelled" {
+                    "Stopped".into()
+                } else {
+                    e.message
+                })
+            }
+        }
+        Ok(trial)
     }
 }
 
@@ -457,67 +607,54 @@ impl Store {
         {
             return Err(changed());
         }
-        let (candidate, skill) = match &plan.candidate {
-            Candidate::Apple(_) => (Adapter::Apple.identity(), Some(draft.skill)),
-            Candidate::Supplied(_) => ("Supplied answers", None),
-        };
+        let choice = plan.model();
+        if let Some(model) = choice {
+            provider::preflight(model, stop)?;
+        }
         let mut scores = Scores {
             id: ActivityId::new().map_err(|_| store::Error::Io)?,
             discovery: draft.id,
             approval: approved,
             policy: POLICY.into(),
-            skill,
-            candidate: candidate.into(),
+            skill: choice.map(|_| draft.skill),
+            candidate: choice.map_or_else(|| "Supplied answers".into(), Choice::identity),
             requested: plan.requested,
             trials: vec![],
         };
+        let mut halted = false;
         for (n, case) in plan.cases {
-            let sheet = case.sheet;
-            let mut trial = Trial {
-                case: n,
-                sheet,
-                answer: None,
-                findings: None,
-                issue: None,
+            let input = &plan.inputs[&n];
+            let Some(choice) = choice else {
+                let answer = if stop.load(Ordering::Acquire) {
+                    Err(cancelled())
+                } else {
+                    progress(n);
+                    Ok(input.clone())
+                };
+                scores
+                    .trials
+                    .push(Trial::grade(n, &case.sheet, None, answer)?);
+                continue;
             };
-            let result = if stop.load(Ordering::Acquire) {
-                Err(cancelled())
-            } else {
-                progress(n);
-                match &plan.candidate {
-                    Candidate::Supplied(a) => Ok(a[&n].clone()),
-                    Candidate::Apple(skill) => {
-                        let prompt = store::encode(
-                            &serde_json::json!({"skill":skill.markdown(),"setup":trial.sheet.setup,"task":trial.sheet.task}),
-                        )?;
-                        ask::<String>(
-                            |p, q, s, flag| Adapter::Apple.generate(p, q, s, flag),
-                            ANSWER,
-                            &prompt,
-                            Stage::Answer,
-                            stop,
-                        )
-                    }
-                }
-            };
-            match result {
-                Ok(answer) if filled(&answer) => {
-                    let rules = trial.sheet.rules()?;
-                    trial.findings = Some(std::array::from_fn(|i| {
-                        rules[i].matches(&answer) == Some(true)
-                    }));
-                    trial.answer = Some(answer);
-                }
-                Ok(_) => trial.issue = Some("Empty or oversized answer".into()),
-                Err(e) => {
-                    trial.issue = Some(if e.code == "cancelled" {
-                        "Stopped".into()
-                    } else {
-                        e.message
-                    })
-                }
+            for &adapter in choice.adapters() {
+                let result = if stop.load(Ordering::Acquire) {
+                    Err(cancelled())
+                } else if halted {
+                    Err(Problem::failed("Skipped after a provider error."))
+                } else {
+                    progress(n);
+                    ask::<String>(
+                        |p, q, s, flag| adapter.generate(p, q, s, flag),
+                        ANSWER,
+                        input,
+                        Stage::Answer,
+                        stop,
+                    )
+                };
+                let trial = Trial::grade(n, &case.sheet, Some(adapter), result)?;
+                halted |= trial.issue.is_some() && choice.external();
+                scores.trials.push(trial);
             }
-            scores.trials.push(trial);
         }
         let body = store::encode(&scores)?;
         let tx = self.immediate()?;

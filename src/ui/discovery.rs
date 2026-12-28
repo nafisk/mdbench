@@ -43,7 +43,12 @@ impl Panel {
     pub fn running(&self) -> bool {
         matches!(self, Self::Busy(..)) || matches!(self,Self::List(_,_,s) if s.running())
     }
-    pub fn draw(&mut self, f: &mut Frame) {
+    pub fn choose_runner(&mut self, choice: Choice) {
+        if let Self::List(_, _, state) = self {
+            state.once = Some(choice);
+        }
+    }
+    pub fn draw(&mut self, f: &mut Frame, saved: Option<Choice>) {
         match self {
             Self::Consent(confirm, ..) => confirm.draw(f),
             Self::Busy(stop, step, total, choice) => {
@@ -89,7 +94,20 @@ impl Panel {
                     },
                     false,
                 );
-                f.line(&data.model);
+                if ready.is_empty() {
+                    f.line(&data.model);
+                } else {
+                    let runner = state.once.or(data.answer_model(saved));
+                    f.pair(
+                        &format!("M  {}", runner.map_or("Choose answer model", Choice::label)),
+                        if state.once.is_some() {
+                            "This run"
+                        } else {
+                            "Answers"
+                        },
+                        false,
+                    );
+                }
                 f.line(&format!(
                     "{} reviews   {} of {} drafted",
                     data.reviews.len(),
@@ -131,7 +149,7 @@ impl Panel {
                 f.line(if ready.is_empty() {
                     "Priority order · no scores yet"
                 } else if state.book.scores.is_empty() {
-                    "R Run on Mac   A Supply answer"
+                    "R Run   A Supply answer"
                 } else {
                     "R Run   A Answer   S Last score"
                 });

@@ -16,7 +16,7 @@ pub(super) fn settings(args: &[&str]) -> Result<Report> {
     let checked = (args == ["--check"])
         .then(|| discovery::connected(&std::sync::atomic::AtomicBool::new(false)));
     let name = default.map_or("Choose a model", Choice::label);
-    let mut text = format!("Default for new tests   {name}\n");
+    let mut text = format!("Default for drafts and answers   {name}\n");
     for m in Choice::ALL {
         write!(
             text,
@@ -257,7 +257,7 @@ fn scores(s: Scores) -> Report {
     let (count, average) = s.totals();
     let mut report = Report::complete(
         json!({"score":s.id,"discovery":s.discovery}),
-        json!({"result":s,"scored":count,"average_percent":average}),
+        json!({"result":s,"scored":count,"average_percent":average,"by_model":s.by_model()}),
         s.summary(),
     );
     if count < s.trials.len() {
@@ -266,7 +266,7 @@ fn scores(s: Scores) -> Report {
     report
 }
 
-fn scoring(op: &str, id: &str, mut args: &[&str]) -> Result<Report> {
+fn scoring(op: &str, id: &str, args: &[&str]) -> Result<Report> {
     let db = history()?;
     let d = db.discovery(id.parse().map_err(|_| usage())?)?;
     let book = db.workbook(&d)?;
@@ -283,17 +283,24 @@ fn scoring(op: &str, id: &str, mut args: &[&str]) -> Result<Report> {
             text,
         ));
     }
-    let mut only = None;
-    if let ["--case", n, rest @ ..] = args {
-        only = Some(n.parse::<usize>().map_err(|_| usage())?);
-        args = rest;
+    let (mut only, mut model, mut approval, mut source) = (None, None, None, None);
+    for pair in args.chunks(2) {
+        match pair {
+            ["--case", n] if only.is_none() => {
+                only = Some(n.parse::<usize>().map_err(|_| usage())?)
+            }
+            ["--model", name] if op == "run" && model.is_none() => {
+                model = Some(Choice::parse(name)?)
+            }
+            ["--approve", id] if approval.is_none() => {
+                approval = Some(id.parse::<Digest>().map_err(|_| usage())?)
+            }
+            [kind @ ("--file" | "--skill" | "--answers"), path] if source.is_none() => {
+                source = Some((*kind, *path))
+            }
+            _ => return Err(usage()),
+        }
     }
-    let approval = if let [rest @ .., "--approve", id] = args {
-        args = rest;
-        Some(id.parse::<Digest>().map_err(|_| usage())?)
-    } else {
-        None
-    };
     let file = |name: &str| -> Result<String> {
         let text = read_file(name)?;
         if !crate::evidence::structured::unique(&text) {
@@ -308,7 +315,7 @@ fn scoring(op: &str, id: &str, mut args: &[&str]) -> Result<Report> {
             .test
             .as_ref()
             .ok_or_else(|| Problem::invalid("case", "Choose a completed draft."))?;
-        if args.is_empty() && approval.is_none() {
+        if source.is_none() && approval.is_none() {
             let sheet = book
                 .ready
                 .get(&n)
@@ -319,7 +326,7 @@ fn scoring(op: &str, id: &str, mut args: &[&str]) -> Result<Report> {
                 serde_json::to_string_pretty(&sheet).map_err(|_| usage())?,
             ));
         }
-        let ["--file", path] = args else {
+        let Some(("--file", path)) = source else {
             return Err(usage());
         };
         let sheet: Sheet = serde_json::from_str(&file(path)?)
@@ -342,9 +349,22 @@ fn scoring(op: &str, id: &str, mut args: &[&str]) -> Result<Report> {
             text,
         ));
     }
-    let candidate = match (op, args) {
-        ("run", ["--skill", path]) => Candidate::Apple(capture(path)?),
-        ("run", ["--answers", path]) => {
+    if op != "run" {
+        return Err(usage());
+    }
+    let candidate = match source {
+        Some(("--skill", path)) => {
+            let choice = model
+                .or(d.answer_model(db.authoring_model()?))
+                .ok_or_else(|| {
+                    Problem::invalid(
+                        "model",
+                        "Choose an answer model with --model or supply --answers.",
+                    )
+                })?;
+            Candidate::Model(choice, capture(path)?)
+        }
+        Some(("--answers", path)) if model.is_none() => {
             Candidate::Supplied(serde_json::from_str(&file(path)?).map_err(|_| {
                 Problem::invalid(
                     "answers",
@@ -363,7 +383,9 @@ fn scoring(op: &str, id: &str, mut args: &[&str]) -> Result<Report> {
     let id = plan.approval();
     Ok(Report::complete(
         json!({"approval":id,"discovery":d.id}),
-        json!({"summary":plan.summary,"dispatched":false}),
+        json!({"summary":plan.summary,"dispatched":false, "model":plan.model(),
+            "recipient":plan.model().map(Choice::identity), "max_requests":plan.requests(),
+            "included_usage_only":plan.model().is_some_and(Choice::external)}),
         format!("{}\nRepeat with --approve {id}", plan.summary),
     ))
 }
